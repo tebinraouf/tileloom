@@ -3,7 +3,8 @@
 ## One-time setup before 0.1.0
 
 - [ ] Create the `tileloom` org on npm and add an `NPM_TOKEN` secret to the repo.
-- [ ] Turn on private vulnerability reporting (Settings → Code security).
+- [ ] Turn on private vulnerability reporting, Dependabot security updates, and secret
+      scanning with push protection (Settings → Code security).
 - [ ] Add CODE_OF_CONDUCT.md (Insights → Community standards offers the Contributor Covenant)
       with a project contact email.
 - [ ] Turn on GitHub Pages with "GitHub Actions" as the source (Settings → Pages).

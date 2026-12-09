@@ -23,7 +23,7 @@
     "size": "size-limit",
     "check:package": "pnpm -r --filter \"./packages/*\" check:package",
     "test:coverage": "vitest run --coverage",
-    "verify": "pnpm format:check && pnpm lint && pnpm build && pnpm typecheck && pnpm test:coverage && pnpm check:package && pnpm size"
+    "verify": "pnpm format:check && pnpm audit && pnpm lint && pnpm build && pnpm typecheck && pnpm test:coverage && pnpm check:package && pnpm size"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",

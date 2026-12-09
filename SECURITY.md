@@ -14,6 +14,16 @@ Include what you found, how to reproduce it, and which versions are affected. Yo
 reply within 7 days. Once a fix is released, we'll credit you in the advisory unless you'd
 rather stay anonymous.
 
+## What we check
+
+- `pnpm audit` runs before every commit (`pnpm verify`) and in CI. Accepted exceptions, if any,
+  are listed in [docs/security-exceptions.md](docs/security-exceptions.md).
+- CodeQL scans every pull request and runs weekly.
+- OpenSSF Scorecard checks supply-chain practices; GitHub Actions are pinned to commit SHAs.
+- Lint rules forbid `eval`, `new Function`, `dangerouslySetInnerHTML`, `innerHTML` and
+  `insertAdjacentHTML`, so dashboard JSON and data source results are only ever rendered as text.
+- Dependabot opens update PRs weekly.
+
 ## Scope
 
 tileloom never fetches data or stores anything itself; the host app supplies data sources and
