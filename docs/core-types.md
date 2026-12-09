@@ -212,8 +212,10 @@ It resolves bindings, validates params against `paramsSchema` (schema defaults a
 
 - `GRID_COLUMNS`: `{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }`
 - `layoutForBreakpoint(layout, bp)`: the stored layout, or one derived from `lg`.
-- `deriveLayout(lg, cols)`: scales x and width, keeps reading order, never overlaps.
-- `findFreeSpot(items, size, cols?)`: first free position, top to bottom, left to right.
+- `deriveLayout(lg, cols)`: scales widths down (at least `MIN_DERIVED_WIDTH`, 2 columns),
+  keeps reading order and, on 6+ columns, each tile's column. Never overlaps.
+- `findFreeSpot(items, size, cols?, fromRow?)`: first free position, top to bottom, left to
+  right.
 - `addToLayout(layout, id, size?)` and `removeFromLayout(layout, id)` update every stored
   breakpoint and return a new object.
 

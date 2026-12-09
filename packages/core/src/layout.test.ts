@@ -40,6 +40,10 @@ describe('findFreeSpot', () => {
     expect(findFreeSpot(items, { w: 6, h: 2 })).toEqual({ x: 0, y: 2, w: 6, h: 2 });
   });
 
+  it('starts scanning at the given row', () => {
+    expect(findFreeSpot([], { w: 2, h: 2 }, 12, 3)).toEqual({ x: 0, y: 3, w: 2, h: 2 });
+  });
+
   it('clamps the size to the grid', () => {
     expect(findFreeSpot([], { w: 20, h: 0 }, 6)).toEqual({ x: 0, y: 0, w: 6, h: 1 });
   });
@@ -51,12 +55,41 @@ describe('deriveLayout', () => {
     expect(deriveLayout(lg, 6)).toEqual([item('a', 0, 0, 3, 2), item('b', 3, 0, 3, 2)]);
   });
 
-  it('stacks items that no longer fit side by side, in reading order', () => {
+  it('stacks tiles full width on the narrowest grid, in reading order', () => {
     const lg = [item('b', 4, 0, 4, 3), item('a', 0, 0, 4, 2), item('c', 8, 0, 4, 2)];
-    const derived = deriveLayout(lg, GRID_COLUMNS.xxs);
-    expect(derived.map((d) => d.i)).toEqual(['a', 'b', 'c']);
-    expect(derived).toEqual([item('a', 0, 0, 1, 2), item('b', 1, 0, 1, 3), item('c', 1, 3, 1, 2)]);
-    expect(hasOverlap(derived)).toBe(false);
+    expect(deriveLayout(lg, GRID_COLUMNS.xxs)).toEqual([
+      item('a', 0, 0, 2, 2),
+      item('b', 0, 2, 2, 3),
+      item('c', 0, 5, 2, 2),
+    ]);
+  });
+
+  it('keeps tiles at least two columns wide', () => {
+    const lg = [item('a', 0, 0, 3, 2), item('b', 3, 0, 3, 2), item('c', 6, 0, 3, 2)];
+    expect(deriveLayout(lg, GRID_COLUMNS.xs)).toEqual([
+      item('a', 0, 0, 2, 2),
+      item('b', 2, 0, 2, 2),
+      item('c', 0, 2, 2, 2),
+    ]);
+  });
+
+  it('keeps the shape of a typical lg layout on the md grid', () => {
+    const lg = [
+      item('revenue', 0, 0, 3, 2),
+      item('orders', 3, 0, 3, 2),
+      item('trend', 6, 0, 6, 4),
+      item('top', 0, 2, 6, 4),
+      item('map', 6, 4, 3, 2),
+      item('notes', 9, 4, 3, 2),
+    ];
+    expect(deriveLayout(lg, GRID_COLUMNS.md)).toEqual([
+      item('revenue', 0, 0, 2, 2),
+      item('orders', 3, 0, 2, 2),
+      item('trend', 5, 0, 5, 4),
+      item('top', 0, 2, 5, 4),
+      item('map', 5, 4, 2, 2),
+      item('notes', 8, 4, 2, 2),
+    ]);
   });
 
   it('never produces overlaps or items outside the grid', () => {

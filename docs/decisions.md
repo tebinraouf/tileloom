@@ -113,10 +113,13 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
 21. Users edit the `lg` layout. Smaller breakpoints are derived from it until someone edits at
     that size; the edited layout is then stored as an override.
 
-- Grid columns follow react-grid-layout's defaults (12, 10, 6, 4, 2). A derived layout scales x
-  and width to the narrower grid, keeps reading order, and moves each tile up as far as it fits,
-  so it never overlaps. Adding a widget puts it in the first free spot of every stored
-  breakpoint; derived breakpoints pick it up from `lg`.
+- Grid columns follow react-grid-layout's defaults (12, 10, 6, 4, 2). A derived layout scales
+  widths down but keeps every tile at least 2 columns wide; plain proportional scaling made
+  one-column tiles on phones. Tiles are placed in reading order, each at or below the row of
+  the one before. On grids of 6 or more columns a tile first tries its scaled `lg` column, so
+  `md` and `sm` look like `lg`; on narrower grids tiles flow into the first free spot, which
+  reads like a stacked mobile view. Derived layouts never overlap. Adding a widget puts it in
+  the first free spot of every stored breakpoint; derived breakpoints pick it up from `lg`.
 
 ## Runtime
 
