@@ -66,6 +66,14 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 - The KPI card shows an unfavourable change in `destructive` and a favourable one in the normal
   text color, with an arrow and screen-reader text either way. tileloom doesn't add a "success"
   color: presets would need one, and shadcn has none.
+- Charts read their colors from five tokens, `--tl-chart-1` to `--tl-chart-5` (the shadcn
+  presets map them to `--chart-1` to `--chart-5`). With none set, the first line takes the text
+  color and the rest use Okabe and Ito's color-blind-safe hues. The colors are resolved to rgb()
+  on the chart's element and read again when `<html>` or `<body>` changes class, `data-theme`
+  or style, so a dark-mode switch recolors the charts.
+- Charts render with ECharts' SVG renderer, and the tooltip uses its rich-text mode, so series
+  names from a data source are drawn as text and never parsed as HTML. The chart itself is
+  hidden from screen readers, which get the same numbers as a table (the first 50 rows).
 - `@tileloom/react` re-exports core, but its `Dashboard` name is the component, so the saved
   JSON type is exported from react as `DashboardJson`. Core still calls it `Dashboard`.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns

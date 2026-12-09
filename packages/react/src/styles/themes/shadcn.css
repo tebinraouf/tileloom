@@ -23,5 +23,10 @@
   --tl-preset-border: var(--border);
   --tl-preset-input: var(--input);
   --tl-preset-ring: var(--ring);
+  --tl-preset-chart-1: var(--chart-1);
+  --tl-preset-chart-2: var(--chart-2);
+  --tl-preset-chart-3: var(--chart-3);
+  --tl-preset-chart-4: var(--chart-4);
+  --tl-preset-chart-5: var(--chart-5);
   --tl-preset-radius: var(--radius);
 }

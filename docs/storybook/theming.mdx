@@ -38,6 +38,10 @@ The variables are `--tl-background`, `--tl-foreground`, `--tl-card`, `--tl-card-
 `--tl-accent`, `--tl-accent-foreground`, `--tl-destructive`, `--tl-border`, `--tl-input`,
 `--tl-ring` and `--tl-radius`. Any you don't set keep inheriting from the page.
 
+Charts also read `--tl-chart-1` to `--tl-chart-5`, one per line or bar in order. Without them,
+the first uses the text color and the rest use a palette that stays distinct for color-blind
+readers.
+
 ## Apps using shadcn/ui
 
 Import the preset after the main stylesheet to reuse your existing shadcn tokens, including

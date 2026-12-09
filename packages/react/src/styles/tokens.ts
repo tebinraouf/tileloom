@@ -18,6 +18,12 @@ export const COLOR_TOKENS = [
   'border',
   'input',
   'ring',
+  // Series colors for chart widgets. Without them, the first series uses the text color.
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-5',
 ] as const;
 
 /** All theme tokens: the colors plus the corner radius. */

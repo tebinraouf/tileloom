@@ -23,5 +23,10 @@
   --tl-preset-border: hsl(var(--border));
   --tl-preset-input: hsl(var(--input));
   --tl-preset-ring: hsl(var(--ring));
+  --tl-preset-chart-1: hsl(var(--chart-1));
+  --tl-preset-chart-2: hsl(var(--chart-2));
+  --tl-preset-chart-3: hsl(var(--chart-3));
+  --tl-preset-chart-4: hsl(var(--chart-4));
+  --tl-preset-chart-5: hsl(var(--chart-5));
   --tl-preset-radius: var(--radius);
 }

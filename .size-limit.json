@@ -60,6 +60,28 @@
     "limit": "3 kB"
   },
   {
+    "name": "@tileloom/widgets/line (own code, deps excluded)",
+    "path": "packages/widgets/dist/line.js",
+    "import": "*",
+    "ignore": [
+      "react",
+      "react-dom",
+      "zod",
+      "lucide-react",
+      "@tileloom/react",
+      "@tileloom/core",
+      "echarts"
+    ],
+    "limit": "4 kB"
+  },
+  {
+    "name": "@tileloom/widgets/line with the ECharts parts it uses",
+    "path": "packages/widgets/dist/line.js",
+    "import": "*",
+    "ignore": ["react", "react-dom", "zod", "lucide-react", "@tileloom/react", "@tileloom/core"],
+    "limit": "160 kB"
+  },
+  {
     "name": "@tileloom/react styles.css",
     "path": "packages/react/dist/styles.css",
     "limit": "12 kB",

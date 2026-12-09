@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useMemo, type KeyboardEvent, type ReactNode } from 'react';
 import * as z4 from 'zod/v4/core';
 import {
   isEmptyResult,
@@ -159,10 +159,14 @@ function KnownWidget({
 }: { widget: WidgetInstance; type: ReactWidgetType } & EditProps) {
   const { labels } = useDashboardContext();
   const state = useWidgetData(widget);
-  const options = widget.options ?? ({} as Record<string, JsonValue>);
-  const parsed = type.optionsSchema
-    ? z4.safeParse(type.optionsSchema, options)
-    : { success: true as const, data: options };
+  // Memoized so widgets get the same options object until the options change, which keeps
+  // their own memos (a chart's option, say) from rebuilding on every render.
+  const parsed = useMemo(() => {
+    const options = widget.options ?? ({} as Record<string, JsonValue>);
+    return type.optionsSchema
+      ? z4.safeParse(type.optionsSchema, options)
+      : { success: true as const, data: options };
+  }, [type.optionsSchema, widget.options]);
 
   const refreshing = state.status === 'success' && state.isRefreshing;
   const canRefresh = parsed.success && (state.status === 'success' || state.status === 'error');

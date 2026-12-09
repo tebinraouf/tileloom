@@ -35,4 +35,30 @@ const kpi = createKpiWidget({
 });
 ```
 
-Coming next: line and bar charts (ECharts, each on its own entry point), a table and a list.
+## Line chart
+
+`@tileloom/widgets/line` only. It isn't exported from the package root, so apps that don't use
+it never load ECharts.
+
+```ts
+import { line } from '@tileloom/widgets/line';
+```
+
+- Inputs: `primary` (series, required) and `compare` (up to three series, optional, drawn
+  dashed). Every series in a result becomes a line.
+- The x axis follows the result: `date` gives a time axis, `number` a value axis and `string` a
+  category axis in the order values first appear. A `null` y leaves a gap.
+- Options: `smooth`, `area`, `legend` (shown only with more than one line), `startAtZero`,
+  `format` (`number`, `percent`, `currency`), `currency` and `decimals`. Axis labels use compact
+  numbers (`1.5M`); the tooltip shows them in full.
+- Colors come from `--tl-chart-1` to `--tl-chart-5`. With none set, the first line uses the
+  text color and the others use a color-blind-safe palette. The shadcn presets map them to
+  shadcn's `--chart-1` to `--chart-5`.
+- Screen readers get a table of the values instead of the chart.
+
+`createLineWidget({ labels, locale })` works like `createKpiWidget`.
+
+ECharts adds about 150 kB (brotli) for the parts the line chart uses. The bar chart will share
+most of it.
+
+Coming next: the bar chart, a table and a list.

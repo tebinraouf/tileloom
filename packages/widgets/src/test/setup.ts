@@ -4,3 +4,7 @@ import { afterEach } from 'vitest';
 
 // Vitest globals are off, so Testing Library can't register its own cleanup.
 afterEach(cleanup);
+
+// jsdom has no canvas and logs a warning each time one is asked for. Chart colours fall back
+// to the CSS value when there is no canvas, which is what the tests check.
+HTMLCanvasElement.prototype.getContext = () => null;
