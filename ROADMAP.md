@@ -41,7 +41,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 
 ### Widgets (`@tileloom/widgets`)
 
-- [ ] KPI card (value, optional target slot, delta)
+- [x] KPI card (value, optional target slot, delta)
 - [ ] Line chart (ECharts, tree-shaken, own entry point)
 - [ ] Bar chart (ECharts, own entry point)
 - [ ] Table (TanStack Table, virtualized with TanStack Virtual)

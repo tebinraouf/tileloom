@@ -56,6 +56,18 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
   and use react-grid-layout, which view mode needs anyway. Only the ESM build is split; the
   CommonJS build (for Node and older tools) stays one file, because tsup's CommonJS splitting
   is experimental. size-limit tracks the initial load and the wizard chunk separately.
+- `@tileloom/widgets` exports its light widgets (KPI, and later the table and list) from the
+  package root and from their own entry points. Charts are entry points only, so importing the
+  root never pulls in ECharts.
+- Built-in widgets have no `labels` prop of their own. Each is made by a factory such as
+  `createKpiWidget({ labels, locale })`, and the default export (`kpi`) is the English copy.
+- The widgets use the same Tailwind classes and theme as `@tileloom/react`, and react's
+  stylesheet scans the widgets source, so an app imports one stylesheet.
+- The KPI card shows an unfavourable change in `destructive` and a favourable one in the normal
+  text color, with an arrow and screen-reader text either way. tileloom doesn't add a "success"
+  color: presets would need one, and shadcn has none.
+- `@tileloom/react` re-exports core, but its `Dashboard` name is the component, so the saved
+  JSON type is exported from react as `DashboardJson`. Core still calls it `Dashboard`.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns
   an `optionsSchema` or `paramsSchema` into flat fields: text, number (with bounds), checkbox
   and select (enums and literal unions). Titles and descriptions come from the schema's

@@ -53,6 +53,13 @@
     "rolldown": false
   },
   {
+    "name": "@tileloom/widgets/kpi (own code, deps excluded)",
+    "path": "packages/widgets/dist/kpi.js",
+    "import": "*",
+    "ignore": ["react", "react-dom", "zod", "lucide-react", "@tileloom/react", "@tileloom/core"],
+    "limit": "3 kB"
+  },
+  {
     "name": "@tileloom/react styles.css",
     "path": "packages/react/dist/styles.css",
     "limit": "12 kB",

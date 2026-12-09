@@ -1,4 +1,6 @@
 export * from '@tileloom/core';
+// The component below takes the name `Dashboard`, so the saved-JSON type is offered as this.
+export type { Dashboard as DashboardJson } from '@tileloom/core';
 export { Dashboard, type DashboardMode, type DashboardProps } from './Dashboard';
 export { defaultLabels, type Labels } from './labels';
 export {

@@ -32,6 +32,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./kpi": {
+      "import": {
+        "types": "./dist/kpi.d.ts",
+        "default": "./dist/kpi.js"
+      },
+      "require": {
+        "types": "./dist/kpi.d.cts",
+        "default": "./dist/kpi.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -46,5 +56,22 @@
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "check:package": "publint --strict && attw --pack . --profile node16"
+  },
+  "dependencies": {
+    "lucide-react": "^1.89.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@tileloom/react": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "@tileloom/react": "workspace:^",
+    "react": "^18.2.0 || ^19.0.0"
   }
 }

@@ -26,6 +26,7 @@ export default defineConfig({
           root: './packages/widgets',
           environment: 'jsdom',
           include: ['src/**/*.test.{ts,tsx}'],
+          setupFiles: ['./src/test/setup.ts'],
         },
       },
     ],
