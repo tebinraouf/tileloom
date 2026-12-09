@@ -6,6 +6,7 @@
 - [ ] Turn on private vulnerability reporting (Settings → Code security).
 - [ ] Add CODE_OF_CONDUCT.md (Insights → Community standards offers the Contributor Covenant)
       with a project contact email.
+- [ ] Turn on GitHub Pages with "GitHub Actions" as the source (Settings → Pages).
 - [ ] Protect `main`: require the CI checks and one review before merging.
 
 ## Every release

@@ -8,6 +8,7 @@ You need Node 22 or newer. We develop on Node 26, the current LTS (see `.nvmrc`)
 pnpm install
 pnpm build      # build all packages
 pnpm dev        # run the playground
+pnpm storybook  # run Storybook at http://localhost:6006
 pnpm test       # run tests once
 ```
 
@@ -57,6 +58,13 @@ the same notes.
   range by hand after adding one.
 - Adding a runtime dependency affects every app that installs tileloom. Say in the PR why it's
   needed and what `pnpm size` reports before and after.
+
+## Stories
+
+Stories live next to the component they document, as `*.stories.tsx`, and use CSF 4
+(`preview.meta()` and `meta.story()`). Longer guides go in `docs/storybook/*.mdx`. Storybook
+runs the accessibility addon on every story and treats violations as errors, so fix them rather
+than turning the check off.
 
 ## Style
 

@@ -12,7 +12,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] CI: format, lint, build, typecheck, tests with coverage, package checks, size budgets
 - [x] Changesets with generated changelogs and GitHub Releases
 - [x] Community files: contributing guide, security policy, issue and PR templates
-- [ ] Storybook (React + Vite) with Tailwind, deployed to GitHub Pages with the playground
+- [x] Storybook (React + Vite) with Tailwind, deployed to GitHub Pages with the playground
 
 ### Core (`@tileloom/core`)
 
