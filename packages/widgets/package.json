@@ -42,6 +42,16 @@
         "default": "./dist/kpi.cjs"
       }
     },
+    "./table": {
+      "import": {
+        "types": "./dist/table.d.ts",
+        "default": "./dist/table.js"
+      },
+      "require": {
+        "types": "./dist/table.d.cts",
+        "default": "./dist/table.cjs"
+      }
+    },
     "./line": {
       "import": {
         "types": "./dist/line.d.ts",
@@ -78,6 +88,8 @@
     "check:package": "publint --strict && attw --pack . --profile node16"
   },
   "dependencies": {
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.33",
     "echarts": "^6.1.0",
     "lucide-react": "^1.89.0",
     "zod": "^4.6.7"
@@ -85,6 +97,7 @@
   "devDependencies": {
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
     "@tileloom/react": "workspace:*",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

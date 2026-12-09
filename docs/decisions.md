@@ -78,6 +78,11 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
   width and its own label. Its value axis always starts at zero, since a bar's length is what
   readers compare. The line chart keeps time and number axes, and fits its axis to the data
   unless asked to start at zero.
+- The table renders every row up to 100 rows and only the rows in view beyond that, with
+  spacer rows above and below so the native table layout keeps its column widths. Virtualized
+  tables set `aria-rowcount` and `aria-rowindex` so screen readers know where they are. Sort
+  buttons are named by their column and the header carries `aria-sort`, as in the WAI-ARIA
+  sortable table pattern. Missing values sort last in both directions.
 - `@tileloom/react` re-exports core, but its `Dashboard` name is the component, so the saved
   JSON type is exported from react as `DashboardJson`. Core still calls it `Dashboard`.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns

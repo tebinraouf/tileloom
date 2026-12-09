@@ -60,6 +60,29 @@
     "limit": "3 kB"
   },
   {
+    "name": "@tileloom/widgets/table (own code, deps excluded)",
+    "path": "packages/widgets/dist/table.js",
+    "import": "*",
+    "ignore": [
+      "react",
+      "react-dom",
+      "zod",
+      "lucide-react",
+      "@tileloom/react",
+      "@tileloom/core",
+      "@tanstack/react-table",
+      "@tanstack/react-virtual"
+    ],
+    "limit": "3 kB"
+  },
+  {
+    "name": "@tileloom/widgets/table with TanStack Table and Virtual",
+    "path": "packages/widgets/dist/table.js",
+    "import": "*",
+    "ignore": ["react", "react-dom", "zod", "lucide-react", "@tileloom/react", "@tileloom/core"],
+    "limit": "25 kB"
+  },
+  {
     "name": "@tileloom/widgets/line (own code, deps excluded)",
     "path": "packages/widgets/dist/line.js",
     "import": "*",

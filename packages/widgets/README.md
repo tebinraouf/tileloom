@@ -35,6 +35,26 @@ const kpi = createKpiWidget({
 });
 ```
 
+## Table
+
+`@tileloom/widgets/table` (also exported from the package root).
+
+```ts
+import { table } from '@tileloom/widgets/table';
+```
+
+- Input: `rows` (one table result).
+- Cells are formatted by column type: numbers and dates in the locale's format, booleans as
+  Yes and No, and missing values as a dash. Everything is shown as text, never as HTML.
+- Click a column header to sort; click again to reverse. Text sorts A to Z first, ignoring
+  case; numbers and dates sort largest first. Missing values stay at the end either way.
+- Tables with more than 100 rows only render the rows in view, so thousands of rows scroll
+  smoothly. Shorter tables render every row, so browser search finds them all.
+- Options: `sortable`, `decimals` and `compact` (short numbers such as `1.2M`).
+
+`createTableWidget({ labels, locale })` sets the Yes and No text and the locale used for
+formatting and sorting.
+
 ## Line chart
 
 `@tileloom/widgets/line` only. It isn't exported from the package root, so apps that don't use
@@ -79,4 +99,4 @@ import { bar } from '@tileloom/widgets/bar';
 
 `createBarWidget({ labels, locale })` works like `createKpiWidget`.
 
-Coming next: a table and a list.
+Coming next: a list.

@@ -44,7 +44,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] KPI card (value, optional target slot, delta)
 - [x] Line chart (ECharts, tree-shaken, own entry point)
 - [x] Bar chart (ECharts, own entry point)
-- [ ] Table (TanStack Table, virtualized with TanStack Virtual)
+- [x] Table (TanStack Table, virtualized with TanStack Virtual)
 - [ ] List (virtualized)
 - [ ] Storybook stories for every widget and its loading, error and empty states
 
