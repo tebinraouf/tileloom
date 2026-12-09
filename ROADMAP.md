@@ -53,7 +53,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Playground: mock data sources, one using context bindings, localStorage persistence
 - [x] README quickstart, copied from a file that's type-checked in CI
 - [x] Storybook MDX guides: data sources, widget types, context bindings, theming, migrations
-- [ ] Prepare the 0.1.0 release (changeset, release checklist). Publishing waits for the
+- [x] Prepare the 0.1.0 release (changeset, release checklist). Publishing waits for the
       maintainer's go-ahead.
 
 ## 0.2.0 (planned)
