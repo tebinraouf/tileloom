@@ -197,6 +197,50 @@ describe('the add-widget wizard', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('binds a param to a context key from contextSchema', async () => {
+    const { onChange, user } = renderEditor({
+      contextSchema: z.object({
+        customer: z.string().meta({ title: 'customer' }),
+        region: z.enum(['eu', 'us']).meta({ title: 'region' }),
+        year: z.int(),
+      }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: /KPI/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    // A text param can take any text key; the year (a number) isn't offered.
+    const storeSource = within(dialog).getByRole('combobox', { name: 'Where Store comes from' });
+    expect(
+      within(storeSource)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['A value set here', "The page's customer", "The page's region"]);
+    await user.selectOptions(storeSource, 'customer');
+    expect(within(dialog).queryByRole('textbox', { name: 'Store' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText("Store follows the page's customer.")).toBeInTheDocument();
+
+    // The required Store field is bound, so the step passes without a value.
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(onChange.mock.lastCall![0].widgets[0].queries).toEqual([
+      {
+        slot: 'primary',
+        dataSourceId: 'revenue',
+        params: { region: 'eu', storeId: { $ctx: 'customer' } },
+      },
+    ]);
+  });
+
+  it('offers no binding without a contextSchema', async () => {
+    const { user } = renderEditor();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await user.click(screen.getByRole('radio', { name: /KPI/ }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.queryByRole('combobox', { name: /comes from/ })).not.toBeInTheDocument();
+  });
+
   it('hides the button when no widget types are registered', () => {
     renderEditor({ widgetTypes: [] });
     expect(screen.queryByRole('button', { name: 'Add widget' })).not.toBeInTheDocument();

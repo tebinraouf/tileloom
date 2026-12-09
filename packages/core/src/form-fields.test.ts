@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
 import * as zm from 'zod/mini';
-import { describeFields } from './forms';
+import { bindableKeys, describeFields } from './forms';
 
 describe('describeFields', () => {
   it('turns an object schema into form fields', () => {
@@ -77,5 +77,27 @@ describe('describeFields', () => {
   it('returns nothing for a missing or non-object schema', () => {
     expect(describeFields(undefined)).toEqual({ fields: [], unsupported: [] });
     expect(describeFields(z.string())).toEqual({ fields: [], unsupported: [] });
+  });
+});
+
+describe('bindableKeys', () => {
+  const { fields: context } = describeFields(
+    z.object({
+      customer: z.string(),
+      region: z.enum(['eu', 'us']),
+      size: z.enum(['s', 'm']).or(z.literal(3)),
+      year: z.int(),
+      compact: z.boolean(),
+    }),
+  );
+  const keysFor = (schema: z.ZodType) =>
+    bindableKeys(describeFields(z.object({ p: schema })).fields[0]!, context).map((key) => key.key);
+
+  it('matches params to context keys whose values they accept', () => {
+    expect(keysFor(z.string())).toEqual(['customer', 'region']);
+    expect(keysFor(z.enum(['eu', 'us', 'apac']))).toEqual(['region']);
+    expect(keysFor(z.enum(['eu']))).toEqual([]);
+    expect(keysFor(z.number())).toEqual(['year']);
+    expect(keysFor(z.boolean())).toEqual(['compact']);
   });
 });

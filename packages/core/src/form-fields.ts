@@ -136,3 +136,24 @@ export function describeFields(schema: $ZodType | undefined): FormDescription {
   }
   return description;
 }
+
+/**
+ * The context keys a param can be bound to: those whose values the param accepts. A text param
+ * takes text keys and selects of strings, a select takes selects whose choices it all allows,
+ * and numbers and checkboxes take keys of the same kind. `context` is `describeFields` run on
+ * the dashboard's `contextSchema`.
+ */
+export function bindableKeys(param: FormField, context: readonly FormField[]): FormField[] {
+  return context.filter((key) => {
+    if (param.kind === 'text') {
+      return (
+        key.kind === 'text' ||
+        (key.kind === 'select' && key.choices.every((choice) => typeof choice === 'string'))
+      );
+    }
+    if (param.kind === 'select') {
+      return key.kind === 'select' && key.choices.every((choice) => param.choices.includes(choice));
+    }
+    return key.kind === param.kind;
+  });
+}

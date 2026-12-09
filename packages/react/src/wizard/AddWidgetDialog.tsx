@@ -1,8 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
 import * as z4 from 'zod/v4/core';
-import type { AnyDataSource, WidgetInstance, WidgetQuery, WidgetSize } from '@tileloom/core';
-import { describeFields, type FormField } from '@tileloom/core/forms';
+import {
+  bind,
+  type AnyDataSource,
+  type Params,
+  type WidgetInstance,
+  type WidgetQuery,
+  type WidgetSize,
+} from '@tileloom/core';
+import { bindableKeys, describeFields, type FormField } from '@tileloom/core/forms';
 import { useDashboardContext } from '../dashboard-context';
 import { buttonClass, cn } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
@@ -63,6 +70,8 @@ interface Values {
   sources: string[];
   /** Raw param values per slot, in the order `describeFields` lists them. */
   params: string[][];
+  /** Per param, the context key it's bound to, or `''` for a value set in the wizard. */
+  bindings: string[][];
   /** Raw option values, in the order `describeFields` lists them. */
   options: string[];
 }
@@ -70,11 +79,17 @@ interface Values {
 const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
   describeFields(source?.paramsSchema).fields;
 
-function issuesOf(schema: z4.$ZodType | undefined, value: unknown, prefix: string): string[] {
+function issuesOf(
+  schema: z4.$ZodType | undefined,
+  value: unknown,
+  prefix: string,
+  skip: readonly string[] = [],
+): string[] {
   if (!schema) return [];
   const result = z4.safeParse(schema, value);
   if (result.success) return [];
-  return result.error.issues.map((issue) => {
+  const kept = result.error.issues.filter((issue) => !skip.includes(String(issue.path[0])));
+  return kept.map((issue) => {
     const path = issue.path.map(String).join('.');
     return `${prefix}${path ? `${path}: ` : ''}${issue.message}`;
   });
@@ -89,7 +104,8 @@ function Wizard({
   onCancel: () => void;
   onAdd: (widget: NewWidget, size?: WidgetSize) => void;
 }) {
-  const { widgetTypes, dataSources, labels } = useDashboardContext();
+  const { widgetTypes, dataSources, labels, contextSchema } = useDashboardContext();
+  const contextFields = useMemo(() => describeFields(contextSchema).fields, [contextSchema]);
   const [step, setStep] = useState(0);
   const [typeError, setTypeError] = useState(false);
   const [schemaIssues, setSchemaIssues] = useState<string[]>([]);
@@ -97,11 +113,19 @@ function Wizard({
   const firstRender = useRef(true);
 
   const form = useForm({
-    defaultValues: { type: '', title: '', sources: [], params: [], options: [] } as Values,
+    defaultValues: {
+      type: '',
+      title: '',
+      sources: [],
+      params: [],
+      bindings: [],
+      options: [],
+    } as Values,
     onSubmit: ({ value }) => finish(value),
   });
   const typeId = useSelector(form.store, (state) => state.values.type);
   const sourceIds = useSelector(form.store, (state) => state.values.sources);
+  const bindingKeys = useSelector(form.store, (state) => state.values.bindings);
   const type: ReactWidgetType | undefined = widgetTypes.get(typeId);
   const slots = useMemo(() => Object.entries(type?.inputs ?? {}), [type]);
   const optionFields = useMemo(() => describeFields(type?.optionsSchema), [type]);
@@ -126,16 +150,26 @@ function Wizard({
     );
     form.setFieldValue('type', id);
     form.setFieldValue('sources', sources);
+    const params = sources.map((sourceId) => fieldsOf(dataSources.get(sourceId)));
     form.setFieldValue(
       'params',
-      sources.map((sourceId) => fieldsOf(dataSources.get(sourceId)).map(initialValue)),
+      params.map((fields) => fields.map(initialValue)),
+    );
+    form.setFieldValue(
+      'bindings',
+      params.map((fields) => fields.map(() => '')),
     );
     form.setFieldValue('options', describeFields(next.optionsSchema).fields.map(initialValue));
   };
 
   const chooseSource = (slot: number, sourceId: string) => {
     form.setFieldValue(`sources[${slot}]`, sourceId);
-    form.setFieldValue(`params[${slot}]`, fieldsOf(dataSources.get(sourceId)).map(initialValue));
+    const params = fieldsOf(dataSources.get(sourceId));
+    form.setFieldValue(`params[${slot}]`, params.map(initialValue));
+    form.setFieldValue(
+      `bindings[${slot}]`,
+      params.map(() => ''),
+    );
   };
 
   /** Runs the submit validators of the fields on the current step; true when all pass. */
@@ -148,9 +182,10 @@ function Wizard({
     if (step === 1) {
       slots.forEach((_, i) => {
         names.push(`sources[${i}]`);
-        fieldsOf(dataSources.get(sourceIds[i] ?? '')).forEach((_, j) =>
-          names.push(`params[${i}][${j}]`),
-        );
+        fieldsOf(dataSources.get(sourceIds[i] ?? '')).forEach((_, j) => {
+          // A bound param gets its value from the context at runtime, so there's nothing to check.
+          if (!bindingKeys[i]?.[j]) names.push(`params[${i}][${j}]`);
+        });
       });
     }
     const results = await Promise.all(
@@ -171,8 +206,24 @@ function Wizard({
     slots.forEach(([slot], i) => {
       const source = dataSources.get(value.sources[i] ?? '');
       if (!source) return;
-      const params = collect(fieldsOf(source), value.params[i] ?? []);
-      issues.push(...issuesOf(source.paramsSchema, params, `${source.name}: `));
+      const fields = fieldsOf(source);
+      const raw = value.params[i] ?? [];
+      const bound = new Map<string, string>();
+      fields.forEach((field, j) => {
+        const key = value.bindings[i]?.[j];
+        if (key) bound.set(field.key, key);
+      });
+      const unbound = fields.flatMap((field, j) =>
+        bound.has(field.key) ? [] : [{ field, raw: raw[j] ?? '' }],
+      );
+      const literal = collect(
+        unbound.map((entry) => entry.field),
+        unbound.map((entry) => entry.raw),
+      );
+      // Bound params only have a value at runtime, so their problems are left to the query.
+      issues.push(...issuesOf(source.paramsSchema, literal, `${source.name}: `, [...bound.keys()]));
+      const params: Params = { ...literal };
+      for (const [param, key] of bound) params[param] = bind(key);
       queries.push({
         slot,
         dataSourceId: source.id,
@@ -297,23 +348,47 @@ function Wizard({
               )}
               {params.length > 0 && (
                 <div className="tl:flex tl:flex-col tl:gap-3 tl:border-l-2 tl:border-border tl:pl-3">
-                  {params.map((param, j) => (
-                    <form.Field
-                      key={`${sourceId}:${param.key}`}
-                      name={`params[${i}][${j}]`}
-                      validators={fieldValidator(param)}
-                    >
-                      {(field) => (
-                        <FieldInput
-                          field={param}
-                          value={field.state.value ?? ''}
-                          error={field.state.meta.errors[0] as string | undefined}
-                          onChange={field.handleChange}
-                          onBlur={field.handleBlur}
-                        />
-                      )}
-                    </form.Field>
-                  ))}
+                  {params.map((param, j) => {
+                    const keys = bindableKeys(param, contextFields);
+                    const boundTo = keys.find((key) => key.key === bindingKeys[i]?.[j]);
+                    return (
+                      <div
+                        key={`${sourceId}:${param.key}`}
+                        className="tl:flex tl:flex-col tl:gap-2"
+                      >
+                        {keys.length > 0 && (
+                          <BindingSelect
+                            label={labels.valueSource(param.label)}
+                            value={boundTo?.key ?? ''}
+                            keys={keys}
+                            fixedLabel={labels.fixedValue}
+                            keyLabel={labels.contextValue}
+                            onChange={(key) => form.setFieldValue(`bindings[${i}][${j}]`, key)}
+                          />
+                        )}
+                        {boundTo ? (
+                          <p className="tl:text-xs tl:text-muted-foreground">
+                            {labels.boundToContext(param.label, boundTo.label)}
+                          </p>
+                        ) : (
+                          <form.Field
+                            name={`params[${i}][${j}]`}
+                            validators={fieldValidator(param)}
+                          >
+                            {(field) => (
+                              <FieldInput
+                                field={param}
+                                value={field.state.value ?? ''}
+                                error={field.state.meta.errors[0] as string | undefined}
+                                onChange={field.handleChange}
+                                onBlur={field.handleBlur}
+                              />
+                            )}
+                          </form.Field>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -436,6 +511,44 @@ function SourceSelect({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+function BindingSelect({
+  label,
+  value,
+  keys,
+  fixedLabel,
+  keyLabel,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  keys: readonly FormField[];
+  fixedLabel: string;
+  keyLabel: (key: string) => string;
+  onChange: (key: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="tl:flex tl:flex-col tl:gap-1.5 tl:text-sm">
+      <label htmlFor={id} className="tl:font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={inputClass}
+      >
+        <option value="">{fixedLabel}</option>
+        {keys.map((key) => (
+          <option key={key.key} value={key.key}>
+            {keyLabel(key.label)}
+          </option>
+        ))}
+      </select>
     </div>
   );
 }

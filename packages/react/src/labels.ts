@@ -47,6 +47,12 @@ export interface Labels {
   settingsInCode: string;
   /** Announced after a widget is added. */
   widgetAdded: (title: string) => string;
+  /** Label of the picker that chooses where a param's value comes from. */
+  valueSource: (param: string) => string;
+  fixedValue: string;
+  /** A context key offered as a param's value. */
+  contextValue: (key: string) => string;
+  boundToContext: (param: string, key: string) => string;
 }
 
 export const defaultLabels: Labels = {
@@ -93,4 +99,8 @@ export const defaultLabels: Labels = {
   atMost: (max) => `Must be at most ${max}`,
   settingsInCode: "Some of this widget's settings can only be set in code.",
   widgetAdded: (title) => `Added ${title}`,
+  valueSource: (param) => `Where ${param} comes from`,
+  fixedValue: 'A value set here',
+  contextValue: (key) => `The page's ${key}`,
+  boundToContext: (param, key) => `${param} follows the page's ${key}.`,
 };

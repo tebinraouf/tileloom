@@ -116,6 +116,15 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
     templates or expressions.
 19. `<Dashboard contextSchema={zodSchema}>` declares which keys can be bound. The wizard offers
     "bind to context" for a param when a key of a matching type exists.
+
+- Matching (`bindableKeys` in `@tileloom/core/forms`): a text param takes text keys and
+  selects of strings, a select takes selects whose choices it all allows, and numbers and
+  checkboxes take keys of their own kind. Only top-level keys of `contextSchema` are offered.
+  A bound param is saved as `{ "$ctx": key }` and skipped by the wizard's checks, since its
+  value only exists at runtime; the query reports a missing or invalid value instead. The
+  wizard's wording says "the page" rather than "context", because the people adding widgets
+  aren't the developers who wrote the schema.
+
 20. Dashboard-level filters are planned for 0.2. Bindings already resolve from a single scope
     (host context today, dashboard variables later), so adding filters won't change the schema.
 

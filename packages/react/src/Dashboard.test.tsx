@@ -288,6 +288,10 @@ describe('<Dashboard> in view mode', () => {
       atMost: (max) => `L-max ${max}`,
       settingsInCode: 'L-in-code',
       widgetAdded: (title) => `L-added ${title}`,
+      valueSource: (param) => `L-source-of ${param}`,
+      fixedValue: 'L-fixed',
+      contextValue: (key) => `L-context ${key}`,
+      boundToContext: (param, key) => `L-bound ${param} ${key}`,
     };
     const nothing = defineDataSource({
       id: 'nothing',

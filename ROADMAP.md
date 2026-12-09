@@ -36,7 +36,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Edit mode: drag, resize, remove, Save/Cancel, `onSave`/`onChange`, editor state in TanStack Store
 - [x] Keyboard move and resize with live-region announcements
 - [x] Add-widget wizard: type, data source per slot, generated config form (TanStack Form), placement
-- [ ] Context binding UI in the wizard, driven by `contextSchema`
+- [x] Context binding UI in the wizard, driven by `contextSchema`
 - [ ] Lazy-load edit-mode code so view-only dashboards don't download it
 
 ### Widgets (`@tileloom/widgets`)

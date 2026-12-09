@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type * as z4 from 'zod/v4/core';
 import { useCreateStore, useSelector } from '@tanstack/react-store';
 import {
   getBreakpointFromWidth,
@@ -50,6 +51,11 @@ export interface DashboardProps {
   dataSources: readonly AnyDataSource[];
   /** Values that widget params can bind to with `{ "$ctx": "key" }`. */
   context?: Readonly<Record<string, unknown>>;
+  /**
+   * An object schema describing `context`. The add-widget wizard offers each of its keys as a
+   * value for params of a matching type. Without it, params only take values set in the wizard.
+   */
+  contextSchema?: z4.$ZodType;
   /** `'view'` or `'edit'`. Pass it with `onModeChange` to control the mode yourself. */
   mode?: DashboardMode;
   /** The starting mode when `mode` isn't controlled. */
@@ -97,6 +103,7 @@ export function Dashboard({
   widgetTypes,
   dataSources,
   context = EMPTY_CONTEXT,
+  contextSchema,
   mode,
   defaultMode = 'view',
   onModeChange,
@@ -135,8 +142,8 @@ export function Dashboard({
   const current = loaded.ok ? (editing && draft ? draft : loaded.dashboard) : null;
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ widgetTypes: types, dataSources: sources, context, labels: allLabels }),
-    [types, sources, context, allLabels],
+    () => ({ widgetTypes: types, dataSources: sources, context, contextSchema, labels: allLabels }),
+    [types, sources, context, contextSchema, allLabels],
   );
 
   const layout = useMemo(() => {

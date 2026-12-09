@@ -149,6 +149,7 @@ const meta = preview.meta({
     widgetTypes: [numberType, rowsType],
     dataSources: [revenue, signups],
     context: { region: 'us' },
+    contextSchema: z.object({ region: z.string().meta({ title: 'region' }) }),
   },
   parameters: {
     docs: {
