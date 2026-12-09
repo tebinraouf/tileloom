@@ -1,0 +1,65 @@
+# Roadmap
+
+Work happens top to bottom. Each item ships with tests, docs and a changeset. Check an item off
+in the same commit that finishes it.
+
+## 0.1.0
+
+### Foundation
+
+- [x] pnpm monorepo, tsup builds (ESM, CJS, types), exports maps
+- [x] Tailwind theme with `tl:` prefix and `--tl-*` tokens, compiled to `styles.css`
+- [x] CI: format, lint, build, typecheck, tests with coverage, package checks, size budgets
+- [x] Changesets with generated changelogs and GitHub Releases
+- [x] Community files: contributing guide, security policy, issue and PR templates
+- [ ] Storybook (React + Vite) with Tailwind, deployed to GitHub Pages with the playground
+
+### Core (`@tileloom/core`)
+
+- [ ] Result shape types and zod schemas: `scalar`, `series`, `table`
+- [ ] Data source definition and registry
+- [ ] Widget type definition (named input slots, options schema) and registry
+- [ ] Dashboard definition schema (v1) with `validateDashboard`
+- [ ] Migration helper (`migrateDashboard`) and the migration registry
+- [ ] Context binding resolver (`{ $ctx, default }`) with clear errors for missing keys
+- [ ] Layout helpers: derive smaller breakpoints from `lg`, place a new widget in free space
+- [ ] Review the core types with the maintainer before building the React layer on them
+
+### React (`@tileloom/react`)
+
+- [ ] `<Dashboard>` in view mode: render from JSON, unknown-widget placeholder
+- [ ] `useWidgetData` on TanStack Query: params resolved from context, refresh interval, abort
+- [ ] Widget chrome: title, loading, error, empty, refresh button
+- [ ] Theme: `data-theme` light and dark, `labels` prop for all strings
+- [ ] Edit mode: drag, resize, remove, Save/Cancel, `onSave`/`onChange`, editor state in TanStack Store
+- [ ] Keyboard move and resize with live-region announcements
+- [ ] Add-widget wizard: type, data source per slot, generated config form (TanStack Form), placement
+- [ ] Context binding UI in the wizard, driven by `contextSchema`
+- [ ] Lazy-load edit-mode code so view-only dashboards don't download it
+
+### Widgets (`@tileloom/widgets`)
+
+- [ ] KPI card (value, optional target slot, delta)
+- [ ] Line chart (ECharts, tree-shaken, own entry point)
+- [ ] Bar chart (ECharts, own entry point)
+- [ ] Table (TanStack Table, virtualized with TanStack Virtual)
+- [ ] List (virtualized)
+- [ ] Storybook stories for every widget and its loading, error and empty states
+
+### Playground and docs
+
+- [ ] Playground: mock data sources, one using context bindings, localStorage persistence
+- [ ] README quickstart, copied from a file that's type-checked in CI
+- [ ] Storybook MDX guides: data sources, widget types, context bindings, theming, migrations
+- [ ] Prepare the 0.1.0 release (changeset, release checklist). Publishing waits for the
+      maintainer's go-ahead.
+
+## 0.2.0 (planned)
+
+- Dashboard-level filters (variables the viewer changes, resolved alongside host context)
+- More layout controls: tile minimum and maximum sizes per widget type
+
+## Later
+
+- Adapters for other frameworks, built on `@tileloom/core`
+- Export a dashboard as an image or PDF
