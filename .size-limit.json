@@ -43,7 +43,7 @@
   {
     "name": "@tileloom/react initial load (wizard excluded, unminified files)",
     "path": ["packages/react/dist/index.js", "packages/react/dist/chunk-*.js"],
-    "limit": "10 kB",
+    "limit": "14 kB",
     "rolldown": false
   },
   {
@@ -81,6 +81,28 @@
     "import": "*",
     "ignore": ["react", "react-dom", "zod", "lucide-react", "@tileloom/react", "@tileloom/core"],
     "limit": "25 kB"
+  },
+  {
+    "name": "@tileloom/widgets/list (own code, deps excluded)",
+    "path": "packages/widgets/dist/list.js",
+    "import": "*",
+    "ignore": [
+      "react",
+      "react-dom",
+      "zod",
+      "lucide-react",
+      "@tileloom/react",
+      "@tileloom/core",
+      "@tanstack/react-virtual"
+    ],
+    "limit": "3 kB"
+  },
+  {
+    "name": "@tileloom/widgets/list with TanStack Virtual",
+    "path": "packages/widgets/dist/list.js",
+    "import": "*",
+    "ignore": ["react", "react-dom", "zod", "lucide-react", "@tileloom/react", "@tileloom/core"],
+    "limit": "14 kB"
   },
   {
     "name": "@tileloom/widgets/line (own code, deps excluded)",

@@ -8,7 +8,6 @@ import {
   type ColumnDef,
   type SortFn,
 } from '@tanstack/react-table';
-import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp, ChevronsUpDown, Table2 } from 'lucide-react';
 import {
   defineWidgetType,
@@ -17,17 +16,12 @@ import {
   type TableResult,
   type WidgetProps,
 } from '@tileloom/react';
-import { formatValue } from './format';
+import { defaultTableLabels, formatCell, toDate, type TableLabels } from './cells';
 
-export interface TableLabels {
-  yes: string;
-  no: string;
-}
+export { defaultTableLabels, formatCell, type TableLabels } from './cells';
+import { useVirtualWindow } from './virtual-window';
 
-export const defaultTableLabels: TableLabels = {
-  yes: 'Yes',
-  no: 'No',
-};
+export { VIRTUALIZE_AFTER } from './virtual-window';
 
 export const tableOptionsSchema = z.object({
   sortable: z.boolean().default(true).meta({ title: 'Sort by clicking a column header' }),
@@ -47,53 +41,7 @@ export type TableOptions = z.output<typeof tableOptionsSchema>;
 
 type Row = TableResult['rows'][number];
 
-/**
- * Tables longer than this render only the rows in view. Shorter ones render every row, so
- * browser search and screen readers see the whole table.
- */
-export const VIRTUALIZE_AFTER = 100;
 const ROW_HEIGHT = 33;
-
-function toDate(value: CellValue): Date | null {
-  if (value === null || typeof value === 'boolean') return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/** Formats one cell as text. Cells are never rendered as HTML. */
-export function formatCell(
-  value: CellValue | undefined,
-  type: Column['type'],
-  options: TableOptions,
-  labels: TableLabels,
-  locale?: string,
-): string {
-  if (value === null || value === undefined) return '–';
-  switch (type) {
-    case 'number':
-      return typeof value === 'number'
-        ? formatValue(value, {
-            format: 'number',
-            compact: options.compact,
-            ...(options.decimals !== undefined && { decimals: options.decimals }),
-            ...(locale !== undefined && { locale }),
-          })
-        : String(value);
-    case 'boolean':
-      return typeof value === 'boolean' ? (value ? labels.yes : labels.no) : String(value);
-    case 'date': {
-      const date = toDate(value);
-      if (!date) return String(value);
-      const hasTime = date.getHours() + date.getMinutes() + date.getSeconds() > 0;
-      return new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        ...(hasTime && { timeStyle: 'short' }),
-      }).format(date);
-    }
-    default:
-      return String(value);
-  }
-}
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -165,22 +113,11 @@ function TableView({
     enableMultiSort: false,
   });
   const rows = table.getRowModel().rows;
-  const virtual = rows.length > VIRTUALIZE_AFTER;
-  // TanStack Virtual returns functions that React Compiler can't memoize safely. tileloom
-  // doesn't ship compiler output, so the warning only says this component isn't optimized.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: rows.length,
-    getScrollElement: () => scroller.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 10,
-    enabled: virtual,
-  });
-  const items = virtual
-    ? virtualizer.getVirtualItems()
-    : rows.map((_, index) => ({ index, start: 0, end: 0 }));
-  const padTop = virtual ? (items[0]?.start ?? 0) : 0;
-  const padBottom = virtual ? virtualizer.getTotalSize() - (items.at(-1)?.end ?? 0) : 0;
+  const { virtual, indexes, padTop, padBottom } = useVirtualWindow(
+    rows.length,
+    scroller,
+    ROW_HEIGHT,
+  );
   const width = result.columns.length;
 
   return (
@@ -240,7 +177,7 @@ function TableView({
               <td colSpan={width} />
             </tr>
           )}
-          {items.map(({ index }) => {
+          {indexes.map((index) => {
             const row = rows[index]!;
             return (
               <tr

@@ -83,6 +83,9 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
   tables set `aria-rowcount` and `aria-rowindex` so screen readers know where they are. Sort
   buttons are named by their column and the header carries `aria-sort`, as in the WAI-ARIA
   sortable table pattern. Missing values sort last in both directions.
+- The list picks its columns by type unless the options name them. A named key that isn't in the
+  result leaves that part empty instead of falling back, so a renamed column shows up as a gap
+  rather than as the wrong data. Items have a fixed height, which keeps virtual scrolling exact.
 - `@tileloom/react` re-exports core, but its `Dashboard` name is the component, so the saved
   JSON type is exported from react as `DashboardJson`. Core still calls it `Dashboard`.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns

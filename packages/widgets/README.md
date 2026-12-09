@@ -55,6 +55,24 @@ import { table } from '@tileloom/widgets/table';
 `createTableWidget({ labels, locale })` sets the Yes and No text and the locale used for
 formatting and sorting.
 
+## List
+
+`@tileloom/widgets/list` (also exported from the package root).
+
+```ts
+import { list } from '@tileloom/widgets/list';
+```
+
+- Input: `items` (one table result). Each row becomes an item.
+- An item shows main text, an optional second line, and a value on the right. By default these
+  are the first text column, the next text or date column and the first number column. The
+  `primary`, `secondary` and `value` options name columns by key instead; a key that isn't in
+  the result leaves that part empty.
+- Like the table, lists over 100 items render only the items in view.
+- Options: `primary`, `secondary`, `value`, `decimals` and `compact`.
+
+`createListWidget({ labels, locale })` works like `createTableWidget`.
+
 ## Line chart
 
 `@tileloom/widgets/line` only. It isn't exported from the package root, so apps that don't use
@@ -98,5 +116,3 @@ import { bar } from '@tileloom/widgets/bar';
 - Colors and the screen-reader table work as in the line chart.
 
 `createBarWidget({ labels, locale })` works like `createKpiWidget`.
-
-Coming next: a list.
