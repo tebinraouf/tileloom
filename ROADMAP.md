@@ -46,7 +46,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Bar chart (ECharts, own entry point)
 - [x] Table (TanStack Table, virtualized with TanStack Virtual)
 - [x] List (virtualized)
-- [ ] Storybook stories for every widget and its loading, error and empty states
+- [x] Storybook stories for every widget and its loading, error and empty states
 
 ### Playground and docs
 
