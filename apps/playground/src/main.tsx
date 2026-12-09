@@ -8,34 +8,43 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
+import { Landing } from './landing/Landing';
 import './index.css';
 
-const rootRoute = createRootRoute({
+const rootRoute = createRootRoute({ component: Outlet });
+
+const landingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: Landing,
+});
+
+const playgroundRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/playground',
   component: () => (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900">
-      <header className="flex items-center gap-4 border-b bg-white px-6 py-3">
-        <strong>tileloom</strong>
-        <nav className="flex gap-3 text-sm">
-          <Link to="/" className="[&.active]:font-semibold">
-            Playground
-          </Link>
-        </nav>
+    <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+      <header className="flex items-center gap-4 border-b border-stone-200 px-6 py-3 dark:border-stone-800">
+        <Link to="/" className="font-bold">
+          tileloom
+        </Link>
+        <span className="text-sm text-stone-500">Playground</span>
       </header>
       <main className="p-6">
-        <Outlet />
+        <p>
+          The full editor playground arrives with the React package. Until then, the{' '}
+          <Link to="/" hash="demo" className="underline">
+            live demo
+          </Link>{' '}
+          shows the core engine at work.
+        </p>
       </main>
     </div>
   ),
 });
 
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/',
-  component: () => <p>Dashboard demo coming soon.</p>,
-});
-
 const router = createRouter({
-  routeTree: rootRoute.addChildren([indexRoute]),
+  routeTree: rootRoute.addChildren([landingRoute, playgroundRoute]),
   basepath: import.meta.env.BASE_URL,
 });
 
