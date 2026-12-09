@@ -8,6 +8,7 @@ export default tseslint.config(
   { ignores: ['**/dist', '**/storybook-static', '**/coverage', '**/*.gen.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ['scripts/**/*.mjs'], languageOptions: { globals: globals.node } },
   {
     files: ['**/*.{ts,tsx}'],
     plugins: { 'react-hooks': reactHooks },

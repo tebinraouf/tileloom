@@ -18,12 +18,17 @@ CI runs these checks. `pnpm verify` runs all of them in order and stops at the f
 
 ```sh
 pnpm format:check
+pnpm check:readme
 pnpm lint
 pnpm build
 pnpm typecheck
 pnpm test
 pnpm size
 ```
+
+`pnpm check:readme` fails if the README's quickstart no longer matches
+`apps/playground/src/examples/quickstart.tsx`, which the typecheck compiles. Change the example,
+then run `pnpm check:readme --write` to copy it into the README.
 
 `pnpm size` fails if a package goes over its budget in `.size-limit.json`. If an increase is
 justified, raise the limit in the same PR and explain why in the description.
