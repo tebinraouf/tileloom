@@ -1,66 +1,107 @@
-# Design decisions (pre-0.1.0)
+# Design decisions
 
-Captured from the initial grill-me session, 2026-12-09.
+Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
-## Identity
+## Naming and license
 
-1. **Packages:** `@tileloom/core`, `@tileloom/react`, `@tileloom/widgets`. The npm org `tileloom` must be created before publishing.
-2. **License:** MIT, `Copyright (c) 2026 tileloom contributors`.
+1. Packages are `@tileloom/core`, `@tileloom/react` and `@tileloom/widgets`. Create the
+   `tileloom` npm org before the first publish.
+2. MIT license, `Copyright (c) 2026 tileloom contributors`.
+3. The three packages are versioned together (Changesets `fixed` group), so consumers never
+   have to work out which versions are compatible.
 
 ## Scope
 
-3. **Framework-agnostic** means `core` has zero framework dependencies; only the React adapter ships in 0.1.0.
-4. **React:** peer `^18.2 || ^19`.
+4. `core` has no framework dependencies. Only the React adapter ships in 0.1.0; other adapters
+   can be built on `core` later.
+5. React `^18.2 || ^19`.
+
+## Integration
+
+6. Setup should take one install, one CSS import, a data source registration and a
+   `<Dashboard>`. `@tileloom/react` re-exports `@tileloom/core`, so most apps install one package.
+7. Only `react` and `react-dom` are peer dependencies. react-grid-layout, TanStack, zod, Radix
+   and ECharts are regular dependencies. This replaces the original rule that
+   react-grid-layout be a peer.
+
+## Dependencies and size
+
+8. Every devDependency and the playground's dependencies are pinned to exact versions, and
+   `pnpm-lock.yaml` is committed. `.npmrc` sets `save-exact=true`.
+9. Runtime dependencies of the published packages use `^` ranges with a current minimum. An
+   exact pin would make npm install a second copy whenever the host app is on a different patch
+   version, and both copies would end up in the host's bundle.
+10. Dependabot opens weekly update PRs for npm packages and GitHub Actions. Actions are pinned to
+    commit SHAs.
+11. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
+    which TypeScript 7 doesn't ship. This affects our build only, not consumers.
+12. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.json`.
+    Dependencies are not bundled into our output, so the host's bundler can dedupe them.
+13. Code that only edit mode needs (the wizard, TanStack Form, drag handles) is lazy-loaded, so a
+    view-only dashboard doesn't download it. Each built-in widget gets its own entry point
+    (`@tileloom/widgets/line` etc.), so an app that only uses the KPI card never loads ECharts.
 
 ## Data contract
 
-5. **Result shapes:**
-   - `scalar = { value, label?, unit?, delta? }`
-   - `table = { columns: [{ key, label, type: 'string'|'number'|'date'|'boolean' }], rows }`
-   - `series = { x: { key, type }, series: [{ key, label, points: [x, y][] }] }`
-6. **Multiple data sources per widget from v1.** Widget types declare named input slots,
-   e.g. `inputs: { primary: { shapes: ['series'], required: true }, compare: { shapes: ['series'], max: 3 } }`.
-   Saved as `widgets[].queries: [{ slot, dataSourceId, params }]`. The wizard asks for a source per slot.
-7. **Unknown widget type / data source in saved JSON:** render a placeholder tile and keep the JSON untouched.
+14. Result shapes:
+    - `scalar = { value, label?, unit?, delta? }`
+    - `table = { columns: [{ key, label, type: 'string' | 'number' | 'date' | 'boolean' }], rows }`
+    - `series = { x: { key, type }, series: [{ key, label, points: [x, y][] }] }`
+15. A widget can read from several data sources. Widget types declare named input slots, for
+    example `inputs: { primary: { shapes: ['series'], required: true }, compare: { shapes: ['series'], max: 3 } }`.
+    A saved widget stores `queries: [{ slot, dataSourceId, params }]`, and the wizard asks for a
+    data source per slot.
+16. If saved JSON references a widget type or data source that isn't registered, the tile shows
+    a placeholder and its JSON is kept as is, so saving doesn't delete it.
 
 ## Context bindings
 
-8. **Syntax:** a param is a literal or `{ "$ctx": "customerId", "default"?: ... }` (whole-value, typed). No string templates or expressions.
-9. **Discovery:** `<Dashboard contextSchema={zod}>` declares bindable keys. The wizard offers "bind to context" per param, filtered by type.
-10. **Dashboard-level filters:** deferred to 0.2. Bindings resolve from one merged scope (host context now, dashboard variables later) so this lands without a schema break.
+17. A param is either a literal or `{ "$ctx": "customerId", "default"?: ... }`. There are no string
+    templates or expressions.
+18. `<Dashboard contextSchema={zodSchema}>` declares which keys can be bound. The wizard offers
+    "bind to context" for a param when a key of a matching type exists.
+19. Dashboard-level filters are planned for 0.2. Bindings already resolve from a single scope
+    (host context today, dashboard variables later), so adding filters won't change the schema.
 
 ## Layout
 
-11. **Breakpoints:** author `lg`; smaller breakpoints are derived unless edited at that size, then stored as overrides.
+20. Users edit the `lg` layout. Smaller breakpoints are derived from it until someone edits at
+    that size; the edited layout is then stored as an override.
 
 ## Runtime
 
-12. **Saving:** edit mode has Save/Cancel → `onSave(dashboard)`; optional `onChange(draft)` on every edit; Cancel reverts.
-13. **Mode:** controlled `mode` + `onModeChange`; a default toolbar with an Edit button, hideable via `canEdit={false}` or replaceable via a slot.
-14. **TanStack Query:** optional `queryClient` prop; otherwise an isolated internal client. The host's provider is never read implicitly.
+21. Edit mode has Save and Cancel. Save calls `onSave(dashboard)`. `onChange(draft)` is optional
+    and fires on every edit, for apps that autosave. Cancel restores the last saved state.
+22. `mode` (`'view' | 'edit'`) is a controlled prop with `onModeChange`. The default toolbar has
+    an Edit button; `canEdit={false}` hides it and a slot replaces it.
+23. Pass `queryClient` to share a TanStack Query cache with the host. Without it, the dashboard
+    creates its own client. It never picks up the host's provider implicitly.
 
-## UX
+## TanStack
 
-15. **Accessibility:** keyboard-accessible wizard and chrome, plus arrow-key move / shift+arrow resize of the focused tile with live-region announcements.
-16. **Strings:** English defaults through one overridable `labels` prop; no i18n dependency.
-17. **Styling:** built with shadcn components (Radix + Tailwind v4) internally, with a `tl:` class prefix and `--tl-*` CSS variables; ships a precompiled `@tileloom/react/styles.css`. Hosts don't need Tailwind. Light/dark via `data-theme` or `prefers-color-scheme`.
-18. **Charts:** ECharts, tree-shaken (`echarts/core` + only the needed charts).
+24. TanStack libraries used and what for:
+    - Query: widget data fetching.
+    - Table: the table widget.
+    - Form: the wizard's generated config and param forms (zod through Standard Schema).
+    - Virtual: long tables and lists.
+    - Store: editor state (draft dashboard, selection, undo).
+    - Pacer: debouncing `onChange` and chart redraws on resize.
+    - Router: the playground only. A library shouldn't take over the host's routing.
+
+## UI
+
+25. Keyboard users can do everything: the wizard and tile controls work with the keyboard and
+    screen readers, arrow keys move the focused tile and Shift+arrow resizes it, and changes are
+    announced through a live region.
+26. All user-facing strings come from one `labels` prop with English defaults. No i18n library.
+27. Components come from shadcn, styled with Tailwind v4 using the `tl:` class prefix. Theme
+    tokens are `--tl-*` CSS variables. The package ships a compiled
+    `@tileloom/react/styles.css` without Tailwind's preflight reset, so host apps don't need
+    Tailwind and their own styles aren't touched. Dark mode is `data-theme="dark"` on the
+    dashboard or any ancestor.
+28. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
 
 ## Docs
 
-19. README quickstart + Storybook MDX for API and guides; Storybook and the playground deploy to GitHub Pages.
-
-## Integration (revised 2026-12-09)
-
-20. **Easy integration is a top-level goal.** Consumer setup is `pnpm add @tileloom/react` (+ optional `@tileloom/widgets`), one CSS import, register sources, render `<Dashboard>`.
-    `@tileloom/react` re-exports everything from `@tileloom/core`, so most consumers install one package.
-21. **Only `react` and `react-dom` are peerDependencies.** react-grid-layout, TanStack, zod, Radix and ECharts are regular dependencies. (Supersedes the original "RGL as peer" rule.)
-22. **TanStack everywhere it fits:**
-    - Query: widget data fetching.
-    - Table: table widget.
-    - Form: the wizard's auto-generated config/param forms (zod via Standard Schema).
-    - Virtual: long tables and lists.
-    - Store: editor state (draft dashboard, selection, undo).
-    - Pacer: debouncing `onChange` autosave and resize-driven chart redraws.
-    - Router: playground app only (a library must not take over the host's routing).
-23. **shadcn + Tailwind v4** for all UI (see decision 17).
+29. The README has the quickstart. Storybook MDX pages cover the API and guides. Storybook and
+    the playground are deployed to GitHub Pages.

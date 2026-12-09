@@ -1,0 +1,54 @@
+# Contributing
+
+## Setup
+
+You need Node 22 (see `.nvmrc`) and pnpm 10 (`corepack enable` picks the right version).
+
+```sh
+pnpm install
+pnpm build      # build all packages
+pnpm dev        # run the playground
+pnpm test       # run tests once
+```
+
+## Before you open a pull request
+
+CI runs these, so run them locally first:
+
+```sh
+pnpm format:check
+pnpm lint
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm size
+```
+
+`pnpm size` fails if a package goes over its budget in `.size-limit.json`. If an increase is
+justified, raise the limit in the same PR and explain why in the description.
+
+## Changesets
+
+Any change that affects a published package needs a changeset:
+
+```sh
+pnpm changeset
+```
+
+Pick the bump type and write one or two sentences for the changelog, describing the change
+from a user's point of view.
+
+## Dependencies
+
+- devDependencies are pinned to exact versions. `.npmrc` sets `save-exact=true`, so `pnpm add`
+  does this for you.
+- Runtime dependencies of `packages/*` use `^` ranges so host apps can dedupe them. Change the
+  range by hand after adding one.
+- Adding a runtime dependency affects every app that installs tileloom. Say in the PR why it's
+  needed and what `pnpm size` reports before and after.
+
+## Style
+
+- TypeScript strict mode. No `any` without a comment explaining why.
+- Comments explain why the code does something, not what it does.
+- Commit messages: imperative subject under 72 characters, no trailing period.
