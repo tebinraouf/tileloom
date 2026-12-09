@@ -86,6 +86,11 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 - The list picks its columns by type unless the options name them. A named key that isn't in the
   result leaves that part empty instead of falling back, so a renamed column shows up as a gap
   rather than as the wrong data. Items have a fixed height, which keeps virtual scrolling exact.
+- Edit mode keeps an undo history of up to 100 changes, cleared when editing ends. Ctrl+Z (⌘Z)
+  undoes and Ctrl+Shift+Z or Ctrl+Y redoes. The shortcut is heard on the document, because
+  removing a tile leaves focus on `<body>`, but only acts when focus is in the dashboard or on
+  `<body>`, and never in a text field or the wizard, so the host page's own undo still works.
+  `onChange` is called with the result of each undo and redo.
 - `@tileloom/react` re-exports core, but its `Dashboard` name is the component, so the saved
   JSON type is exported from react as `DashboardJson`. Core still calls it `Dashboard`.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns
@@ -238,7 +243,7 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
     - Table: the table widget.
     - Form: the wizard's generated config and param forms (zod through Standard Schema).
     - Virtual: long tables and lists.
-    - Store: editor state (draft dashboard, selection, undo).
+    - Store: editor state (the draft dashboard and its undo history).
     - Pacer was planned for debouncing and then dropped: charts redraw from a ResizeObserver,
       which already fires at most once per frame, and debouncing `onChange` is the host's call
       (it gets every draft and can debounce its own autosave).

@@ -251,7 +251,7 @@ export const TileStates = meta.story({
   },
 });
 
-/** Press Edit, drag tiles by their handle, resize from the corner, remove, then Save or Cancel. */
+/** Press Edit, drag tiles by their handle, resize from the corner, remove, undo with Ctrl+Z, then Save or Cancel. */
 export const Editable = meta.story({
   args: { onSave: fn(), onChange: fn(), onModeChange: fn() },
   render: function EditableStory(args) {

@@ -269,6 +269,10 @@ describe('<Dashboard> in view mode', () => {
       widgetMoved: (title, column, row) => `L-moved ${title} ${column} ${row}`,
       widgetResized: (title, width, height) => `L-resized ${title} ${width} ${height}`,
       addWidget: 'L-add-widget',
+      undo: 'L-undo',
+      redo: 'L-redo',
+      changeUndone: 'L-undone',
+      changeRedone: 'L-redone',
       wizardTitle: 'L-wizard',
       wizardStep: (step, total) => `L-step ${step}/${total}`,
       chooseWidgetType: 'L-choose-type',
@@ -414,6 +418,87 @@ describe('<Dashboard> in edit mode', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
     expect(screen.queryByRole('article', { name: 'Beta' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('undoes and redoes changes from the toolbar', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onSave = vi.fn();
+    renderDashboard(twoWidgets(), { onChange, onSave });
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    const redo = screen.getByRole('button', { name: 'Redo' });
+    expect(undo).toBeDisabled();
+    expect(redo).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Beta' }));
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+
+    await user.click(undo);
+    expect(screen.getByRole('article', { name: 'Beta' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
+    expect(screen.getByText('Change undone')).toBeInTheDocument();
+    await user.click(undo);
+    expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
+    // Back to the saved dashboard: nothing left to undo, and no unsaved changes.
+    expect(undo).toBeDisabled();
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    expect((onChange.mock.lastCall![0] as DashboardJson).widgets).toHaveLength(2);
+
+    await user.click(redo);
+    expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
+    expect(screen.getByText('Change redone')).toBeInTheDocument();
+
+    // A new change after undoing clears what could be redone.
+    await user.click(undo);
+    await user.click(screen.getByRole('button', { name: 'Remove Beta' }));
+    expect(redo).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect((onSave.mock.lastCall![0] as DashboardJson).widgets.map((w) => w.id)).toEqual(['a']);
+  });
+
+  it('undoes with Ctrl+Z and redoes with Ctrl+Shift+Z or Ctrl+Y', async () => {
+    const user = userEvent.setup();
+    renderDashboard(twoWidgets());
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
+    await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
+    expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
+    await user.keyboard('{Meta>}z{/Meta}');
+    expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
+    await user.keyboard('{Control>}y{/Control}');
+    expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
+  });
+
+  it("leaves Ctrl+Z alone in the host page's own fields", async () => {
+    const user = userEvent.setup();
+    const field = document.body.appendChild(document.createElement('input'));
+    try {
+      renderDashboard(twoWidgets());
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      field.focus();
+      await user.keyboard('{Control>}z{/Control}');
+      expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
+    } finally {
+      field.remove();
+    }
+  });
+
+  it('starts each editing session with an empty history', async () => {
+    const user = userEvent.setup();
+    renderDashboard(twoWidgets());
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await user.keyboard('{Control>}z{/Control}');
+    expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
   });
 
   it('follows a controlled mode', async () => {

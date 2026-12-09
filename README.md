@@ -49,7 +49,7 @@ automatically as dependencies, and each is worth a look on its own.
 | --------------------------------------------------------------------------- | ------------------------------------------------- | --------- |
 | [TanStack Query](https://tanstack.com/query)                                | Fetching, caching and refreshing widget data      | `react`   |
 | [TanStack Form](https://tanstack.com/form)                                  | The wizard's generated configuration forms        | `react`   |
-| [TanStack Store](https://tanstack.com/store)                                | Editor state: draft dashboard, selection, undo    | `react`   |
+| [TanStack Store](https://tanstack.com/store)                                | Editor state: the draft dashboard and undo        | `react`   |
 | [TanStack Table](https://tanstack.com/table)                                | The table widget                                  | `widgets` |
 | [TanStack Virtual](https://tanstack.com/virtual)                            | Rendering long tables and lists                   | `widgets` |
 | [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable, responsive grid             | `react`   |

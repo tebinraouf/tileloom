@@ -1,4 +1,14 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as z4 from 'zod/v4/core';
 import { useCreateStore, useSelector } from '@tanstack/react-store';
@@ -26,7 +36,7 @@ import {
   type DashboardLayout,
   type WidgetSize,
 } from '@tileloom/core';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { AlertTriangle, Plus, Redo2, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { nudgeLayout, type Nudge } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
@@ -90,6 +100,21 @@ interface EditorState {
   draft: DashboardJson | null;
   saving: boolean;
   saveError: boolean;
+  /** Earlier drafts, oldest first, for undo. `null` stands for the saved dashboard. */
+  past: (DashboardJson | null)[];
+  /** Undone drafts, most recently undone last, for redo. */
+  future: (DashboardJson | null)[];
+}
+
+/** Undo goes back this many changes. Older ones are dropped. */
+const HISTORY_LIMIT = 100;
+
+const IDLE: EditorState = { draft: null, saving: false, saveError: false, past: [], future: [] };
+
+/** True when a key press belongs to a text field or the wizard, not to the dashboard. */
+function typingElsewhere(target: EventTarget): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.closest('input, textarea, select, dialog') !== null;
 }
 
 const EMPTY_CONTEXT = Object.freeze({});
@@ -134,10 +159,12 @@ export function Dashboard({
   // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
   const focusTile = useRef<string | null>(null);
 
-  const editor = useCreateStore<EditorState>({ draft: null, saving: false, saveError: false });
+  const editor = useCreateStore<EditorState>(IDLE);
   const draft = useSelector(editor, (state) => state.draft);
   const saving = useSelector(editor, (state) => state.saving);
   const saveError = useSelector(editor, (state) => state.saveError);
+  const canUndo = useSelector(editor, (state) => state.past.length > 0);
+  const canRedo = useSelector(editor, (state) => state.future.length > 0);
 
   const types = useMemo(() => createWidgetTypeRegistry(widgetTypes), [widgetTypes]);
   const sources = useMemo(() => createDataSourceRegistry(dataSources), [dataSources]);
@@ -182,13 +209,72 @@ export function Dashboard({
   const edit = (change: (base: DashboardJson) => DashboardJson) => {
     if (!current) return;
     const next = change(current);
-    editor.setState((state) => ({ ...state, draft: next, saveError: false }));
+    editor.setState((state) => ({
+      ...state,
+      draft: next,
+      saveError: false,
+      past: [...state.past, state.draft].slice(-HISTORY_LIMIT),
+      future: [],
+    }));
     onChange?.(next);
   };
 
+  /** Steps back (`undo`) or forward through the edit history. */
+  const step = (direction: 'undo' | 'redo') => {
+    if (!loaded.ok) return;
+    const { past, future, draft: shown } = editor.state;
+    const from = direction === 'undo' ? past : future;
+    if (from.length === 0) return;
+    const target = from.at(-1)!;
+    editor.setState((state) =>
+      direction === 'undo'
+        ? {
+            ...state,
+            draft: target,
+            saveError: false,
+            past: past.slice(0, -1),
+            future: [...future, shown],
+          }
+        : {
+            ...state,
+            draft: target,
+            saveError: false,
+            future: future.slice(0, -1),
+            past: [...past, shown],
+          },
+    );
+    onChange?.(target ?? loaded.dashboard);
+    setAnnouncement(direction === 'undo' ? allLabels.changeUndone : allLabels.changeRedone);
+  };
+
+  // Listened for on the document while editing: removing a tile leaves focus on <body>, and
+  // Ctrl+Z should still undo that. Key presses in the rest of the host page are left alone.
+  const stepRef = useRef(step);
+  useLayoutEffect(() => {
+    stepRef.current = step;
+  });
+  useEffect(() => {
+    if (!editing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const target = event.target;
+      const inDashboard =
+        target === document.body ||
+        (target instanceof Node && containerRef.current?.contains(target) === true);
+      if (!inDashboard || typingElsewhere(target!)) return;
+      const key = event.key.toLowerCase();
+      const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+      if (key !== 'z' && !redo) return;
+      event.preventDefault();
+      stepRef.current(redo ? 'redo' : 'undo');
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [editing, containerRef]);
+
   const stopEditing = () => {
     setWizardOpen(false);
-    editor.setState(() => ({ draft: null, saving: false, saveError: false }));
+    editor.setState(() => IDLE);
     setMode('view');
   };
 
@@ -366,6 +452,26 @@ export function Dashboard({
                       </p>
                     )
                   )}
+                  <button
+                    type="button"
+                    onClick={() => step('undo')}
+                    disabled={!canUndo || saving}
+                    aria-keyshortcuts="Control+Z Meta+Z"
+                    className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+                  >
+                    <Undo2 aria-hidden size={14} />
+                    {allLabels.undo}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => step('redo')}
+                    disabled={!canRedo || saving}
+                    aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+                    className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+                  >
+                    <Redo2 aria-hidden size={14} />
+                    {allLabels.redo}
+                  </button>
                   {types.list().length > 0 && (
                     <button
                       type="button"

@@ -26,6 +26,11 @@ export interface Labels {
   /** Announced after a keyboard resize, in grid cells. */
   widgetResized: (title: string, width: number, height: number) => string;
   addWidget: string;
+  undo: string;
+  redo: string;
+  /** Announced to screen readers after an undo. */
+  changeUndone: string;
+  changeRedone: string;
   wizardTitle: string;
   wizardStep: (step: number, total: number) => string;
   chooseWidgetType: string;
@@ -80,6 +85,10 @@ export const defaultLabels: Labels = {
   widgetMoved: (title, column, row) => `Moved ${title} to column ${column}, row ${row}`,
   widgetResized: (title, width, height) => `Resized ${title} to ${width} by ${height}`,
   addWidget: 'Add widget',
+  undo: 'Undo',
+  redo: 'Redo',
+  changeUndone: 'Change undone',
+  changeRedone: 'Change redone',
   wizardTitle: 'Add a widget',
   wizardStep: (step, total) => `Step ${step} of ${total}`,
   chooseWidgetType: 'Choose a widget',
