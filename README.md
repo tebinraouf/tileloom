@@ -74,6 +74,7 @@ Development tooling: [pnpm](https://pnpm.io), [TypeScript](https://www.typescrip
   [playground](https://tebinraouf.github.io/tileloom/)
 - [Roadmap](ROADMAP.md)
 - [Design decisions](docs/decisions.md)
+- [Core API overview](docs/core-types.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 

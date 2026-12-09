@@ -24,7 +24,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Context binding resolver (`{ $ctx, default }`) with clear errors for missing keys
 - [x] `executeQuery`: resolve bindings, validate params, call the source with an abort signal, tag the result
 - [x] Layout helpers: derive smaller breakpoints from `lg`, place a new widget in free space
-- [ ] Write `docs/core-types.md` summarizing the public core API for maintainer review. Work
+- [x] Write `docs/core-types.md` summarizing the public core API for maintainer review. Work
       continues meanwhile; review feedback is applied before 0.1.0.
 
 ### React (`@tileloom/react`)
