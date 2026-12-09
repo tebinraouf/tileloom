@@ -41,3 +41,17 @@ Captured from the initial grill-me session, 2026-12-09.
 
 ## Docs
 19. README quickstart + Storybook MDX for API and guides; Storybook and the playground deploy to GitHub Pages.
+
+## Integration (revised 2026-12-09)
+20. **Easy integration is a top-level goal.** Consumer setup is `pnpm add @tileloom/react` (+ optional `@tileloom/widgets`), one CSS import, register sources, render `<Dashboard>`.
+    `@tileloom/react` re-exports everything from `@tileloom/core`, so most consumers install one package.
+21. **Only `react` and `react-dom` are peerDependencies.** react-grid-layout, TanStack, zod, Radix and ECharts are regular dependencies. (Supersedes the original "RGL as peer" rule.)
+22. **TanStack everywhere it fits:**
+    - Query: widget data fetching.
+    - Table: table widget.
+    - Form: the wizard's auto-generated config/param forms (zod via Standard Schema).
+    - Virtual: long tables and lists.
+    - Store: editor state (draft dashboard, selection, undo).
+    - Pacer: debouncing `onChange` autosave and resize-driven chart redraws.
+    - Router: playground app only (a library must not take over the host's routing).
+23. **shadcn + Tailwind v4** for all UI (see decision 17).
