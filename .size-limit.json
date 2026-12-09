@@ -1,0 +1,36 @@
+[
+  {
+    "name": "@tileloom/core",
+    "path": "packages/core/dist/index.js",
+    "import": "*",
+    "ignore": ["zod"],
+    "limit": "6 kB"
+  },
+  {
+    "name": "@tileloom/react (own code, deps excluded)",
+    "path": "packages/react/dist/index.js",
+    "import": "*",
+    "ignore": [
+      "react",
+      "react-dom",
+      "zod",
+      "@tileloom/core",
+      "react-grid-layout",
+      "@tanstack/react-query",
+      "@tanstack/react-form",
+      "@tanstack/react-store",
+      "@tanstack/react-pacer",
+      "class-variance-authority",
+      "clsx",
+      "tailwind-merge",
+      "lucide-react"
+    ],
+    "limit": "30 kB"
+  },
+  {
+    "name": "@tileloom/react styles.css",
+    "path": "packages/react/dist/styles.css",
+    "limit": "12 kB",
+    "rolldown": false
+  }
+]
