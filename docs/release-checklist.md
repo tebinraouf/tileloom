@@ -3,6 +3,8 @@
 ## One-time setup before 0.1.0
 
 - [ ] Create the `tileloom` org on npm and add an `NPM_TOKEN` secret to the repo.
+- [ ] Set the repository variable `RELEASE_ENABLED` to `true`. Until then the release workflow
+      is skipped, so pushes to `main` never open a version PR or publish.
 - [ ] Turn on private vulnerability reporting, Dependabot security updates, and secret
       scanning with push protection (Settings → Code security).
 - [ ] Add CODE_OF_CONDUCT.md (Insights → Community standards offers the Contributor Covenant)
