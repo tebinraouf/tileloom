@@ -50,7 +50,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 
 ### Playground and docs
 
-- [ ] Playground: mock data sources, one using context bindings, localStorage persistence
+- [x] Playground: mock data sources, one using context bindings, localStorage persistence
 - [ ] README quickstart, copied from a file that's type-checked in CI
 - [ ] Storybook MDX guides: data sources, widget types, context bindings, theming, migrations
 - [ ] Prepare the 0.1.0 release (changeset, release checklist). Publishing waits for the

@@ -4,7 +4,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Link,
+  lazyRouteComponent,
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router';
@@ -22,25 +22,8 @@ const landingRoute = createRoute({
 const playgroundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/playground',
-  component: () => (
-    <div className="min-h-screen bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
-      <header className="flex items-center gap-4 border-b border-stone-200 px-6 py-3 dark:border-stone-800">
-        <Link to="/" className="font-bold">
-          tileloom
-        </Link>
-        <span className="text-sm text-stone-500">Playground</span>
-      </header>
-      <main className="p-6">
-        <p>
-          The full editor playground arrives with the React package. Until then, the{' '}
-          <Link to="/" hash="demo" className="underline">
-            live demo
-          </Link>{' '}
-          shows the core engine at work.
-        </p>
-      </main>
-    </div>
-  ),
+  // Loaded on first visit, so the landing page doesn't download the editor and the charts.
+  component: lazyRouteComponent(() => import('./playground/Playground'), 'Playground'),
 });
 
 const router = createRouter({
