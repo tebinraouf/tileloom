@@ -31,7 +31,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 
 - [x] `<Dashboard>` in view mode: render from JSON, unknown-widget placeholder
 - [x] `useWidgetData` on TanStack Query: params resolved from context, refresh interval, abort
-- [ ] Widget chrome: title, loading, error, empty, refresh button
+- [x] Widget chrome: title, loading, error, empty, refresh button
 - [ ] Theme: `data-theme` light and dark, `labels` prop for all strings
 - [ ] Edit mode: drag, resize, remove, Save/Cancel, `onSave`/`onChange`, editor state in TanStack Store
 - [ ] Keyboard move and resize with live-region announcements

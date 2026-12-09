@@ -6,6 +6,7 @@ export interface Labels {
   empty: string;
   waitingForContext: (missing: string[]) => string;
   queryFailed: string;
+  invalidOptions: string;
   unknownWidgetType: (type: string) => string;
   unknownDataSource: (id: string) => string;
   invalidDashboard: string;
@@ -19,6 +20,7 @@ export const defaultLabels: Labels = {
   empty: 'No data',
   waitingForContext: (missing) => `Waiting for ${missing.join(', ')}`,
   queryFailed: "Couldn't load this widget.",
+  invalidOptions: "This widget's settings aren't valid. Edit the widget to fix them.",
   unknownWidgetType: (type) =>
     `This widget's type "${type}" isn't available. It's kept as is when you save.`,
   unknownDataSource: (id) => `The data source "${id}" isn't registered.`,

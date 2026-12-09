@@ -43,6 +43,9 @@ type ShapedResult =
 
 Dates can be `Date` objects, ISO strings or epoch milliseconds.
 
+`isEmptyResult(result)` is true for a `null` scalar, a table with no rows, or series with no
+non-null point; tiles show an empty state for it.
+
 `validateResult(shape, value)` returns `{ ok: true }` or `{ ok: false, issues: string[] }`. It
 checks every cell against its column type, so the React layer only runs it in development.
 

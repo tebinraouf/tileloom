@@ -143,6 +143,12 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
   the same thing share one request, and a context change only refetches the queries whose
   params depend on it. A data source that reads `context` directly instead of binding a param
   won't refetch when that value changes, so binding is the documented way.
+- The tile shows "No data" when a widget has results and all of them are empty (`isEmptyResult`:
+  a `null` scalar, a table without rows, series without a non-null point). Zero and empty
+  strings are values, not empty.
+- A failed query shows the error's message as plain text, with Try again. Failed queries use
+  TanStack Query's retry defaults (three retries with backoff), so a brief network blip doesn't
+  show an error; apps that want errors sooner pass their own `queryClient`.
 - Results are checked against their declared shape in development builds only (where the
   bundler sets `process.env.NODE_ENV`). Without a bundler the check is off.
 - The dashboard runs `loadDashboard`, so saved JSON from an older version renders after

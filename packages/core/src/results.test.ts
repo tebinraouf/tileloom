@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type * as z from 'zod/mini';
 import {
+  isEmptyResult,
   RESULT_SHAPES,
   resultSchemas,
   validateResult,
@@ -203,5 +204,39 @@ describe('validateResult: series', () => {
   it('rejects malformed points', () => {
     const data = { x: { type: 'number' }, series: [{ key: 'a', points: [[1]] }] };
     expect(validateResult('series', data).ok).toBe(false);
+  });
+});
+
+describe('isEmptyResult', () => {
+  it('treats a null scalar as empty, but not zero or an empty string', () => {
+    expect(isEmptyResult({ shape: 'scalar', data: { value: null } })).toBe(true);
+    expect(isEmptyResult({ shape: 'scalar', data: { value: 0 } })).toBe(false);
+    expect(isEmptyResult({ shape: 'scalar', data: { value: '' } })).toBe(false);
+  });
+
+  it('treats a table without rows as empty', () => {
+    const columns = [{ key: 'n', type: 'number' as const }];
+    expect(isEmptyResult({ shape: 'table', data: { columns, rows: [] } })).toBe(true);
+    expect(isEmptyResult({ shape: 'table', data: { columns, rows: [{ n: 1 }] } })).toBe(false);
+  });
+
+  it('treats series without any non-null point as empty', () => {
+    const x = { type: 'number' as const };
+    expect(isEmptyResult({ shape: 'series', data: { x, series: [] } })).toBe(true);
+    expect(
+      isEmptyResult({
+        shape: 'series',
+        data: {
+          x,
+          series: [
+            { key: 'a', points: [[1, null]] },
+            { key: 'b', points: [] },
+          ],
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isEmptyResult({ shape: 'series', data: { x, series: [{ key: 'a', points: [[1, 0]] }] } }),
+    ).toBe(false);
   });
 });

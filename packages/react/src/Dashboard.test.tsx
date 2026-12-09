@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import * as z from 'zod';
 import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
@@ -123,6 +124,7 @@ describe('<Dashboard> in view mode', () => {
       ]),
     );
     expect(await screen.findByText("Couldn't load this widget.")).toBeInTheDocument();
+    expect(screen.getByText('The data source "gone" isn\'t registered.')).toBeInTheDocument();
   });
 
   it('checks results against their shape in development builds', async () => {
@@ -145,7 +147,8 @@ describe('<Dashboard> in view mode', () => {
         },
       ]),
     );
-    expect(screen.getByText("Couldn't load this widget.")).toBeInTheDocument();
+    expect(screen.getByText(/settings aren't valid/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
   });
 
   it('lists the errors of a dashboard that cannot render', () => {
@@ -172,6 +175,66 @@ describe('<Dashboard> in view mode', () => {
     });
     renderDashboard(dashboard);
     expect(await screen.findByText('$100')).toBeInTheDocument();
+  });
+
+  it('shows an empty state when every result is empty', async () => {
+    const nothing = defineDataSource({
+      id: 'nothing',
+      name: 'Nothing',
+      returns: 'scalar',
+      query: async () => ({ value: null }),
+    });
+    renderDashboard(
+      dashboardWith([
+        { id: 'w1', type: 'kpi', queries: [{ slot: 'primary', dataSourceId: 'nothing' }] },
+      ]),
+      { dataSources: [nothing] },
+    );
+    expect(await screen.findByText('No data')).toBeInTheDocument();
+  });
+
+  it('shows why a query failed and retries on request', async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const flaky = defineDataSource({
+      id: 'flaky',
+      name: 'Flaky',
+      returns: 'scalar',
+      query: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('HTTP 503');
+        return { value: 42 };
+      },
+    });
+    renderDashboard(
+      dashboardWith([
+        { id: 'w1', type: 'kpi', queries: [{ slot: 'primary', dataSourceId: 'flaky' }] },
+      ]),
+      { dataSources: [flaky] },
+    );
+    expect(await screen.findByText('HTTP 503')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('$42')).toBeInTheDocument();
+  });
+
+  it('refreshes a widget from its header button', async () => {
+    const user = userEvent.setup();
+    const query = vi.fn(async () => ({ value: 1 }));
+    const source = defineDataSource({ id: 'one', name: 'One', returns: 'scalar', query });
+    renderDashboard(
+      dashboardWith([
+        {
+          id: 'w1',
+          type: 'kpi',
+          title: 'One',
+          queries: [{ slot: 'primary', dataSourceId: 'one' }],
+        },
+      ]),
+      { dataSources: [source] },
+    );
+    expect(await screen.findByText('$1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
   });
 
   it('creates its own query client when none is passed', async () => {

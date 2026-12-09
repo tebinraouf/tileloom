@@ -215,3 +215,18 @@ export function validateResult<S extends ResultShape>(
         : [];
   return issues.length > 0 ? { ok: false, issues } : { ok: true, value: value as ResultByShape[S] };
 }
+
+/**
+ * Whether a result has nothing to show: a scalar whose value is `null`, a table with no rows,
+ * or series with no non-null points. Widgets show an empty state instead of an empty chart.
+ */
+export function isEmptyResult(result: ShapedResult): boolean {
+  switch (result.shape) {
+    case 'scalar':
+      return result.data.value === null;
+    case 'table':
+      return result.data.rows.length === 0;
+    case 'series':
+      return !result.data.series.some((series) => series.points.some(([, y]) => y !== null));
+  }
+}

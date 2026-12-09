@@ -157,3 +157,83 @@ export const MissingContext = meta.story({
 export const Empty = meta.story({
   args: { dashboard: { version: 1, layout: { lg: [] }, widgets: [] } },
 });
+
+const pending = defineDataSource({
+  id: 'pending',
+  name: 'Never finishes',
+  returns: 'scalar',
+  query: (_, { signal }) => wait(60 * 60 * 1000, signal).then(() => ({ value: 0 })),
+});
+
+const failing = defineDataSource({
+  id: 'failing',
+  name: 'Fails',
+  returns: 'scalar',
+  async query(_, { signal }) {
+    await wait(300, signal);
+    throw new Error('HTTP 503: the reporting service is down');
+  },
+});
+
+const empty = defineDataSource({
+  id: 'empty',
+  name: 'Empty',
+  returns: 'scalar',
+  query: async () => ({ value: null }),
+});
+
+/** Every state a tile can be in, side by side. */
+export const TileStates = meta.story({
+  args: {
+    dataSources: [revenue, pending, failing, empty],
+    context: {},
+    dashboard: {
+      version: 1,
+      title: 'Tile states',
+      layout: {
+        lg: [
+          { i: 'loading', x: 0, y: 0, w: 4, h: 3 },
+          { i: 'error', x: 4, y: 0, w: 4, h: 3 },
+          { i: 'empty', x: 8, y: 0, w: 4, h: 3 },
+          { i: 'waiting', x: 0, y: 3, w: 4, h: 3 },
+          { i: 'options', x: 4, y: 3, w: 4, h: 3 },
+          { i: 'unknown', x: 8, y: 3, w: 4, h: 3 },
+        ],
+      },
+      widgets: [
+        {
+          id: 'loading',
+          type: 'number',
+          title: 'Loading',
+          queries: [{ slot: 'value', dataSourceId: 'pending' }],
+        },
+        {
+          id: 'error',
+          type: 'number',
+          title: 'Error',
+          queries: [{ slot: 'value', dataSourceId: 'failing' }],
+        },
+        {
+          id: 'empty',
+          type: 'number',
+          title: 'Empty',
+          queries: [{ slot: 'value', dataSourceId: 'empty' }],
+        },
+        {
+          id: 'waiting',
+          type: 'number',
+          title: 'Waiting for context',
+          queries: [{ slot: 'value', dataSourceId: 'revenue', params: { region: bind('region') } }],
+        },
+        {
+          id: 'options',
+          type: 'number',
+          title: 'Invalid options',
+          options: { prefix: 42 },
+          queries: [{ slot: 'value', dataSourceId: 'empty' }],
+        },
+        { id: 'unknown', type: 'gauge', title: 'Unknown type', queries: [] },
+      ],
+    },
+  },
+});

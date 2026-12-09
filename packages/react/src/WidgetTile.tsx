@@ -1,49 +1,88 @@
 import { useId, type ReactNode } from 'react';
 import * as z4 from 'zod/v4/core';
-import type { JsonValue, WidgetInstance } from '@tileloom/core';
-import { AlertTriangle, Link2, Loader2, Puzzle } from 'lucide-react';
+import {
+  isEmptyResult,
+  type JsonValue,
+  type ShapedResult,
+  type WidgetInstance,
+} from '@tileloom/core';
+import { AlertTriangle, Inbox, Link2, Loader2, Puzzle, RefreshCw } from 'lucide-react';
 import { useDashboardContext } from './dashboard-context';
+import type { Labels } from './labels';
 import { cn } from './lib/utils';
-import { useWidgetData } from './use-widget-data';
+import { UnknownDataSourceError, useWidgetData, type QueryFailure } from './use-widget-data';
 import type { ReactWidgetType } from './widget-type';
 
 function Message({
   icon,
   children,
   tone,
+  action,
 }: {
   icon: ReactNode;
   children: ReactNode;
   tone?: 'error';
+  action?: ReactNode;
 }) {
   return (
     <div
-      className={cn(
-        'tl:flex tl:min-h-full tl:flex-col tl:items-center tl:justify-center tl:gap-2 tl:p-4 tl:text-center tl:text-sm tl:text-muted-foreground',
-        tone === 'error' && 'tl:text-destructive',
-      )}
+      role="status"
+      className="tl:flex tl:min-h-full tl:flex-col tl:items-center tl:justify-center tl:gap-2 tl:p-2 tl:text-center tl:text-sm tl:text-muted-foreground"
     >
-      {icon}
-      <div>{children}</div>
+      <span className={cn(tone === 'error' && 'tl:text-destructive')}>{icon}</span>
+      <div className="tl:flex tl:flex-col tl:gap-1">{children}</div>
+      {action}
     </div>
   );
 }
 
-function TileFrame({ title, children }: { title?: string; children: ReactNode }) {
+function TileFrame({
+  title,
+  actions,
+  children,
+}: {
+  title?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
   const headingId = useId();
   return (
     <article
       aria-labelledby={title ? headingId : undefined}
       className="tl:flex tl:h-full tl:flex-col tl:overflow-hidden tl:rounded-[var(--tl-radius,0.75rem)] tl:border tl:border-border tl:bg-card tl:text-card-foreground"
     >
-      {title && (
-        <h3 id={headingId} className="tl:truncate tl:px-4 tl:pt-3 tl:text-sm tl:font-semibold">
-          {title}
-        </h3>
+      {(title || actions) && (
+        <header className="tl:flex tl:min-h-10 tl:items-center tl:gap-2 tl:pt-2 tl:pr-2 tl:pl-4">
+          <h3
+            id={headingId}
+            className="tl:min-w-0 tl:flex-1 tl:truncate tl:text-sm tl:font-semibold"
+          >
+            {title}
+          </h3>
+          {actions}
+        </header>
       )}
-      <div className="tl:min-h-0 tl:flex-1 tl:overflow-auto tl:p-4">{children}</div>
+      <div className="tl:min-h-0 tl:flex-1 tl:overflow-auto tl:px-4 tl:pt-2 tl:pb-4">
+        {children}
+      </div>
     </article>
   );
+}
+
+const buttonClass =
+  'tl:inline-flex tl:items-center tl:justify-center tl:gap-1.5 tl:rounded-md tl:text-sm tl:outline-none tl:hover:bg-accent tl:hover:text-accent-foreground tl:focus-visible:ring-2 tl:focus-visible:ring-ring tl:disabled:pointer-events-none tl:disabled:opacity-50';
+
+function failureMessage(failure: QueryFailure, labels: Labels): string {
+  if (failure.error instanceof UnknownDataSourceError) {
+    return labels.unknownDataSource(failure.error.dataSourceId);
+  }
+  return failure.error instanceof Error ? failure.error.message : String(failure.error);
+}
+
+/** True when the widget has results and every one of them is empty. */
+function isAllEmpty(data: Record<string, ShapedResult[]>): boolean {
+  const results = Object.values(data).flat();
+  return results.length > 0 && results.every(isEmptyResult);
 }
 
 function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidgetType }) {
@@ -54,11 +93,26 @@ function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidg
     ? z4.safeParse(type.optionsSchema, options)
     : { success: true as const, data: options };
 
+  const refreshing = state.status === 'success' && state.isRefreshing;
+  const canRefresh = parsed.success && (state.status === 'success' || state.status === 'error');
+  const refreshButton = canRefresh ? (
+    <button
+      type="button"
+      onClick={state.refetch}
+      disabled={refreshing}
+      aria-label={labels.refresh}
+      title={labels.refresh}
+      className={cn(buttonClass, 'tl:size-8 tl:text-muted-foreground')}
+    >
+      <RefreshCw aria-hidden size={14} className={cn(refreshing && 'tl:animate-spin')} />
+    </button>
+  ) : null;
+
   let body: ReactNode;
   if (!parsed.success) {
     body = (
       <Message tone="error" icon={<AlertTriangle aria-hidden size={18} />}>
-        {labels.queryFailed}
+        {labels.invalidOptions}
       </Message>
     );
   } else if (state.status === 'loading') {
@@ -75,10 +129,29 @@ function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidg
     );
   } else if (state.status === 'error') {
     body = (
-      <Message tone="error" icon={<AlertTriangle aria-hidden size={18} />}>
-        {labels.queryFailed}
+      <Message
+        tone="error"
+        icon={<AlertTriangle aria-hidden size={18} />}
+        action={
+          <button
+            type="button"
+            onClick={state.refetch}
+            className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1')}
+          >
+            {labels.retry}
+          </button>
+        }
+      >
+        <span className="tl:font-medium tl:text-foreground">{labels.queryFailed}</span>
+        {state.failures.map((failure) => (
+          <span key={`${failure.slot}:${failure.dataSourceId}`} className="tl:text-xs">
+            {failureMessage(failure, labels)}
+          </span>
+        ))}
       </Message>
     );
+  } else if (isAllEmpty(state.data)) {
+    body = <Message icon={<Inbox aria-hidden size={18} />}>{labels.empty}</Message>;
   } else {
     const Component = type.component;
     body = (
@@ -91,8 +164,8 @@ function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidg
     );
   }
   return (
-    <TileFrame title={widget.title ?? type.name}>
-      <div aria-busy={state.status === 'loading'} className="tl:h-full">
+    <TileFrame title={widget.title ?? type.name} actions={refreshButton}>
+      <div aria-busy={state.status === 'loading' || refreshing} className="tl:h-full">
         {body}
       </div>
     </TileFrame>
