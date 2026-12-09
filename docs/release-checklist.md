@@ -1,0 +1,15 @@
+# Release checklist
+
+## One-time setup before 0.1.0
+
+- [ ] Create the `tileloom` org on npm and add an `NPM_TOKEN` secret to the repo.
+- [ ] Turn on private vulnerability reporting (Settings → Code security).
+- [ ] Add CODE_OF_CONDUCT.md (Insights → Community standards offers the Contributor Covenant)
+      with a project contact email.
+- [ ] Protect `main`: require the CI checks and one review before merging.
+
+## Every release
+
+- [ ] Changesets describe each user-facing change.
+- [ ] The "Version packages" PR has the right version bumps and changelog text.
+- [ ] README examples still run against the new version.
