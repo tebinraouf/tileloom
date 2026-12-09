@@ -74,6 +74,10 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 - Charts render with ECharts' SVG renderer, and the tooltip uses its rich-text mode, so series
   names from a data source are drawn as text and never parsed as HTML. The chart itself is
   hidden from screen readers, which get the same numbers as a table (the first 50 rows).
+- The bar chart puts every x value on a category axis, dates included, so each bar gets the same
+  width and its own label. Its value axis always starts at zero, since a bar's length is what
+  readers compare. The line chart keeps time and number axes, and fits its axis to the data
+  unless asked to start at zero.
 - `@tileloom/react` re-exports core, but its `Dashboard` name is the component, so the saved
   JSON type is exported from react as `DashboardJson`. Core still calls it `Dashboard`.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns

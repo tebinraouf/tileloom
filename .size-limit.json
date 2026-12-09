@@ -82,6 +82,28 @@
     "limit": "160 kB"
   },
   {
+    "name": "@tileloom/widgets/bar (own code, deps excluded)",
+    "path": "packages/widgets/dist/bar.js",
+    "import": "*",
+    "ignore": [
+      "react",
+      "react-dom",
+      "zod",
+      "lucide-react",
+      "@tileloom/react",
+      "@tileloom/core",
+      "echarts"
+    ],
+    "limit": "4 kB"
+  },
+  {
+    "name": "@tileloom/widgets/bar with the ECharts parts it uses",
+    "path": "packages/widgets/dist/bar.js",
+    "import": "*",
+    "ignore": ["react", "react-dom", "zod", "lucide-react", "@tileloom/react", "@tileloom/core"],
+    "limit": "160 kB"
+  },
+  {
     "name": "@tileloom/react styles.css",
     "path": "packages/react/dist/styles.css",
     "limit": "12 kB",

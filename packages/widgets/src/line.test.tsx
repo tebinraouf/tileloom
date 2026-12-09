@@ -4,14 +4,7 @@ import * as z4 from 'zod/v4/core';
 import type { SeriesResult, ShapedResult, WidgetProps } from '@tileloom/react';
 import type * as EChartsCore from 'echarts/core';
 import type { ChartTheme } from './charts/theme';
-import {
-  createLineWidget,
-  lineChartOption,
-  lineOptionsSchema,
-  tableOf,
-  defaultLineLabels,
-  type LineOptions,
-} from './line';
+import { createLineWidget, lineChartOption, lineOptionsSchema, type LineOptions } from './line';
 
 const chart = vi.hoisted(() => ({
   setOption: vi.fn(),
@@ -172,23 +165,6 @@ describe('lineChartOption', () => {
     const option = lineChartOption([], [], options(), theme);
     expect(option.series).toEqual([]);
     expect(option.xAxis).toMatchObject({ type: 'category', data: [] });
-  });
-});
-
-describe('tableOf', () => {
-  it('lines up every line by x value, with a dash where one has no value', () => {
-    const table = tableOf([sales], [lastYear], options(), defaultLineLabels, 'en-US');
-    expect(table.columns).toEqual(['Day', 'Sales', 'Last year']);
-    expect(table.rows).toEqual([
-      ['Jan 1, 2026', '10', '8'],
-      ['Jan 2, 2026', '–', '–'],
-      ['Jan 3, 2026', '30', '–'],
-    ]);
-  });
-
-  it('names the x column from the labels when the result has none', () => {
-    const table = tableOf([lastYear], [], options(), { ...defaultLineLabels, xAxis: 'Date' });
-    expect(table.columns[0]).toBe('Date');
   });
 });
 

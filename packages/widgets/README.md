@@ -58,7 +58,25 @@ import { line } from '@tileloom/widgets/line';
 
 `createLineWidget({ labels, locale })` works like `createKpiWidget`.
 
-ECharts adds about 150 kB (brotli) for the parts the line chart uses. The bar chart will share
-most of it.
+ECharts adds about 150 kB (brotli) for the parts the line chart uses. The bar chart shares
+almost all of them: using both adds about 7 kB over using one.
 
-Coming next: the bar chart, a table and a list.
+## Bar chart
+
+`@tileloom/widgets/bar` only, like the line chart.
+
+```ts
+import { bar } from '@tileloom/widgets/bar';
+```
+
+- Input: `primary` (series, required). Every series becomes a set of bars, side by side or
+  stacked.
+- The x values become categories. Strings keep the data source's order; dates and numbers are
+  sorted, and dates are shown in the locale's format. The value axis always starts at zero.
+- Options: `horizontal` (bars run left to right, first category on top), `stacked`, `legend`
+  (shown only with more than one series), `format`, `currency` and `decimals`.
+- Colors and the screen-reader table work as in the line chart.
+
+`createBarWidget({ labels, locale })` works like `createKpiWidget`.
+
+Coming next: a table and a list.

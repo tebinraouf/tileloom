@@ -52,6 +52,16 @@
         "default": "./dist/line.cjs"
       }
     },
+    "./bar": {
+      "import": {
+        "types": "./dist/bar.d.ts",
+        "default": "./dist/bar.js"
+      },
+      "require": {
+        "types": "./dist/bar.d.cts",
+        "default": "./dist/bar.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

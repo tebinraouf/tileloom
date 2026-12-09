@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts', 'src/kpi.tsx', 'src/line.tsx'],
+  entry: ['src/index.ts', 'src/kpi.tsx', 'src/line.tsx', 'src/bar.tsx'],
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,
