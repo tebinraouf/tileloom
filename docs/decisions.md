@@ -33,53 +33,57 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
    version, and both copies would end up in the host's bundle.
 10. Dependabot opens weekly update PRs for npm packages and GitHub Actions. Actions are pinned to
     commit SHAs.
-11. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
+11. Node: we develop on 26 (Active LTS) and CI tests 22, 24 and 26, the lines that still get
+    security fixes. `engines` requires 22 or newer. `@types/node` stays on 22 so code can't
+    accidentally use an API the oldest supported line lacks. Drop a line from CI when it reaches
+    end of life.
+12. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
     which TypeScript 7 doesn't ship. This affects our build only, not consumers.
-12. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.json`.
+13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.json`.
     Dependencies are not bundled into our output, so the host's bundler can dedupe them.
-13. Code that only edit mode needs (the wizard, TanStack Form, drag handles) is lazy-loaded, so a
+14. Code that only edit mode needs (the wizard, TanStack Form, drag handles) is lazy-loaded, so a
     view-only dashboard doesn't download it. Each built-in widget gets its own entry point
     (`@tileloom/widgets/line` etc.), so an app that only uses the KPI card never loads ECharts.
 
 ## Data contract
 
-14. Result shapes:
+15. Result shapes:
     - `scalar = { value, label?, unit?, delta? }`
     - `table = { columns: [{ key, label, type: 'string' | 'number' | 'date' | 'boolean' }], rows }`
     - `series = { x: { key, type }, series: [{ key, label, points: [x, y][] }] }`
-15. A widget can read from several data sources. Widget types declare named input slots, for
+16. A widget can read from several data sources. Widget types declare named input slots, for
     example `inputs: { primary: { shapes: ['series'], required: true }, compare: { shapes: ['series'], max: 3 } }`.
     A saved widget stores `queries: [{ slot, dataSourceId, params }]`, and the wizard asks for a
     data source per slot.
-16. If saved JSON references a widget type or data source that isn't registered, the tile shows
+17. If saved JSON references a widget type or data source that isn't registered, the tile shows
     a placeholder and its JSON is kept as is, so saving doesn't delete it.
 
 ## Context bindings
 
-17. A param is either a literal or `{ "$ctx": "customerId", "default"?: ... }`. There are no string
+18. A param is either a literal or `{ "$ctx": "customerId", "default"?: ... }`. There are no string
     templates or expressions.
-18. `<Dashboard contextSchema={zodSchema}>` declares which keys can be bound. The wizard offers
+19. `<Dashboard contextSchema={zodSchema}>` declares which keys can be bound. The wizard offers
     "bind to context" for a param when a key of a matching type exists.
-19. Dashboard-level filters are planned for 0.2. Bindings already resolve from a single scope
+20. Dashboard-level filters are planned for 0.2. Bindings already resolve from a single scope
     (host context today, dashboard variables later), so adding filters won't change the schema.
 
 ## Layout
 
-20. Users edit the `lg` layout. Smaller breakpoints are derived from it until someone edits at
+21. Users edit the `lg` layout. Smaller breakpoints are derived from it until someone edits at
     that size; the edited layout is then stored as an override.
 
 ## Runtime
 
-21. Edit mode has Save and Cancel. Save calls `onSave(dashboard)`. `onChange(draft)` is optional
+22. Edit mode has Save and Cancel. Save calls `onSave(dashboard)`. `onChange(draft)` is optional
     and fires on every edit, for apps that autosave. Cancel restores the last saved state.
-22. `mode` (`'view' | 'edit'`) is a controlled prop with `onModeChange`. The default toolbar has
+23. `mode` (`'view' | 'edit'`) is a controlled prop with `onModeChange`. The default toolbar has
     an Edit button; `canEdit={false}` hides it and a slot replaces it.
-23. Pass `queryClient` to share a TanStack Query cache with the host. Without it, the dashboard
+24. Pass `queryClient` to share a TanStack Query cache with the host. Without it, the dashboard
     creates its own client. It never picks up the host's provider implicitly.
 
 ## TanStack
 
-24. TanStack libraries used and what for:
+25. TanStack libraries used and what for:
     - Query: widget data fetching.
     - Table: the table widget.
     - Form: the wizard's generated config and param forms (zod through Standard Schema).
@@ -90,18 +94,18 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
 ## UI
 
-25. Keyboard users can do everything: the wizard and tile controls work with the keyboard and
+26. Keyboard users can do everything: the wizard and tile controls work with the keyboard and
     screen readers, arrow keys move the focused tile and Shift+arrow resizes it, and changes are
     announced through a live region.
-26. All user-facing strings come from one `labels` prop with English defaults. No i18n library.
-27. Components come from shadcn, styled with Tailwind v4 using the `tl:` class prefix. Theme
+27. All user-facing strings come from one `labels` prop with English defaults. No i18n library.
+28. Components come from shadcn, styled with Tailwind v4 using the `tl:` class prefix. Theme
     tokens are `--tl-*` CSS variables. The package ships a compiled
     `@tileloom/react/styles.css` without Tailwind's preflight reset, so host apps don't need
     Tailwind and their own styles aren't touched. Dark mode is `data-theme="dark"` on the
     dashboard or any ancestor.
-28. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
+29. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
 
 ## Docs
 
-29. The README has the quickstart. Storybook MDX pages cover the API and guides. Storybook and
+30. The README has the quickstart. Storybook MDX pages cover the API and guides. Storybook and
     the playground are deployed to GitHub Pages.

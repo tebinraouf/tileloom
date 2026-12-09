@@ -2,7 +2,7 @@
 
 ## Setup
 
-You need Node 22 (see `.nvmrc`) and pnpm 10 (`corepack enable` picks the right version).
+You need Node 22 or newer. We develop on Node 26, the current LTS (see `.nvmrc`) and pnpm 10 (`corepack enable` picks the right version).
 
 ```sh
 pnpm install
