@@ -11,6 +11,20 @@ export function initialValue(field: FormField): string {
   return field.kind === 'boolean' ? 'false' : '';
 }
 
+/**
+ * The string an input shows for a saved value, used when the wizard reopens an existing widget.
+ * A value the field can't show, such as an object, falls back to the field's starting value.
+ */
+export function rawValue(field: FormField, value: unknown): string {
+  if (field.kind === 'boolean' && typeof value === 'boolean') return String(value);
+  if (field.kind === 'number' && typeof value === 'number') return String(value);
+  if (field.kind === 'text' && typeof value === 'string') return value;
+  if (field.kind === 'select' && field.choices.some((choice) => choice === value)) {
+    return String(value);
+  }
+  return initialValue(field);
+}
+
 /** The value to save, or `undefined` to leave the key out (and let the schema default apply). */
 export function parseValue(field: FormField, raw: string): JsonValue | undefined {
   if (field.kind === 'boolean') return raw === 'true';

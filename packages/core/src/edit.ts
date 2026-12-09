@@ -51,3 +51,21 @@ export function addWidget(
     layout: addToLayout(dashboard.layout, id, size),
   };
 }
+
+/**
+ * Swaps a widget for a new version of it. The id and its place in every layout stay the same,
+ * so the tile keeps its position. Returns the dashboard unchanged when no widget has that id.
+ */
+export function replaceWidget(
+  dashboard: Dashboard,
+  id: string,
+  widget: Omit<WidgetInstance, 'id'>,
+): Dashboard {
+  if (!dashboard.widgets.some((existing) => existing.id === id)) return dashboard;
+  return {
+    ...dashboard,
+    widgets: dashboard.widgets.map((existing) =>
+      existing.id === id ? { ...widget, id } : existing,
+    ),
+  };
+}

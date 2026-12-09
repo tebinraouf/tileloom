@@ -190,8 +190,8 @@ export function CustomerDashboard({ customerId }: { customerId: string }) {
 
 <!-- quickstart:end -->
 
-Press Edit on the dashboard to move, resize and remove widgets, or add one through the wizard,
-then Save. Try it on the [playground](https://tebinraouf.github.io/tileloom/playground).
+Press Edit on the dashboard to move, resize, change and remove widgets, or add one through the
+wizard, then Save. Try it on the [playground](https://tebinraouf.github.io/tileloom/playground).
 
 ## Documentation
 

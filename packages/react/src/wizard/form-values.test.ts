@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FormField } from '@tileloom/core/forms';
 import { defaultLabels } from '../labels';
-import { checkValue, collect, initialValue, parseValue } from './form-values';
+import { checkValue, collect, initialValue, parseValue, rawValue } from './form-values';
 
 const text: FormField = { key: 'name', label: 'name', kind: 'text', required: true };
 const count: FormField = {
@@ -51,5 +51,21 @@ describe('form values', () => {
 
   it('leaves empty optional values out so schema defaults apply', () => {
     expect(collect([text, count, flag], ['hi', '', 'false'])).toEqual({ name: 'hi', flag: false });
+  });
+});
+
+describe('rawValue', () => {
+  it('shows saved values as the strings their inputs use', () => {
+    expect(rawValue(text, 'Ada')).toBe('Ada');
+    expect(rawValue(count, 7)).toBe('7');
+    expect(rawValue(flag, true)).toBe('true');
+    expect(rawValue(size, 2)).toBe('2');
+  });
+
+  it('falls back to the starting value for missing or mismatched values', () => {
+    expect(rawValue(count, undefined)).toBe('3');
+    expect(rawValue(count, 'seven')).toBe('3');
+    expect(rawValue(flag, { $ctx: 'x' })).toBe('false');
+    expect(rawValue(size, '2')).toBe('');
   });
 });

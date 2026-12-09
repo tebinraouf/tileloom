@@ -12,6 +12,7 @@ import {
   Inbox,
   Link2,
   Loader2,
+  Pencil,
   Puzzle,
   RefreshCw,
   X,
@@ -82,6 +83,8 @@ function TileFrame({
 interface EditProps {
   editing?: boolean;
   onRemove?: () => void;
+  /** Opens the wizard for this widget. Not offered for a type that isn't registered. */
+  onEdit?: () => void;
   /** Moves or resizes the tile by grid cells, from the keyboard. */
   onNudge?: (nudge: Nudge) => void;
   /** Id of the element that explains the keyboard controls. */
@@ -95,9 +98,10 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowDown: [0, 1],
 };
 
-/** Drag handle and remove button shown in each tile's header while editing. */
+/** Drag handle, edit and remove buttons shown in each tile's header while editing. */
 function EditControls({
   title,
+  onEdit,
   onRemove,
   onNudge,
   keyboardHintId,
@@ -125,6 +129,17 @@ function EditControls({
       >
         <GripVertical aria-hidden size={14} />
       </button>
+      {onEdit && (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={labels.editWidget(title)}
+          title={labels.editWidget(title)}
+          className={cn(buttonClass, 'tl:size-8 tl:text-muted-foreground')}
+        >
+          <Pencil aria-hidden size={14} />
+        </button>
+      )}
       <button
         type="button"
         onClick={onRemove}
@@ -263,7 +278,9 @@ export function WidgetTile({
       <TileFrame
         title={widget.title}
         actions={
-          editing ? <EditControls title={widget.title ?? widget.type} {...editProps} /> : null
+          editing ? (
+            <EditControls title={widget.title ?? widget.type} {...editProps} onEdit={undefined} />
+          ) : null
         }
       >
         <Message icon={<Puzzle aria-hidden size={18} />}>

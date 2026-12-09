@@ -126,6 +126,10 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
     example `inputs: { primary: { shapes: ['series'], required: true }, compare: { shapes: ['series'], max: 3 } }`.
     A saved widget stores `queries: [{ slot, dataSourceId, params }]`, and the wizard asks for a
     data source per slot.
+    Changing a widget reopens the same wizard, filled in from it, and keeps the widget's id and
+    place in the layout. While the type stays the same, whatever the wizard can't show is kept as
+    saved: a second query for a slot, options it has no input for, a binding's default. Picking
+    another type starts the data and settings over and keeps only the title.
 17. If saved JSON references a widget type or data source that isn't registered, the tile shows
     a placeholder and its JSON is kept as is, so saving doesn't delete it.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dashboard } from './dashboard';
-import { addWidget, nextWidgetId, removeWidget, updateLayout } from './edit';
+import { addWidget, nextWidgetId, removeWidget, replaceWidget, updateLayout } from './edit';
 
 const dashboard: Dashboard = {
   version: 1,
@@ -43,6 +43,20 @@ describe('removeWidget', () => {
     expect(next.layout.lg.map((item) => item.i)).toEqual(['b']);
     expect(next.layout.sm?.map((item) => item.i)).toEqual(['b']);
     expect(dashboard.widgets).toHaveLength(2);
+  });
+});
+
+describe('replaceWidget', () => {
+  it('swaps the widget and keeps its id and layout', () => {
+    const next = replaceWidget(dashboard, 'b', { type: 'table', title: 'Orders', queries: [] });
+    expect(next.widgets[1]).toEqual({ id: 'b', type: 'table', title: 'Orders', queries: [] });
+    expect(next.widgets[0]).toBe(dashboard.widgets[0]);
+    expect(next.layout).toBe(dashboard.layout);
+    expect(dashboard.widgets[1]!.type).toBe('kpi');
+  });
+
+  it('returns the dashboard unchanged for an unknown id', () => {
+    expect(replaceWidget(dashboard, 'missing', { type: 'kpi', queries: [] })).toBe(dashboard);
   });
 });
 

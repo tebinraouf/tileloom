@@ -29,11 +29,13 @@ import {
   layoutForBreakpoint,
   loadDashboard,
   removeWidget,
+  replaceWidget,
   updateLayout,
   type AnyDataSource,
   type Breakpoint,
   type Dashboard as DashboardJson,
   type DashboardLayout,
+  type WidgetInstance,
   type WidgetSize,
 } from '@tileloom/core';
 import { AlertTriangle, Plus, Redo2, Undo2 } from 'lucide-react';
@@ -154,6 +156,8 @@ export function Dashboard({
   const keyboardHintId = useId();
   const [announcement, setAnnouncement] = useState('');
   const [wizardOpen, setWizardOpen] = useState(false);
+  // The widget the wizard is changing, or undefined when it's adding one.
+  const [wizardWidget, setWizardWidget] = useState<WidgetInstance>();
   // Stays true after the first opening, so the dialog isn't unmounted while it's open.
   const [wizardUsed, setWizardUsed] = useState(false);
   // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
@@ -328,6 +332,26 @@ export function Dashboard({
     );
   };
 
+  const openWizard = (widget?: WidgetInstance) => {
+    setWizardWidget(widget);
+    setWizardUsed(true);
+    setWizardOpen(true);
+  };
+
+  const saveWidget = (widget: NewWidget, size?: WidgetSize) => {
+    if (wizardWidget) update(wizardWidget.id, widget);
+    else add(widget, size);
+  };
+
+  // The tile keeps its place, and focus goes back to its edit button when the dialog closes.
+  const update = (id: string, widget: NewWidget) => {
+    edit((base) => replaceWidget(base, id, widget));
+    setWizardOpen(false);
+    setAnnouncement(
+      allLabels.widgetUpdated(widget.title ?? types.get(widget.type)?.name ?? widget.type),
+    );
+  };
+
   const add = (widget: NewWidget, size?: WidgetSize) => {
     if (!current) return;
     const next = addWidget(current, widget, size);
@@ -414,6 +438,7 @@ export function Dashboard({
               widget={widget}
               editing={editing}
               onRemove={() => edit((base) => removeWidget(base, widget.id))}
+              onEdit={() => openWizard(widget)}
               onNudge={(change) => nudge(widget, change)}
               keyboardHintId={keyboardHintId}
             />
@@ -475,10 +500,7 @@ export function Dashboard({
                   {types.list().length > 0 && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setWizardUsed(true);
-                        setWizardOpen(true);
-                      }}
+                      onClick={() => openWizard()}
                       className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
                     >
                       <Plus aria-hidden size={14} />
@@ -526,7 +548,12 @@ export function Dashboard({
           )}
           {editing && wizardUsed && (
             <Suspense fallback={null}>
-              <AddWidgetDialog open={wizardOpen} onClose={() => setWizardOpen(false)} onAdd={add} />
+              <AddWidgetDialog
+                open={wizardOpen}
+                widget={wizardWidget}
+                onClose={() => setWizardOpen(false)}
+                onSave={saveWidget}
+              />
             </Suspense>
           )}
           <p aria-live="polite" className="tl:sr-only">

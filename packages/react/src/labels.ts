@@ -19,6 +19,8 @@ export interface Labels {
   unsavedChanges: string;
   moveWidget: (title: string) => string;
   removeWidget: (title: string) => string;
+  /** The button on each tile that reopens the wizard for that widget. */
+  editWidget: (title: string) => string;
   /** Read by screen readers on each tile's move button. */
   keyboardHint: string;
   /** Announced after a keyboard move. Column and row count from 1. */
@@ -32,6 +34,8 @@ export interface Labels {
   changeUndone: string;
   changeRedone: string;
   wizardTitle: string;
+  /** The wizard's heading when it changes an existing widget. */
+  editWidgetTitle: string;
   wizardStep: (step: number, total: number) => string;
   chooseWidgetType: string;
   chooseData: string;
@@ -52,6 +56,8 @@ export interface Labels {
   settingsInCode: string;
   /** Announced after a widget is added. */
   widgetAdded: (title: string) => string;
+  /** Announced after a widget is changed in the wizard. */
+  widgetUpdated: (title: string) => string;
   /** Label of the picker that chooses where a param's value comes from. */
   valueSource: (param: string) => string;
   fixedValue: string;
@@ -81,6 +87,7 @@ export const defaultLabels: Labels = {
   unsavedChanges: 'Unsaved changes',
   moveWidget: (title) => `Move ${title}`,
   removeWidget: (title) => `Remove ${title}`,
+  editWidget: (title) => `Edit ${title}`,
   keyboardHint: 'Use the arrow keys to move. Hold Shift and use the arrow keys to resize.',
   widgetMoved: (title, column, row) => `Moved ${title} to column ${column}, row ${row}`,
   widgetResized: (title, width, height) => `Resized ${title} to ${width} by ${height}`,
@@ -90,6 +97,7 @@ export const defaultLabels: Labels = {
   changeUndone: 'Change undone',
   changeRedone: 'Change redone',
   wizardTitle: 'Add a widget',
+  editWidgetTitle: 'Edit widget',
   wizardStep: (step, total) => `Step ${step} of ${total}`,
   chooseWidgetType: 'Choose a widget',
   chooseData: 'Choose its data',
@@ -108,6 +116,7 @@ export const defaultLabels: Labels = {
   atMost: (max) => `Must be at most ${max}`,
   settingsInCode: "Some of this widget's settings can only be set in code.",
   widgetAdded: (title) => `Added ${title}`,
+  widgetUpdated: (title) => `Updated ${title}`,
   valueSource: (param) => `Where ${param} comes from`,
   fixedValue: 'A value set here',
   contextValue: (key) => `The page's ${key}`,

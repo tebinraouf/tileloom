@@ -60,7 +60,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 
 - [x] Remove TanStack Pacer, which was installed and credited but never used
 - [x] Undo and redo in edit mode (TanStack Store)
-- [ ] Edit an existing widget: reopen the wizard filled in from it
+- [x] Edit an existing widget: reopen the wizard filled in from it
 
 ## 0.2.0 (planned)
 

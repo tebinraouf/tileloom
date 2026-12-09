@@ -3,6 +3,7 @@ import { useForm, useSelector } from '@tanstack/react-form';
 import * as z4 from 'zod/v4/core';
 import {
   bind,
+  isContextBinding,
   type AnyDataSource,
   type Params,
   type WidgetInstance,
@@ -14,22 +15,25 @@ import { useDashboardContext } from '../dashboard-context';
 import { buttonClass, cn } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
 import { FieldInput, inputClass } from './FieldInput';
-import { checkValue, collect, initialValue } from './form-values';
+import { checkValue, collect, initialValue, rawValue } from './form-values';
 
 export type NewWidget = Omit<WidgetInstance, 'id'>;
 
 interface AddWidgetDialogProps {
   open: boolean;
+  /** The widget to change. Without it the wizard adds a new one. */
+  widget?: WidgetInstance;
   onClose: () => void;
-  onAdd: (widget: NewWidget, size?: WidgetSize) => void;
+  /** Gets the finished widget, and the type's default size when it's a new one. */
+  onSave: (widget: NewWidget, size?: WidgetSize) => void;
 }
 
 /**
- * The add-widget wizard in a modal `<dialog>`: the browser traps focus, closes it on Escape and
+ * The widget wizard in a modal `<dialog>`: the browser traps focus, closes it on Escape and
  * makes the page behind it inert. The form is mounted only while it's open, so each opening
- * starts fresh.
+ * starts fresh, filled in from `widget` when there is one.
  */
-export function AddWidgetDialog({ open, onClose, onAdd }: AddWidgetDialogProps) {
+export function AddWidgetDialog({ open, widget, onClose, onSave }: AddWidgetDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
 
@@ -49,13 +53,15 @@ export function AddWidgetDialog({ open, onClose, onAdd }: AddWidgetDialogProps) 
     >
       {open && (
         <Wizard
+          key={widget?.id}
           headingId={headingId}
+          initial={widget}
           onCancel={onClose}
-          onAdd={(widget, size) => {
+          onSave={(result, size) => {
             // Close first: the browser then puts focus back on the opener right away, and the
             // dashboard can move it to the new tile afterwards.
             ref.current?.close();
-            onAdd(widget, size);
+            onSave(result, size);
           }}
         />
       )}
@@ -79,6 +85,45 @@ interface Values {
 const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
   describeFields(source?.paramsSchema).fields;
 
+const EMPTY: Values = { type: '', title: '', sources: [], params: [], bindings: [], options: [] };
+
+/**
+ * The form values for an existing widget. Each slot takes the first query saved for it, when its
+ * data source is still registered and returns a shape the slot accepts.
+ */
+function valuesFrom(
+  widget: WidgetInstance,
+  type: ReactWidgetType | undefined,
+  dataSources: { get: (id: string) => AnyDataSource | undefined },
+): Values {
+  if (!type) return EMPTY;
+  const slots = Object.entries(type.inputs).map(([slot, input]) => {
+    const query = widget.queries.find((entry) => entry.slot === slot);
+    const found = query && dataSources.get(query.dataSourceId);
+    const source = found && input.shapes.includes(found.returns) ? found : undefined;
+    const saved = (source && query?.params) || {};
+    return { source, fields: fieldsOf(source), saved };
+  });
+  const options = widget.options ?? {};
+  return {
+    type: type.type,
+    title: widget.title ?? '',
+    sources: slots.map(({ source }) => source?.id ?? ''),
+    params: slots.map(({ fields, saved }) =>
+      fields.map((field) => rawValue(field, saved[field.key])),
+    ),
+    bindings: slots.map(({ fields, saved }) =>
+      fields.map((field) => {
+        const value = saved[field.key];
+        return isContextBinding(value) ? value.$ctx : '';
+      }),
+    ),
+    options: describeFields(type.optionsSchema).fields.map((field) =>
+      rawValue(field, options[field.key]),
+    ),
+  };
+}
+
 function issuesOf(
   schema: z4.$ZodType | undefined,
   value: unknown,
@@ -97,12 +142,14 @@ function issuesOf(
 
 function Wizard({
   headingId,
+  initial,
   onCancel,
-  onAdd,
+  onSave,
 }: {
   headingId: string;
+  initial?: WidgetInstance;
   onCancel: () => void;
-  onAdd: (widget: NewWidget, size?: WidgetSize) => void;
+  onSave: (widget: NewWidget, size?: WidgetSize) => void;
 }) {
   const { widgetTypes, dataSources, labels, contextSchema } = useDashboardContext();
   const contextFields = useMemo(() => describeFields(contextSchema).fields, [contextSchema]);
@@ -113,14 +160,9 @@ function Wizard({
   const firstRender = useRef(true);
 
   const form = useForm({
-    defaultValues: {
-      type: '',
-      title: '',
-      sources: [],
-      params: [],
-      bindings: [],
-      options: [],
-    } as Values,
+    defaultValues: initial
+      ? valuesFrom(initial, widgetTypes.get(initial.type), dataSources)
+      : EMPTY,
     onSubmit: ({ value }) => finish(value),
   });
   const typeId = useSelector(form.store, (state) => state.values.type);
@@ -200,10 +242,19 @@ function Wizard({
 
   function finish(value: Values) {
     if (!type) return;
-    const options = collect(optionFields.fields, value.options);
+    // When the type stays the same, settings and queries the wizard has no input for are kept.
+    const same = initial?.type === type.type ? initial : undefined;
+    const options = {
+      ...omit(same?.options ?? {}, optionFields.fields),
+      ...collect(optionFields.fields, value.options),
+    };
     const queries: WidgetQuery[] = [];
+    const used = new Set<WidgetQuery>();
     const issues = issuesOf(type.optionsSchema, options, '');
     slots.forEach(([slot], i) => {
+      // The query the wizard showed for this slot is replaced, even when the slot is now empty.
+      const saved = same?.queries.find((query) => query.slot === slot);
+      if (saved) used.add(saved);
       const source = dataSources.get(value.sources[i] ?? '');
       if (!source) return;
       const fields = fieldsOf(source);
@@ -222,25 +273,32 @@ function Wizard({
       );
       // Bound params only have a value at runtime, so their problems are left to the query.
       issues.push(...issuesOf(source.paramsSchema, literal, `${source.name}: `, [...bound.keys()]));
-      const params: Params = { ...literal };
-      for (const [param, key] of bound) params[param] = bind(key);
+      const kept = saved?.dataSourceId === source.id ? (saved.params ?? {}) : {};
+      const params: Params = { ...omit(kept, fields), ...literal };
+      for (const [param, key] of bound) {
+        // Keep the binding as saved, with its default, when it still reads the same key.
+        const old = kept[param];
+        params[param] = isContextBinding(old) && old.$ctx === key ? old : bind(key);
+      }
       queries.push({
         slot,
         dataSourceId: source.id,
         ...(Object.keys(params).length > 0 && { params }),
       });
     });
+    // A second query for a slot, say, can only come from code; leave those as they were.
+    queries.push(...(same?.queries.filter((query) => !used.has(query)) ?? []));
     setSchemaIssues(issues);
     if (issues.length > 0) return;
     const title = value.title.trim();
-    onAdd(
+    onSave(
       {
         type: type.type,
         ...(title && { title }),
         queries,
         ...(Object.keys(options).length > 0 && { options }),
       },
-      type.defaultSize,
+      initial ? undefined : type.defaultSize,
     );
   }
 
@@ -263,7 +321,7 @@ function Wizard({
     >
       <header className="tl:flex tl:flex-col tl:gap-1">
         <h2 id={headingId} className="tl:text-base tl:font-semibold">
-          {labels.wizardTitle}
+          {initial ? labels.editWidgetTitle : labels.wizardTitle}
         </h2>
         <h3
           ref={stepHeading}
@@ -456,11 +514,17 @@ function Wizard({
             'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
           )}
         >
-          {step < 2 ? labels.next : labels.add}
+          {step < 2 ? labels.next : initial ? labels.save : labels.add}
         </button>
       </footer>
     </form>
   );
+}
+
+/** `values` without the keys the form has inputs for. */
+function omit<T>(values: Record<string, T>, fields: readonly FormField[]): Record<string, T> {
+  const shown = new Set(fields.map((field) => field.key));
+  return Object.fromEntries(Object.entries(values).filter(([key]) => !shown.has(key)));
 }
 
 function SourceSelect({

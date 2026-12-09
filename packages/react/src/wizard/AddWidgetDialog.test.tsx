@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import * as z from 'zod';
-import { defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
 import { Dashboard, type DashboardProps } from '../Dashboard';
 import { defineWidgetType } from '../widget-type';
 
@@ -251,5 +251,106 @@ describe('the add-widget wizard', () => {
   it('hides the button when no widget types are registered', () => {
     renderEditor({ widgetTypes: [] });
     expect(screen.queryByRole('button', { name: 'Add widget' })).not.toBeInTheDocument();
+  });
+});
+
+describe('editing a widget', () => {
+  const contextSchema = z.object({ storeId: z.string().meta({ title: 'store' }) });
+  const saved: DashboardJson = {
+    version: 1,
+    layout: { lg: [{ i: 'sales', x: 2, y: 1, w: 4, h: 2 }] },
+    widgets: [
+      {
+        id: 'sales',
+        type: 'kpi',
+        title: 'Store A',
+        queries: [
+          {
+            slot: 'primary',
+            dataSourceId: 'revenue',
+            params: { storeId: bind('storeId', 'a'), region: 'us' },
+          },
+          // Only code can add a second query for a slot; the wizard leaves it alone.
+          { slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'b' } },
+        ],
+        options: { prefix: '€', decimals: 2, accent: 'teal' },
+      },
+    ],
+  };
+
+  it('opens the wizard filled in from the widget and saves it in place', async () => {
+    const { onChange, user } = renderEditor({ dashboard: saved, contextSchema });
+    await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
+    expect(within(dialog).getByRole('radio', { name: /KPI/ })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    expect(within(dialog).getByRole('combobox', { name: 'Data for primary' })).toHaveValue(
+      'revenue',
+    );
+    expect(within(dialog).getByRole('combobox', { name: 'Where Store comes from' })).toHaveValue(
+      'storeId',
+    );
+    expect(within(dialog).getByRole('combobox', { name: 'region' })).toHaveValue('us');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'region' }), 'eu');
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    const title = within(dialog).getByRole('textbox', { name: 'Title' });
+    expect(title).toHaveValue('Store A');
+    expect(within(dialog).getByRole('textbox', { name: 'prefix' })).toHaveValue('€');
+    expect(within(dialog).getByRole('spinbutton', { name: 'decimals' })).toHaveValue(2);
+    await user.clear(title);
+    await user.type(title, 'Store B');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const next = onChange.mock.lastCall![0] as DashboardJson;
+    expect(next.widgets).toEqual([
+      {
+        ...saved.widgets[0],
+        title: 'Store B',
+        queries: [
+          {
+            slot: 'primary',
+            dataSourceId: 'revenue',
+            params: { storeId: bind('storeId', 'a'), region: 'eu' },
+          },
+          saved.widgets[0]!.queries[1],
+        ],
+      },
+    ]);
+    expect(next.layout).toEqual(saved.layout);
+    expect(screen.getByText('Updated Store B')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onChange.mock.lastCall![0]).toEqual(saved);
+  });
+
+  it('drops settings of the old type when the type changes', async () => {
+    const { onChange, user } = renderEditor({ dashboard: saved });
+    await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
+    await user.click(within(dialog).getByRole('radio', { name: /Chart/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue('Store A');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(onChange.mock.lastCall![0].widgets).toEqual([
+      {
+        id: 'sales',
+        type: 'chart',
+        title: 'Store A',
+        queries: [{ slot: 'primary', dataSourceId: 'visits' }],
+      },
+    ]);
+  });
+
+  it('offers no edit button for a widget type that is not registered', () => {
+    renderEditor({
+      dashboard: { ...saved, widgets: [{ id: 'sales', type: 'gauge', queries: [] }] },
+    });
+    expect(screen.getByRole('button', { name: 'Remove gauge' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
   });
 });

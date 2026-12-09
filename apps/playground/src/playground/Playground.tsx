@@ -126,9 +126,9 @@ export function Playground() {
       </header>
       <main className="mx-auto max-w-6xl p-6">
         <p className="mb-4 max-w-prose text-sm text-stone-600 dark:text-stone-400">
-          Press Edit to move, resize, remove or add widgets, then Save. The dashboard is saved in
-          this browser&apos;s localStorage. Every widget reads the store picked above through a
-          context binding. The numbers are generated.
+          Press Edit to move, resize, change, remove or add widgets, then Save. The dashboard is
+          saved in this browser&apos;s localStorage. Every widget reads the store picked above
+          through a context binding. The numbers are generated.
         </p>
         {problem && (
           <p role="status" className="mb-4 text-sm text-amber-700 dark:text-amber-400">
