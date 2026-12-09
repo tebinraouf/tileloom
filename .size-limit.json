@@ -32,7 +32,6 @@
       "@tanstack/react-query",
       "@tanstack/react-form",
       "@tanstack/react-store",
-      "@tanstack/react-pacer",
       "class-variance-authority",
       "clsx",
       "tailwind-merge",

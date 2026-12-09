@@ -239,7 +239,9 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
     - Form: the wizard's generated config and param forms (zod through Standard Schema).
     - Virtual: long tables and lists.
     - Store: editor state (draft dashboard, selection, undo).
-    - Pacer: debouncing `onChange` and chart redraws on resize.
+    - Pacer was planned for debouncing and then dropped: charts redraw from a ResizeObserver,
+      which already fires at most once per frame, and debouncing `onChange` is the host's call
+      (it gets every draft and can debounce its own autosave).
     - Router: the playground only. A library shouldn't take over the host's routing.
 
 ## UI
