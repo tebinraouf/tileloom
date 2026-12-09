@@ -13,7 +13,10 @@ permissions: read-all
 jobs:
   analysis:
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow's, so contents and actions are listed again.
     permissions:
+      contents: read
+      actions: read
       security-events: write
       id-token: write
     steps:
@@ -24,7 +27,8 @@ jobs:
         with:
           results_file: results.sarif
           results_format: sarif
-          publish_results: true
+          # Scorecard only publishes results for public repositories.
+          publish_results: ${{ !github.event.repository.private }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scorecard-results

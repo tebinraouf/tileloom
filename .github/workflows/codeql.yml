@@ -13,7 +13,10 @@ permissions:
 jobs:
   analyze:
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow's, so contents and actions are listed again.
     permissions:
+      contents: read
+      actions: read
       security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
