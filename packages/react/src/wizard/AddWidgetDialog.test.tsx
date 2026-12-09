@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
+import * as z from 'zod';
+import { defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import { Dashboard, type DashboardProps } from '../Dashboard';
+import { defineWidgetType } from '../widget-type';
+
+const revenue = defineDataSource({
+  id: 'revenue',
+  name: 'Revenue',
+  returns: 'scalar',
+  paramsSchema: z.object({
+    storeId: z.string().meta({ title: 'Store' }),
+    region: z.enum(['eu', 'us']).default('eu'),
+  }),
+  query: async () => ({ value: 1 }),
+});
+
+const visits = defineDataSource({
+  id: 'visits',
+  name: 'Visits',
+  returns: 'series',
+  query: async () => ({ x: { type: 'number' as const }, series: [] }),
+});
+
+const kpi = defineWidgetType({
+  type: 'kpi',
+  name: 'KPI',
+  description: 'One number',
+  inputs: { primary: { shapes: ['scalar'] } },
+  optionsSchema: z.object({
+    prefix: z.string().default('$'),
+    decimals: z.int().min(0).max(4).optional(),
+  }),
+  defaultSize: { w: 3, h: 2 },
+  component: () => <p>kpi</p>,
+});
+
+const chart = defineWidgetType({
+  type: 'chart',
+  name: 'Chart',
+  inputs: {
+    primary: { label: 'Lines', shapes: ['series'] },
+    compare: { label: 'Comparison', shapes: ['series'], required: false },
+    table: { label: 'Table', shapes: ['table'], required: false },
+  },
+  component: () => <p>chart</p>,
+});
+
+const empty: DashboardJson = { version: 1, title: 'Sales', layout: { lg: [] }, widgets: [] };
+
+function renderEditor(props: Partial<DashboardProps> = {}) {
+  const onChange = vi.fn();
+  render(
+    <Dashboard
+      dashboard={empty}
+      widgetTypes={[kpi, chart]}
+      dataSources={[revenue, visits]}
+      defaultMode="edit"
+      onChange={onChange}
+      queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      {...props}
+    />,
+  );
+  return { onChange, user: userEvent.setup() };
+}
+
+describe('the add-widget wizard', () => {
+  it('walks through type, data and settings, then adds and focuses the widget', async () => {
+    const { onChange, user } = renderEditor();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a widget' });
+    expect(dialog).toHaveTextContent('Step 1 of 3: Choose a widget');
+
+    // Nothing chosen yet.
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Required');
+    await user.click(within(dialog).getByRole('radio', { name: /KPI/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    // The only scalar source is picked already; its required param still needs a value.
+    expect(within(dialog).getByText('Step 2 of 3: Choose its data')).toHaveFocus();
+    expect(within(dialog).getByRole('combobox', { name: 'Data for primary' })).toHaveValue(
+      'revenue',
+    );
+    expect(within(dialog).getByRole('combobox', { name: 'region' })).toHaveValue('eu');
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(within(dialog).getByRole('textbox', { name: 'Store' })).toHaveAccessibleDescription(
+      'Required',
+    );
+    await user.type(within(dialog).getByRole('textbox', { name: 'Store' }), 'a');
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    expect(within(dialog).getByText('Step 3 of 3: Settings')).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'prefix' })).toHaveValue('$');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Store A');
+    const decimals = within(dialog).getByRole('spinbutton', { name: 'decimals' });
+    await user.type(decimals, '9');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(decimals).toHaveAccessibleDescription('Must be at most 4');
+    await user.clear(decimals);
+    await user.type(decimals, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onChange.mock.lastCall![0].widgets).toEqual([
+      {
+        id: 'kpi-1',
+        type: 'kpi',
+        title: 'Store A',
+        queries: [
+          { slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'a', region: 'eu' } },
+        ],
+        options: { prefix: '$', decimals: 2 },
+      },
+    ]);
+    expect(onChange.mock.lastCall![0].layout.lg).toEqual([{ i: 'kpi-1', x: 0, y: 0, w: 3, h: 2 }]);
+    expect(screen.getByRole('article', { name: 'Store A' })).toBeInTheDocument();
+    expect(screen.getByText('Added Store A')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move Store A' })).toHaveFocus();
+  });
+
+  it('handles optional slots and slots no data source can fill', async () => {
+    const { onChange, user } = renderEditor();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: 'Chart' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    expect(within(dialog).getByRole('combobox', { name: 'Data for Lines' })).toHaveValue('visits');
+    const compare = within(dialog).getByRole('combobox', { name: 'Data for Comparison' });
+    expect(compare).toHaveValue('');
+    expect(within(compare).getByRole('option', { name: 'None' })).toBeInTheDocument();
+    expect(within(dialog).getByText('No data source returns table data.')).toBeInTheDocument();
+
+    // Back keeps the choice made on the first step.
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(within(dialog).getByRole('radio', { name: 'Chart' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.selectOptions(
+      within(dialog).getByRole('combobox', { name: 'Data for Comparison' }),
+      'visits',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+
+    expect(onChange.mock.lastCall![0].widgets).toEqual([
+      {
+        id: 'chart-1',
+        type: 'chart',
+        queries: [
+          { slot: 'primary', dataSourceId: 'visits' },
+          { slot: 'compare', dataSourceId: 'visits' },
+        ],
+      },
+    ]);
+    expect(screen.getByText('Added Chart')).toBeInTheDocument();
+  });
+
+  it('adds nothing when cancelled, and starts over when opened again', async () => {
+    const { onChange, user } = renderEditor();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await user.click(screen.getByRole('radio', { name: /KPI/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    expect(screen.getByRole('radio', { name: /KPI/ })).not.toBeChecked();
+  });
+
+  it('reports schema rules the form cannot check itself', async () => {
+    const strict = defineWidgetType({
+      type: 'strict',
+      name: 'Strict',
+      inputs: { primary: { shapes: ['scalar'] } },
+      optionsSchema: z.object({
+        code: z.string().regex(/^[A-Z]+$/, 'Use capital letters'),
+        tags: z.array(z.string()).default([]),
+      }),
+      component: () => null,
+    });
+    const { onChange, user } = renderEditor({ widgetTypes: [strict] });
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await user.click(screen.getByRole('radio', { name: 'Strict' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.type(screen.getByRole('textbox', { name: 'Store' }), 'a');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(
+      screen.getByText("Some of this widget's settings can only be set in code."),
+    ).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'code' }), 'abc');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('code: Use capital letters');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('hides the button when no widget types are registered', () => {
+    renderEditor({ widgetTypes: [] });
+    expect(screen.queryByRole('button', { name: 'Add widget' })).not.toBeInTheDocument();
+  });
+});

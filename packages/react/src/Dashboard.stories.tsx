@@ -20,7 +20,9 @@ const revenue = defineDataSource({
   id: 'revenue',
   name: 'Revenue',
   returns: 'scalar',
-  paramsSchema: z.object({ region: z.string() }),
+  paramsSchema: z.object({
+    region: z.string().meta({ title: 'Region', description: 'A region code, like eu or us' }),
+  }),
   async query({ region }, { signal }) {
     await wait(400, signal);
     return { value: region === 'eu' ? 48210 : 61930, unit: 'USD' };
@@ -83,14 +85,22 @@ function Rows({ data }: WidgetProps) {
 const numberType = defineWidgetType({
   type: 'number',
   name: 'Number',
+  description: 'One big number, like revenue or signups.',
   inputs: { value: { shapes: ['scalar'] } },
-  optionsSchema: z.object({ prefix: z.string().default('') }),
+  optionsSchema: z.object({
+    prefix: z
+      .string()
+      .default('')
+      .meta({ title: 'Prefix', description: 'Shown before the number' }),
+  }),
+  defaultSize: { w: 4, h: 3 },
   component: Number,
 });
 
 const rowsType = defineWidgetType({
   type: 'rows',
   name: 'Rows',
+  description: 'A plain table of rows.',
   inputs: { rows: { shapes: ['table'] } },
   component: Rows,
 });

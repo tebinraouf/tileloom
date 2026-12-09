@@ -154,6 +154,15 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
 - Moving or resizing at the `lg` size changes the main layout; doing it at a smaller size stores
   an override for that size (decision 21). Only drops and resize ends count as edits, so the
   grid settling on first render never marks the dashboard as changed.
+- The add-widget wizard is a native `<dialog>` opened with `showModal()`, so the browser traps
+  focus, closes it on Escape and makes the page inert; no dialog library is needed. It has three
+  steps: widget type, a data source per input slot (with that source's params), then title and
+  options. Required slots start on the first matching data source and optional ones on None.
+  Forms come from `describeFields`, run on TanStack Form, and check required fields and number
+  bounds as you go; on Add the values are also parsed with the real schemas, so rules the form
+  can't express (a regex, a refinement) still show their message. A new widget goes into the
+  first free spot at its type's `defaultSize`, focus moves to its move handle so it can be
+  placed with the arrow keys, and the addition is announced.
 - react-grid-layout's stylesheet is folded into tileloom's, scoped to `.tl-root`, so apps import
   one stylesheet. The drop placeholder is a dashed outline in the inherited text color.
 - A widget's component renders only once all of its queries have loaded. tileloom's tile shows

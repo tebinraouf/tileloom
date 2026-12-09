@@ -25,6 +25,28 @@ export interface Labels {
   widgetMoved: (title: string, column: number, row: number) => string;
   /** Announced after a keyboard resize, in grid cells. */
   widgetResized: (title: string, width: number, height: number) => string;
+  addWidget: string;
+  wizardTitle: string;
+  wizardStep: (step: number, total: number) => string;
+  chooseWidgetType: string;
+  chooseData: string;
+  widgetSettings: string;
+  /** Label of the data source picker for one input slot. */
+  dataFor: (slot: string) => string;
+  noDataSource: string;
+  noMatchingDataSource: (shapes: readonly string[]) => string;
+  widgetTitle: string;
+  back: string;
+  next: string;
+  add: string;
+  fieldRequired: string;
+  notANumber: string;
+  wholeNumber: string;
+  atLeast: (min: number) => string;
+  atMost: (max: number) => string;
+  settingsInCode: string;
+  /** Announced after a widget is added. */
+  widgetAdded: (title: string) => string;
 }
 
 export const defaultLabels: Labels = {
@@ -51,4 +73,24 @@ export const defaultLabels: Labels = {
   keyboardHint: 'Use the arrow keys to move. Hold Shift and use the arrow keys to resize.',
   widgetMoved: (title, column, row) => `Moved ${title} to column ${column}, row ${row}`,
   widgetResized: (title, width, height) => `Resized ${title} to ${width} by ${height}`,
+  addWidget: 'Add widget',
+  wizardTitle: 'Add a widget',
+  wizardStep: (step, total) => `Step ${step} of ${total}`,
+  chooseWidgetType: 'Choose a widget',
+  chooseData: 'Choose its data',
+  widgetSettings: 'Settings',
+  dataFor: (slot) => `Data for ${slot}`,
+  noDataSource: 'None',
+  noMatchingDataSource: (shapes) => `No data source returns ${shapes.join(' or ')} data.`,
+  widgetTitle: 'Title',
+  back: 'Back',
+  next: 'Next',
+  add: 'Add',
+  fieldRequired: 'Required',
+  notANumber: 'Enter a number',
+  wholeNumber: 'Enter a whole number',
+  atLeast: (min) => `Must be at least ${min}`,
+  atMost: (max) => `Must be at most ${max}`,
+  settingsInCode: "Some of this widget's settings can only be set in code.",
+  widgetAdded: (title) => `Added ${title}`,
 };

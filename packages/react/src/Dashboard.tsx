@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type Ref } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCreateStore, useSelector } from '@tanstack/react-store';
 import {
@@ -10,6 +10,7 @@ import {
 } from 'react-grid-layout';
 import {
   addToLayout,
+  addWidget,
   BREAKPOINTS,
   createDataSourceRegistry,
   createWidgetTypeRegistry,
@@ -22,14 +23,16 @@ import {
   type Breakpoint,
   type Dashboard as DashboardJson,
   type DashboardLayout,
+  type WidgetSize,
 } from '@tileloom/core';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { nudgeLayout, type Nudge } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
 import { WidgetTile } from './WidgetTile';
+import { AddWidgetDialog, type NewWidget } from './wizard/AddWidgetDialog';
 
 /** react-grid-layout's default breakpoint widths, in pixels. */
 const BREAKPOINT_WIDTHS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
@@ -112,6 +115,9 @@ export function Dashboard({
   const { width, containerRef, mounted } = useContainerWidth();
   const keyboardHintId = useId();
   const [announcement, setAnnouncement] = useState('');
+  const [wizardOpen, setWizardOpen] = useState(false);
+  // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
+  const focusTile = useRef<string | null>(null);
 
   const editor = useCreateStore<EditorState>({ draft: null, saving: false, saveError: false });
   const draft = useSelector(editor, (state) => state.draft);
@@ -166,6 +172,7 @@ export function Dashboard({
   };
 
   const stopEditing = () => {
+    setWizardOpen(false);
     editor.setState(() => ({ draft: null, saving: false, saveError: false }));
     setMode('view');
   };
@@ -220,6 +227,40 @@ export function Dashboard({
     );
   };
 
+  const add = (widget: NewWidget, size?: WidgetSize) => {
+    if (!current) return;
+    const next = addWidget(current, widget, size);
+    const added = next.widgets.at(-1)!;
+    edit(() => next);
+    setWizardOpen(false);
+    focusTile.current = added.id;
+    setAnnouncement(
+      allLabels.widgetAdded(added.title ?? types.get(added.type)?.name ?? added.type),
+    );
+  };
+
+  // react-grid-layout renders a new tile a frame or two after the dashboard does, so look for
+  // it over a few frames.
+  useEffect(() => {
+    const id = focusTile.current;
+    if (!id) return;
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      const handle = containerRef.current?.querySelector<HTMLElement>(
+        `[data-tl-widget="${CSS.escape(id)}"] .tl-drag-handle`,
+      );
+      if (handle) {
+        focusTile.current = null;
+        handle.focus();
+      } else if (++tries < 10) {
+        frame = requestAnimationFrame(attempt);
+      }
+    };
+    attempt();
+    return () => cancelAnimationFrame(frame);
+  });
+
   let content;
   if (!loaded.ok) {
     content = (
@@ -262,7 +303,7 @@ export function Dashboard({
         onResizeStop={onLayoutEdited}
       >
         {current!.widgets.map((widget) => (
-          <div key={widget.id}>
+          <div key={widget.id} data-tl-widget={widget.id}>
             <WidgetTile
               widget={widget}
               editing={editing}
@@ -305,6 +346,16 @@ export function Dashboard({
                       </p>
                     )
                   )}
+                  {types.list().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setWizardOpen(true)}
+                      className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+                    >
+                      <Plus aria-hidden size={14} />
+                      {allLabels.addWidget}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={stopEditing}
@@ -343,6 +394,9 @@ export function Dashboard({
             <p id={keyboardHintId} hidden>
               {allLabels.keyboardHint}
             </p>
+          )}
+          {editing && (
+            <AddWidgetDialog open={wizardOpen} onClose={() => setWizardOpen(false)} onAdd={add} />
           )}
           <p aria-live="polite" className="tl:sr-only">
             {editing ? announcement : ''}

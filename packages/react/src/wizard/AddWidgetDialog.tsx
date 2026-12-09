@@ -1,0 +1,441 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useForm, useSelector } from '@tanstack/react-form';
+import * as z4 from 'zod/v4/core';
+import type { AnyDataSource, WidgetInstance, WidgetQuery, WidgetSize } from '@tileloom/core';
+import { describeFields, type FormField } from '@tileloom/core/forms';
+import { useDashboardContext } from '../dashboard-context';
+import { buttonClass, cn } from '../lib/utils';
+import type { ReactWidgetType } from '../widget-type';
+import { FieldInput, inputClass } from './FieldInput';
+import { checkValue, collect, initialValue } from './form-values';
+
+export type NewWidget = Omit<WidgetInstance, 'id'>;
+
+interface AddWidgetDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onAdd: (widget: NewWidget, size?: WidgetSize) => void;
+}
+
+/**
+ * The add-widget wizard in a modal `<dialog>`: the browser traps focus, closes it on Escape and
+ * makes the page behind it inert. The form is mounted only while it's open, so each opening
+ * starts fresh.
+ */
+export function AddWidgetDialog({ open, onClose, onAdd }: AddWidgetDialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={headingId}
+      onClose={onClose}
+      className="tl:m-auto tl:max-h-[calc(100dvh-2rem)] tl:w-[min(36rem,calc(100vw-2rem))] tl:overflow-auto tl:rounded-[var(--tl-radius,0.75rem)] tl:border tl:border-border tl:bg-popover tl:p-0 tl:text-popover-foreground tl:shadow-xl tl:backdrop:bg-black/40"
+    >
+      {open && (
+        <Wizard
+          headingId={headingId}
+          onCancel={onClose}
+          onAdd={(widget, size) => {
+            // Close first: the browser then puts focus back on the opener right away, and the
+            // dashboard can move it to the new tile afterwards.
+            ref.current?.close();
+            onAdd(widget, size);
+          }}
+        />
+      )}
+    </dialog>
+  );
+}
+
+interface Values {
+  type: string;
+  title: string;
+  /** Chosen data source id per input slot, in slot order. */
+  sources: string[];
+  /** Raw param values per slot, in the order `describeFields` lists them. */
+  params: string[][];
+  /** Raw option values, in the order `describeFields` lists them. */
+  options: string[];
+}
+
+const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
+  describeFields(source?.paramsSchema).fields;
+
+function issuesOf(schema: z4.$ZodType | undefined, value: unknown, prefix: string): string[] {
+  if (!schema) return [];
+  const result = z4.safeParse(schema, value);
+  if (result.success) return [];
+  return result.error.issues.map((issue) => {
+    const path = issue.path.map(String).join('.');
+    return `${prefix}${path ? `${path}: ` : ''}${issue.message}`;
+  });
+}
+
+function Wizard({
+  headingId,
+  onCancel,
+  onAdd,
+}: {
+  headingId: string;
+  onCancel: () => void;
+  onAdd: (widget: NewWidget, size?: WidgetSize) => void;
+}) {
+  const { widgetTypes, dataSources, labels } = useDashboardContext();
+  const [step, setStep] = useState(0);
+  const [typeError, setTypeError] = useState(false);
+  const [schemaIssues, setSchemaIssues] = useState<string[]>([]);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+
+  const form = useForm({
+    defaultValues: { type: '', title: '', sources: [], params: [], options: [] } as Values,
+    onSubmit: ({ value }) => finish(value),
+  });
+  const typeId = useSelector(form.store, (state) => state.values.type);
+  const sourceIds = useSelector(form.store, (state) => state.values.sources);
+  const type: ReactWidgetType | undefined = widgetTypes.get(typeId);
+  const slots = useMemo(() => Object.entries(type?.inputs ?? {}), [type]);
+  const optionFields = useMemo(() => describeFields(type?.optionsSchema), [type]);
+  const matching = (shapes: readonly string[]) =>
+    dataSources.list().filter((source) => shapes.includes(source.returns));
+
+  // Move focus to the new step's heading, so screen readers hear where they are.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    stepHeading.current?.focus();
+  }, [step]);
+
+  const chooseType = (id: string) => {
+    const next = widgetTypes.get(id);
+    if (!next) return;
+    setTypeError(false);
+    const sources = Object.values(next.inputs).map((slot) =>
+      slot.required === false ? '' : (matching(slot.shapes)[0]?.id ?? ''),
+    );
+    form.setFieldValue('type', id);
+    form.setFieldValue('sources', sources);
+    form.setFieldValue(
+      'params',
+      sources.map((sourceId) => fieldsOf(dataSources.get(sourceId)).map(initialValue)),
+    );
+    form.setFieldValue('options', describeFields(next.optionsSchema).fields.map(initialValue));
+  };
+
+  const chooseSource = (slot: number, sourceId: string) => {
+    form.setFieldValue(`sources[${slot}]`, sourceId);
+    form.setFieldValue(`params[${slot}]`, fieldsOf(dataSources.get(sourceId)).map(initialValue));
+  };
+
+  /** Runs the submit validators of the fields on the current step; true when all pass. */
+  const validateStep = async (): Promise<boolean> => {
+    if (step === 0) {
+      setTypeError(!type);
+      return Boolean(type);
+    }
+    const names: string[] = [];
+    if (step === 1) {
+      slots.forEach((_, i) => {
+        names.push(`sources[${i}]`);
+        fieldsOf(dataSources.get(sourceIds[i] ?? '')).forEach((_, j) =>
+          names.push(`params[${i}][${j}]`),
+        );
+      });
+    }
+    const results = await Promise.all(
+      names.map((name) => form.validateField(name as `params[${number}][${number}]`, 'submit')),
+    );
+    return results.every((errors) => errors.length === 0);
+  };
+
+  const next = async () => {
+    if (await validateStep()) setStep((current) => current + 1);
+  };
+
+  function finish(value: Values) {
+    if (!type) return;
+    const options = collect(optionFields.fields, value.options);
+    const queries: WidgetQuery[] = [];
+    const issues = issuesOf(type.optionsSchema, options, '');
+    slots.forEach(([slot], i) => {
+      const source = dataSources.get(value.sources[i] ?? '');
+      if (!source) return;
+      const params = collect(fieldsOf(source), value.params[i] ?? []);
+      issues.push(...issuesOf(source.paramsSchema, params, `${source.name}: `));
+      queries.push({
+        slot,
+        dataSourceId: source.id,
+        ...(Object.keys(params).length > 0 && { params }),
+      });
+    });
+    setSchemaIssues(issues);
+    if (issues.length > 0) return;
+    const title = value.title.trim();
+    onAdd(
+      {
+        type: type.type,
+        ...(title && { title }),
+        queries,
+        ...(Object.keys(options).length > 0 && { options }),
+      },
+      type.defaultSize,
+    );
+  }
+
+  const stepNames = [labels.chooseWidgetType, labels.chooseData, labels.widgetSettings];
+  const fieldValidator = (field: FormField) => ({
+    onBlur: ({ value }: { value: string }) => checkValue(field, value, labels),
+    onSubmit: ({ value }: { value: string }) => checkValue(field, value, labels),
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (step < 2) void next();
+        else void form.handleSubmit();
+      }}
+      className="tl:flex tl:flex-col tl:gap-4 tl:p-5"
+    >
+      <header className="tl:flex tl:flex-col tl:gap-1">
+        <h2 id={headingId} className="tl:text-base tl:font-semibold">
+          {labels.wizardTitle}
+        </h2>
+        <h3
+          ref={stepHeading}
+          tabIndex={-1}
+          className="tl:text-sm tl:text-muted-foreground tl:outline-none"
+        >
+          {labels.wizardStep(step + 1, 3)}: {stepNames[step]}
+        </h3>
+      </header>
+
+      {step === 0 && (
+        <fieldset className="tl:m-0 tl:flex tl:flex-col tl:gap-2 tl:border-0 tl:p-0">
+          <legend className="tl:sr-only">{labels.chooseWidgetType}</legend>
+          {widgetTypes.list().map((option) => (
+            <label
+              key={option.type}
+              className={cn(
+                'tl:flex tl:cursor-pointer tl:items-start tl:gap-3 tl:rounded-md tl:border tl:border-border tl:p-3 tl:text-sm',
+                option.type === typeId && 'tl:border-foreground/60 tl:bg-accent',
+              )}
+            >
+              <input
+                type="radio"
+                name="tl-widget-type"
+                value={option.type}
+                checked={option.type === typeId}
+                onChange={() => chooseType(option.type)}
+                className="tl:mt-0.5 tl:accent-current"
+              />
+              <span className="tl:flex tl:flex-col tl:gap-0.5">
+                <span className="tl:font-medium">{option.name}</span>
+                {option.description && (
+                  <span className="tl:text-muted-foreground">{option.description}</span>
+                )}
+              </span>
+            </label>
+          ))}
+          {typeError && (
+            <p role="alert" className="tl:text-xs tl:text-destructive">
+              {labels.fieldRequired}
+            </p>
+          )}
+        </fieldset>
+      )}
+
+      {step === 1 &&
+        slots.map(([key, slot], i) => {
+          const options = matching(slot.shapes);
+          const required = slot.required !== false;
+          const sourceId = sourceIds[i] ?? '';
+          const params = fieldsOf(dataSources.get(sourceId));
+          const label = labels.dataFor(slot.label ?? key);
+          return (
+            <section key={key} className="tl:flex tl:flex-col tl:gap-3">
+              {options.length === 0 ? (
+                <p className="tl:text-sm">
+                  <span className="tl:font-medium">{label}</span>{' '}
+                  <span className="tl:text-muted-foreground">
+                    {labels.noMatchingDataSource(slot.shapes)}
+                  </span>
+                </p>
+              ) : (
+                <form.Field
+                  name={`sources[${i}]`}
+                  validators={{
+                    onSubmit: ({ value }) =>
+                      required && !value ? labels.fieldRequired : undefined,
+                  }}
+                >
+                  {(field) => (
+                    <SourceSelect
+                      label={label}
+                      value={field.state.value ?? ''}
+                      required={required}
+                      sources={options}
+                      error={field.state.meta.errors[0] as string | undefined}
+                      noneLabel={labels.noDataSource}
+                      onChange={(id) => chooseSource(i, id)}
+                    />
+                  )}
+                </form.Field>
+              )}
+              {params.length > 0 && (
+                <div className="tl:flex tl:flex-col tl:gap-3 tl:border-l-2 tl:border-border tl:pl-3">
+                  {params.map((param, j) => (
+                    <form.Field
+                      key={`${sourceId}:${param.key}`}
+                      name={`params[${i}][${j}]`}
+                      validators={fieldValidator(param)}
+                    >
+                      {(field) => (
+                        <FieldInput
+                          field={param}
+                          value={field.state.value ?? ''}
+                          error={field.state.meta.errors[0] as string | undefined}
+                          onChange={field.handleChange}
+                          onBlur={field.handleBlur}
+                        />
+                      )}
+                    </form.Field>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
+
+      {step === 2 && (
+        <div className="tl:flex tl:flex-col tl:gap-3">
+          <form.Field name="title">
+            {(field) => (
+              <FieldInput
+                field={{ key: 'title', label: labels.widgetTitle, kind: 'text', required: false }}
+                value={field.state.value}
+                onChange={field.handleChange}
+              />
+            )}
+          </form.Field>
+          {optionFields.fields.map((option, j) => (
+            <form.Field key={option.key} name={`options[${j}]`} validators={fieldValidator(option)}>
+              {(field) => (
+                <FieldInput
+                  field={option}
+                  value={field.state.value ?? ''}
+                  error={field.state.meta.errors[0] as string | undefined}
+                  onChange={field.handleChange}
+                  onBlur={field.handleBlur}
+                />
+              )}
+            </form.Field>
+          ))}
+          {optionFields.unsupported.length > 0 && (
+            <p className="tl:text-xs tl:text-muted-foreground">{labels.settingsInCode}</p>
+          )}
+          {schemaIssues.length > 0 && (
+            <ul role="alert" className="tl:m-0 tl:pl-4 tl:text-xs tl:text-destructive">
+              {schemaIssues.map((issue) => (
+                <li key={issue}>{issue}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <footer className="tl:flex tl:flex-wrap tl:items-center tl:justify-end tl:gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className={cn(buttonClass, 'tl:mr-auto tl:border tl:border-border tl:px-3 tl:py-1.5')}
+        >
+          {labels.cancel}
+        </button>
+        {step > 0 && (
+          <button
+            type="button"
+            onClick={() => setStep((current) => current - 1)}
+            className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+          >
+            {labels.back}
+          </button>
+        )}
+        <button
+          type="submit"
+          className={cn(
+            buttonClass,
+            'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
+          )}
+        >
+          {step < 2 ? labels.next : labels.add}
+        </button>
+      </footer>
+    </form>
+  );
+}
+
+function SourceSelect({
+  label,
+  value,
+  required,
+  sources,
+  error,
+  noneLabel,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  required: boolean;
+  sources: AnyDataSource[];
+  error?: string;
+  noneLabel: string;
+  onChange: (id: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="tl:flex tl:flex-col tl:gap-1.5 tl:text-sm">
+      <label htmlFor={id} className="tl:font-medium">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        aria-required={required || undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={inputClass}
+      >
+        {(!required || value === '') && (
+          <option value="" disabled={required}>
+            {required ? '' : noneLabel}
+          </option>
+        )}
+        {sources.map((source) => (
+          <option key={source.id} value={source.id}>
+            {source.name}
+          </option>
+        ))}
+      </select>
+      {error && (
+        <p id={`${id}-error`} className="tl:text-xs tl:text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
