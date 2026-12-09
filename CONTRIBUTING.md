@@ -27,16 +27,27 @@ pnpm size
 `pnpm size` fails if a package goes over its budget in `.size-limit.json`. If an increase is
 justified, raise the limit in the same PR and explain why in the description.
 
-## Changesets
+## Changesets and the changelog
 
-Any change that affects a published package needs a changeset:
+The changelog is generated from changesets, so a change without one won't appear in it. Any
+pull request that changes a published package needs a changeset, and CI fails without one:
 
 ```sh
 pnpm changeset
 ```
 
-Pick the bump type and write one or two sentences for the changelog, describing the change
-from a user's point of view.
+Pick the bump type and write one or two sentences describing the change from a user's point of
+view: what they can do now, or what behaves differently. The release adds your PR link and
+GitHub username to the entry.
+
+If the change is invisible to users (a refactor, a test), add an empty changeset instead:
+
+```sh
+pnpm changeset --empty
+```
+
+On release, each package's `CHANGELOG.md` is updated and a GitHub Release is published with
+the same notes.
 
 ## Dependencies
 

@@ -31,6 +31,8 @@ jobs:
         with:
           version: pnpm version-packages
           publish: pnpm release
+          # Each published version gets a GitHub Release with its changelog entry.
+          createGithubReleases: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
