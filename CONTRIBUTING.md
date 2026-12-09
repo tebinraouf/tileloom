@@ -13,7 +13,7 @@ pnpm test       # run tests once
 
 ## Before you open a pull request
 
-CI runs these, so run them locally first:
+CI runs these checks. `pnpm verify` runs all of them in order and stops at the first failure:
 
 ```sh
 pnpm format:check

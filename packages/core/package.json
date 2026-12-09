@@ -44,7 +44,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:package": "publint --strict && attw --pack . --profile node16"
   },
   "dependencies": {
     "zod": "^4.6.7"
