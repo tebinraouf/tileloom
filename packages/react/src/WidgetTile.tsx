@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import * as z4 from 'zod/v4/core';
 import {
   isEmptyResult,
@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDashboardContext } from './dashboard-context';
+import type { Nudge } from './keyboard-layout';
 import type { Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import { UnknownDataSourceError, useWidgetData, type QueryFailure } from './use-widget-data';
@@ -81,15 +82,40 @@ function TileFrame({
 interface EditProps {
   editing?: boolean;
   onRemove?: () => void;
+  /** Moves or resizes the tile by grid cells, from the keyboard. */
+  onNudge?: (nudge: Nudge) => void;
+  /** Id of the element that explains the keyboard controls. */
+  keyboardHintId?: string;
 }
 
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
 /** Drag handle and remove button shown in each tile's header while editing. */
-function EditControls({ title, onRemove }: { title: string; onRemove?: () => void }) {
+function EditControls({
+  title,
+  onRemove,
+  onNudge,
+  keyboardHintId,
+}: { title: string } & Omit<EditProps, 'editing'>) {
   const { labels } = useDashboardContext();
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const arrow = ARROWS[event.key];
+    if (!arrow || !onNudge || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const [x, y] = arrow;
+    onNudge(event.shiftKey ? { dw: x, dh: y } : { dx: x, dy: y });
+  };
   return (
     <>
       <button
         type="button"
+        onKeyDown={onKeyDown}
+        aria-describedby={keyboardHintId}
         aria-label={labels.moveWidget(title)}
         title={labels.moveWidget(title)}
         className={cn(
@@ -129,7 +155,7 @@ function KnownWidget({
   widget,
   type,
   editing,
-  onRemove,
+  ...editProps
 }: { widget: WidgetInstance; type: ReactWidgetType } & EditProps) {
   const { labels } = useDashboardContext();
   const state = useWidgetData(widget);
@@ -142,7 +168,7 @@ function KnownWidget({
   const canRefresh = parsed.success && (state.status === 'success' || state.status === 'error');
   const title = widget.title ?? type.name;
   const refreshButton = editing ? (
-    <EditControls title={title} onRemove={onRemove} />
+    <EditControls title={title} {...editProps} />
   ) : canRefresh ? (
     <button
       type="button"
@@ -221,7 +247,11 @@ function KnownWidget({
 }
 
 /** One tile: the widget's component with its data, or a placeholder when its type is unknown. */
-export function WidgetTile({ widget, editing, onRemove }: { widget: WidgetInstance } & EditProps) {
+export function WidgetTile({
+  widget,
+  editing,
+  ...editProps
+}: { widget: WidgetInstance } & EditProps) {
   const { widgetTypes, labels } = useDashboardContext();
   const type = widgetTypes.get(widget.type);
   if (!type) {
@@ -229,7 +259,7 @@ export function WidgetTile({ widget, editing, onRemove }: { widget: WidgetInstan
       <TileFrame
         title={widget.title}
         actions={
-          editing ? <EditControls title={widget.title ?? widget.type} onRemove={onRemove} /> : null
+          editing ? <EditControls title={widget.title ?? widget.type} {...editProps} /> : null
         }
       >
         <Message icon={<Puzzle aria-hidden size={18} />}>
@@ -238,5 +268,5 @@ export function WidgetTile({ widget, editing, onRemove }: { widget: WidgetInstan
       </TileFrame>
     );
   }
-  return <KnownWidget widget={widget} type={type} editing={editing} onRemove={onRemove} />;
+  return <KnownWidget widget={widget} type={type} editing={editing} {...editProps} />;
 }

@@ -53,6 +53,12 @@ function dashboardWith(widgets: DashboardJson['widgets']): DashboardJson {
   };
 }
 
+/** Stubs every element's width until the returned handle is disposed. */
+function stubWidth(width: number) {
+  const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+  return { [Symbol.dispose]: () => spy.mockRestore() };
+}
+
 function renderDashboard(
   dashboard: DashboardJson,
   props: Partial<Parameters<typeof Dashboard>[0]> = {},
@@ -259,6 +265,9 @@ describe('<Dashboard> in view mode', () => {
       unsavedChanges: 'L-unsaved',
       moveWidget: (title) => `L-move ${title}`,
       removeWidget: (title) => `L-remove ${title}`,
+      keyboardHint: 'L-keys',
+      widgetMoved: (title, column, row) => `L-moved ${title} ${column} ${row}`,
+      widgetResized: (title, width, height) => `L-resized ${title} ${width} ${height}`,
     };
     const nothing = defineDataSource({
       id: 'nothing',
@@ -399,6 +408,53 @@ describe('<Dashboard> in edit mode', () => {
     unmount();
     renderDashboard(dashboardWith([]), { canEdit: false });
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('moves and resizes a tile from the keyboard and announces it', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    // jsdom has no layout, so give the grid a desktop width (the `lg` breakpoint).
+    using _width = stubWidth(1280);
+    renderDashboard(twoWidgets(), { defaultMode: 'edit', onChange });
+    const handle = screen.getByRole('button', { name: 'Move Alpha' });
+    expect(handle).toHaveAccessibleDescription(defaultLabels.keyboardHint);
+
+    handle.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('Moved Alpha to column 2, row 1')).toBeInTheDocument();
+    expect(onChange.mock.lastCall![0].layout.lg[0]).toEqual({ i: 'a', x: 1, y: 0, w: 4, h: 2 });
+
+    await user.keyboard('{Shift>}{ArrowRight}{ArrowDown}{/Shift}');
+    expect(screen.getByText('Resized Alpha to 5 by 3')).toBeInTheDocument();
+    expect(onChange.mock.lastCall![0].layout.lg[0]).toEqual({ i: 'a', x: 1, y: 0, w: 5, h: 3 });
+    expect(handle).toHaveFocus();
+
+    // Already at the top: nothing changes and nothing new is announced.
+    onChange.mockClear();
+    await user.keyboard('{ArrowUp}');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('announces keyboard changes with overridden labels', async () => {
+    const user = userEvent.setup();
+    using _width = stubWidth(1280);
+    renderDashboard(twoWidgets(), {
+      defaultMode: 'edit',
+      labels: {
+        keyboardHint: 'Pfeiltasten',
+        widgetMoved: (title, column, row) => `${title} → ${column}/${row}`,
+      },
+    });
+    const handle = screen.getByRole('button', { name: 'Move Alpha' });
+    expect(handle).toHaveAccessibleDescription('Pfeiltasten');
+    handle.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('Alpha → 2/1')).toBeInTheDocument();
+  });
+
+  it('has no move handles outside edit mode', () => {
+    renderDashboard(twoWidgets());
+    expect(screen.queryByRole('button', { name: 'Move Alpha' })).not.toBeInTheDocument();
   });
 
   it('can remove a widget whose type is unknown', async () => {

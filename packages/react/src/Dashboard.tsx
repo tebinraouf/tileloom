@@ -1,4 +1,4 @@
-import { useMemo, useState, type Ref } from 'react';
+import { useId, useMemo, useState, type Ref } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCreateStore, useSelector } from '@tanstack/react-store';
 import {
@@ -25,6 +25,7 @@ import {
 } from '@tileloom/core';
 import { AlertTriangle } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
+import { nudgeLayout, type Nudge } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
@@ -109,6 +110,8 @@ export function Dashboard({
   const currentMode = mode ?? uncontrolledMode;
   const editing = currentMode === 'edit';
   const { width, containerRef, mounted } = useContainerWidth();
+  const keyboardHintId = useId();
+  const [announcement, setAnnouncement] = useState('');
 
   const editor = useCreateStore<EditorState>({ draft: null, saving: false, saveError: false });
   const draft = useSelector(editor, (state) => state.draft);
@@ -178,8 +181,10 @@ export function Dashboard({
     }
   };
 
+  const currentBreakpoint = () => getBreakpointFromWidth(BREAKPOINT_WIDTHS, width) as Breakpoint;
+
   const onLayoutEdited = (items: Layout) => {
-    const breakpoint = getBreakpointFromWidth(BREAKPOINT_WIDTHS, width) as Breakpoint;
+    const breakpoint = currentBreakpoint();
     const shown = layouts[breakpoint] ?? [];
     const changed = items.some((item) => {
       const before = shown.find((old) => old.i === item.i);
@@ -192,6 +197,27 @@ export function Dashboard({
       );
     });
     if (changed) edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, items));
+  };
+
+  const nudge = (widget: DashboardJson['widgets'][number], change: Nudge) => {
+    const breakpoint = currentBreakpoint();
+    const minSize = types.get(widget.type)?.minSize;
+    const next = nudgeLayout(
+      layouts[breakpoint] ?? [],
+      widget.id,
+      change,
+      GRID_COLUMNS[breakpoint],
+      minSize,
+    );
+    if (!next) return;
+    edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, next));
+    const item = next.find((entry) => entry.i === widget.id)!;
+    const title = widget.title ?? types.get(widget.type)?.name ?? widget.type;
+    setAnnouncement(
+      change.dw || change.dh
+        ? allLabels.widgetResized(title, item.w, item.h)
+        : allLabels.widgetMoved(title, item.x + 1, item.y + 1),
+    );
   };
 
   let content;
@@ -241,6 +267,8 @@ export function Dashboard({
               widget={widget}
               editing={editing}
               onRemove={() => edit((base) => removeWidget(base, widget.id))}
+              onNudge={(change) => nudge(widget, change)}
+              keyboardHintId={keyboardHintId}
             />
           </div>
         ))}
@@ -311,6 +339,14 @@ export function Dashboard({
             </div>
           )}
           {content}
+          {editing && (
+            <p id={keyboardHintId} hidden>
+              {allLabels.keyboardHint}
+            </p>
+          )}
+          <p aria-live="polite" className="tl:sr-only">
+            {editing ? announcement : ''}
+          </p>
         </section>
       </DashboardContext.Provider>
     </QueryClientProvider>

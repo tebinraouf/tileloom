@@ -139,8 +139,12 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
   entering edit mode copies nothing and Cancel just drops it. Tiles keep showing live data
   while being edited.
 - Tiles are dragged by a handle button in their header, not by the whole tile, so charts and
-  tables inside a tile still get clicks and scrolling. The handle is a real button, ready for
-  keyboard moving.
+  tables inside a tile still get clicks and scrolling. The handle is a real button: with it
+  focused, the arrow keys move the tile one cell and Shift+arrow resizes it. Moving down skips
+  past the tile below, the way a drag does, because with upward compaction a one-row move would
+  float straight back. Each change is announced through a polite live region
+  (`labels.widgetMoved`, `labels.widgetResized`), with columns and rows counted from 1, and the
+  handle's description (`labels.keyboardHint`) explains the keys.
 - Moving or resizing at the `lg` size changes the main layout; doing it at a smaller size stores
   an override for that size (decision 21). Only drops and resize ends count as edits, so the
   grid settling on first render never marks the dashboard as changed.

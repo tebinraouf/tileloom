@@ -19,6 +19,12 @@ export interface Labels {
   unsavedChanges: string;
   moveWidget: (title: string) => string;
   removeWidget: (title: string) => string;
+  /** Read by screen readers on each tile's move button. */
+  keyboardHint: string;
+  /** Announced after a keyboard move. Column and row count from 1. */
+  widgetMoved: (title: string, column: number, row: number) => string;
+  /** Announced after a keyboard resize, in grid cells. */
+  widgetResized: (title: string, width: number, height: number) => string;
 }
 
 export const defaultLabels: Labels = {
@@ -42,4 +48,7 @@ export const defaultLabels: Labels = {
   unsavedChanges: 'Unsaved changes',
   moveWidget: (title) => `Move ${title}`,
   removeWidget: (title) => `Remove ${title}`,
+  keyboardHint: 'Use the arrow keys to move. Hold Shift and use the arrow keys to resize.',
+  widgetMoved: (title, column, row) => `Moved ${title} to column ${column}, row ${row}`,
+  widgetResized: (title, width, height) => `Resized ${title} to ${width} by ${height}`,
 };
