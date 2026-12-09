@@ -7,6 +7,12 @@
     "limit": "6 kB"
   },
   {
+    "name": "@tileloom/core (with zod/mini)",
+    "path": "packages/core/dist/index.js",
+    "import": "*",
+    "limit": "10 kB"
+  },
+  {
     "name": "@tileloom/react (own code, deps excluded)",
     "path": "packages/react/dist/index.js",
     "import": "*",

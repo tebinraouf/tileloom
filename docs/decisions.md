@@ -47,10 +47,21 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
 ## Data contract
 
-15. Result shapes:
-    - `scalar = { value, label?, unit?, delta? }`
-    - `table = { columns: [{ key, label, type: 'string' | 'number' | 'date' | 'boolean' }], rows }`
-    - `series = { x: { key, type }, series: [{ key, label, points: [x, y][] }] }`
+`core`'s own schemas use `zod/mini`, Zod's tree-shakable build. Public APIs that take a schema
+from the consumer (params, widget options, context) type it against `zod/v4/core`, so both Zod
+and Zod Mini schemas work, as Zod's guide for library authors recommends.
+
+15. Result shapes (see `packages/core/src/results.ts`):
+    - `scalar = { value: number | string | null, label?, unit?, previous? }`. A widget derives
+      the change and percent change from `previous`, so a data source can't send a delta that
+      disagrees with its own numbers. (This replaces the earlier `delta` field.)
+    - `table = { columns: [{ key, label?, type: 'string' | 'number' | 'date' | 'boolean' }], rows }`
+    - `series = { x: { type: 'number' | 'date' | 'string', label? }, series: [{ key, label?, points: [x, y | null][] }] }`
+    - Dates can be `Date` objects, ISO strings or epoch milliseconds.
+    - Data sources return the bare result; tileloom tags it with the declared shape before a
+      widget sees it, so data sources don't repeat themselves.
+    - `validateResult` checks structure, cell and x-axis types, and unique keys. It walks every
+      row, so the React layer runs it in development builds only.
 16. A widget can read from several data sources. Widget types declare named input slots, for
     example `inputs: { primary: { shapes: ['series'], required: true }, compare: { shapes: ['series'], max: 3 } }`.
     A saved widget stores `queries: [{ slot, dataSourceId, params }]`, and the wizard asks for a

@@ -1,1 +1,18 @@
-export const VERSION = '0.0.0';
+export {
+  RESULT_SHAPES,
+  resultSchemas,
+  validateResult,
+  type CellValue,
+  type Column,
+  type ColumnType,
+  type DateValue,
+  type ResultByShape,
+  type ResultShape,
+  type ScalarResult,
+  type Series,
+  type SeriesResult,
+  type ShapedResult,
+  type TableResult,
+  type ValidationResult,
+  type XValue,
+} from './results';

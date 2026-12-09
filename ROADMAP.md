@@ -16,7 +16,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 
 ### Core (`@tileloom/core`)
 
-- [ ] Result shape types and zod schemas: `scalar`, `series`, `table`
+- [x] Result shape types and zod schemas: `scalar`, `series`, `table`
 - [ ] Data source definition and registry
 - [ ] Widget type definition (named input slots, options schema) and registry
 - [ ] Dashboard definition schema (v1) with `validateDashboard`
