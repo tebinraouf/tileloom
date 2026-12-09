@@ -1,0 +1,52 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Theming" />
+
+# Theming
+
+tileloom doesn't ship a theme. A dashboard takes on the look of the page it's embedded in, so
+there's nothing to configure for it to fit in. Switch the **Host page** toolbar on the
+[Host theming](?path=/story/theme-host-theming--default) story to see this.
+
+## What it inherits
+
+- **Text color and font** come from the page.
+- **Borders, muted text and hover backgrounds** are mixed from the page's text color, so they
+  work on light and dark pages alike.
+- **Buttons and popovers** use the CSS system colors `Canvas` and `CanvasText`. These follow
+  the page's [`color-scheme`](https://developer.mozilla.org/docs/Web/CSS/color-scheme) and always
+  contrast with each other.
+
+If your app has a dark mode, set `color-scheme: dark` on the page when it's active and tileloom
+follows it.
+
+## Adjusting it
+
+Set any `--tl-*` variable on the dashboard or any element above it:
+
+```css
+.my-dashboard-area {
+  --tl-primary: #7c3aed;
+  --tl-primary-foreground: #fff;
+  --tl-radius: 4px;
+}
+```
+
+The variables are `--tl-background`, `--tl-foreground`, `--tl-card`, `--tl-card-foreground`,
+`--tl-popover`, `--tl-popover-foreground`, `--tl-primary`, `--tl-primary-foreground`,
+`--tl-secondary`, `--tl-secondary-foreground`, `--tl-muted`, `--tl-muted-foreground`,
+`--tl-accent`, `--tl-accent-foreground`, `--tl-destructive`, `--tl-border`, `--tl-input`,
+`--tl-ring` and `--tl-radius`. Any you don't set keep inheriting from the page.
+
+## Apps using shadcn/ui
+
+Import the preset after the main stylesheet to reuse your existing shadcn tokens, including
+your dark mode:
+
+```ts
+import '@tileloom/react/styles.css';
+import '@tileloom/react/themes/shadcn.css'; // Tailwind v4 shadcn
+// or '@tileloom/react/themes/shadcn-v3.css' for shadcn on Tailwind v3
+```
+
+`--tl-*` variables you set still take priority over the preset.

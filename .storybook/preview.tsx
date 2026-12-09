@@ -1,31 +1,34 @@
 import { definePreview } from '@storybook/react-vite';
 import addonDocs from '@storybook/addon-docs';
 import addonA11y from '@storybook/addon-a11y';
+import { HOSTS, type HostName } from './hosts';
 import './preview.css';
 
 export default definePreview({
   addons: [addonDocs(), addonA11y()],
   globalTypes: {
-    theme: {
-      description: 'tileloom theme',
+    host: {
+      description: 'The host page tileloom is embedded in',
       toolbar: {
-        title: 'Theme',
-        icon: 'mirror',
-        items: [
-          { value: 'light', title: 'Light' },
-          { value: 'dark', title: 'Dark' },
-        ],
+        title: 'Host page',
+        icon: 'browser',
+        items: Object.entries(HOSTS).map(([value, host]) => ({ value, title: host.title })),
         dynamicTitle: true,
       },
     },
   },
-  initialGlobals: { theme: 'light' },
+  initialGlobals: { host: 'light' },
   decorators: [
-    (Story, context) => (
-      <div className="tl-root" data-theme={context.globals.theme} style={{ padding: '1rem' }}>
-        <Story />
-      </div>
-    ),
+    (Story, context) => {
+      const host = HOSTS[(context.globals.host as HostName | undefined) ?? 'light'] ?? HOSTS.light;
+      return (
+        <div style={{ ...host.style, padding: '1.5rem', minHeight: '100vh' }}>
+          <div className="tl-root">
+            <Story />
+          </div>
+        </div>
+      );
+    },
   ],
   parameters: {
     layout: 'fullscreen',

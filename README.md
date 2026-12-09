@@ -23,8 +23,9 @@ These are the design goals for 0.1.0. The [roadmap](ROADMAP.md) tracks which are
   in-memory arrays all plug in the same way.
 - Dashboards are saved as plain JSON with a schema version and a migration helper. Store them
   wherever you like.
-- The stylesheet only applies inside the dashboard, and you theme it with `--tl-*` CSS
-  variables. Your app doesn't need Tailwind.
+- No theme of its own: the dashboard takes on your page's colors, font and light or dark mode.
+  Set `--tl-*` CSS variables to adjust it, or import the shadcn preset to reuse your shadcn
+  tokens. The stylesheet only applies inside the dashboard, and your app doesn't need Tailwind.
 - Bundle size is checked on every pull request, and edit-mode code and charts load only when
   they're used.
 

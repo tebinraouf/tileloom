@@ -35,7 +35,8 @@
       }
     },
     "./package.json": "./package.json",
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./themes/*.css": "./dist/themes/*.css"
   },
   "files": [
     "dist"
@@ -48,8 +49,8 @@
     "build": "tsup && pnpm build:css",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "build:css": "tailwindcss -i src/styles/tileloom.css -o dist/styles.css --minify",
-    "check:package": "publint --strict && attw --pack . --profile node16 --exclude-entrypoints ./styles.css"
+    "build:css": "tailwindcss -i src/styles/tileloom.css -o dist/styles.css --minify && mkdir -p dist/themes && cp src/styles/themes/*.css dist/themes/",
+    "check:package": "publint --strict && attw --pack . --profile node16 --exclude-entrypoints ./styles.css ./themes/shadcn.css ./themes/shadcn-v3.css"
   },
   "dependencies": {
     "@tanstack/react-form": "^1.33.6",

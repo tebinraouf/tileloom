@@ -1,89 +1,96 @@
 /*
- * tileloom default theme.
+ * tileloom base styles.
+ *
+ * tileloom has no theme of its own. With no configuration it takes on the host page's look:
+ * text color, font and background are inherited, neutral tints are mixed from the inherited
+ * text color, and surfaces that must be opaque (popovers, primary buttons) use the CSS system
+ * colors Canvas/CanvasText, which follow the page's color-scheme.
+ *
+ * To theme it, set any --tl-* variable on `.tl-root` or any ancestor. tileloom never declares
+ * them, so a value set anywhere above the dashboard applies.
+ *
+ * Each color resolves in this order: --tl-<name> (yours), then --tl-preset-<name> (set by a
+ * preset such as `@tileloom/react/themes/shadcn.css`), then the fallback derived from the page.
  *
  * Only Tailwind's theme and utilities are imported, with the `tl:` prefix. Preflight is left out
  * on purpose: it would reset the host page's styles.
- *
- * Theme by overriding the --tl-* variables on `.tl-root` or any ancestor. Dark mode is
- * data-theme="dark" on the dashboard or an ancestor.
  */
 @layer theme, base, components, utilities;
 
 @import 'tailwindcss/theme.css' layer(theme) prefix(tl);
 @import 'tailwindcss/utilities.css' layer(utilities) prefix(tl) source('../');
 
-@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+/* `tl:dark:` follows the host's own dark-mode switch: a `.dark` class or data-theme="dark". */
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
 
 @theme inline {
-  --color-background: var(--tl-background);
-  --color-foreground: var(--tl-foreground);
-  --color-card: var(--tl-card);
-  --color-card-foreground: var(--tl-card-foreground);
-  --color-popover: var(--tl-popover);
-  --color-popover-foreground: var(--tl-popover-foreground);
-  --color-primary: var(--tl-primary);
-  --color-primary-foreground: var(--tl-primary-foreground);
-  --color-secondary: var(--tl-secondary);
-  --color-secondary-foreground: var(--tl-secondary-foreground);
-  --color-muted: var(--tl-muted);
-  --color-muted-foreground: var(--tl-muted-foreground);
-  --color-accent: var(--tl-accent);
-  --color-accent-foreground: var(--tl-accent-foreground);
-  --color-destructive: var(--tl-destructive);
-  --color-border: var(--tl-border);
-  --color-input: var(--tl-input);
-  --color-ring: var(--tl-ring);
-  --radius-sm: calc(var(--tl-radius) - 4px);
-  --radius-md: calc(var(--tl-radius) - 2px);
-  --radius-lg: var(--tl-radius);
-  --radius-xl: calc(var(--tl-radius) + 4px);
+  --color-background: var(--tl-background, var(--tl-preset-background, transparent));
+  --color-foreground: var(--tl-foreground, var(--tl-preset-foreground, currentColor));
+  --color-card: var(--tl-card, var(--tl-preset-card, transparent));
+  --color-card-foreground: var(
+    --tl-card-foreground,
+    var(--tl-preset-card-foreground, currentColor)
+  );
+  --color-popover: var(--tl-popover, var(--tl-preset-popover, Canvas));
+  --color-popover-foreground: var(
+    --tl-popover-foreground,
+    var(--tl-preset-popover-foreground, CanvasText)
+  );
+  --color-primary: var(--tl-primary, var(--tl-preset-primary, CanvasText));
+  --color-primary-foreground: var(
+    --tl-primary-foreground,
+    var(--tl-preset-primary-foreground, Canvas)
+  );
+  --color-secondary: var(
+    --tl-secondary,
+    var(--tl-preset-secondary, color-mix(in oklab, currentColor 8%, transparent))
+  );
+  --color-secondary-foreground: var(
+    --tl-secondary-foreground,
+    var(--tl-preset-secondary-foreground, currentColor)
+  );
+  --color-muted: var(
+    --tl-muted,
+    var(--tl-preset-muted, color-mix(in oklab, currentColor 6%, transparent))
+  );
+  --color-muted-foreground: var(
+    --tl-muted-foreground,
+    var(--tl-preset-muted-foreground, color-mix(in oklab, currentColor 78%, transparent))
+  );
+  --color-accent: var(
+    --tl-accent,
+    var(--tl-preset-accent, color-mix(in oklab, currentColor 10%, transparent))
+  );
+  --color-accent-foreground: var(
+    --tl-accent-foreground,
+    var(--tl-preset-accent-foreground, currentColor)
+  );
+  --color-destructive: var(
+    --tl-destructive,
+    var(--tl-preset-destructive, oklch(0.577 0.245 27.325))
+  );
+  --color-border: var(
+    --tl-border,
+    var(--tl-preset-border, color-mix(in oklab, currentColor 15%, transparent))
+  );
+  --color-input: var(
+    --tl-input,
+    var(--tl-preset-input, color-mix(in oklab, currentColor 20%, transparent))
+  );
+  --color-ring: var(
+    --tl-ring,
+    var(--tl-preset-ring, color-mix(in oklab, currentColor 45%, transparent))
+  );
+  --radius-sm: calc(var(--tl-radius, var(--tl-preset-radius, 0.5rem)) - 4px);
+  --radius-md: calc(var(--tl-radius, var(--tl-preset-radius, 0.5rem)) - 2px);
+  --radius-lg: var(--tl-radius, var(--tl-preset-radius, 0.5rem));
+  --radius-xl: calc(var(--tl-radius, var(--tl-preset-radius, 0.5rem)) + 4px);
 }
 
+/* The parts of Tailwind's preflight that shadcn components rely on, scoped to the inside of the
+   dashboard at zero specificity. Nothing here picks a color or font: form controls are told to
+   inherit them from the page instead of using the browser's defaults. */
 @layer base {
-  :where(.tl-root) {
-    --tl-radius: 0.625rem;
-    --tl-background: oklch(1 0 0);
-    --tl-foreground: oklch(0.145 0 0);
-    --tl-card: oklch(1 0 0);
-    --tl-card-foreground: oklch(0.145 0 0);
-    --tl-popover: oklch(1 0 0);
-    --tl-popover-foreground: oklch(0.145 0 0);
-    --tl-primary: oklch(0.205 0 0);
-    --tl-primary-foreground: oklch(0.985 0 0);
-    --tl-secondary: oklch(0.97 0 0);
-    --tl-secondary-foreground: oklch(0.205 0 0);
-    --tl-muted: oklch(0.97 0 0);
-    --tl-muted-foreground: oklch(0.556 0 0);
-    --tl-accent: oklch(0.97 0 0);
-    --tl-accent-foreground: oklch(0.205 0 0);
-    --tl-destructive: oklch(0.577 0.245 27.325);
-    --tl-border: oklch(0.922 0 0);
-    --tl-input: oklch(0.922 0 0);
-    --tl-ring: oklch(0.708 0 0);
-  }
-
-  :where(.tl-root[data-theme='dark'], [data-theme='dark'] .tl-root) {
-    --tl-background: oklch(0.145 0 0);
-    --tl-foreground: oklch(0.985 0 0);
-    --tl-card: oklch(0.205 0 0);
-    --tl-card-foreground: oklch(0.985 0 0);
-    --tl-popover: oklch(0.205 0 0);
-    --tl-popover-foreground: oklch(0.985 0 0);
-    --tl-primary: oklch(0.922 0 0);
-    --tl-primary-foreground: oklch(0.205 0 0);
-    --tl-secondary: oklch(0.269 0 0);
-    --tl-secondary-foreground: oklch(0.985 0 0);
-    --tl-muted: oklch(0.269 0 0);
-    --tl-muted-foreground: oklch(0.708 0 0);
-    --tl-accent: oklch(0.269 0 0);
-    --tl-accent-foreground: oklch(0.985 0 0);
-    --tl-destructive: oklch(0.704 0.191 22.216);
-    --tl-border: oklch(1 0 0 / 10%);
-    --tl-input: oklch(1 0 0 / 15%);
-    --tl-ring: oklch(0.556 0 0);
-  }
-
-  /* Scoped, minimal reset: only inside tileloom, at zero specificity. */
   :where(.tl-root),
   :where(.tl-root) *,
   :where(.tl-root) ::before,
@@ -91,13 +98,40 @@
     box-sizing: border-box;
     border-width: 0;
     border-style: solid;
-    border-color: var(--tl-border);
+    border-color: var(
+      --tl-border,
+      var(--tl-preset-border, color-mix(in oklab, currentColor 15%, transparent))
+    );
   }
 
-  :where(.tl-root) {
-    color: var(--tl-foreground);
-    background: var(--tl-background);
-    font-family: var(--tl-font-sans, ui-sans-serif, system-ui, sans-serif);
-    line-height: 1.5;
+  :where(.tl-root) :where(button, input, select, textarea) {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+  }
+
+  :where(.tl-root) :where(button, [role='button']) {
+    cursor: pointer;
+  }
+
+  :where(.tl-root) :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(.tl-root) :where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, ul, ol, pre) {
+    margin: 0;
+  }
+
+  :where(.tl-root) :where(ul, ol) {
+    list-style: none;
+    padding: 0;
+  }
+
+  :where(.tl-root) :where(img, svg, video, canvas) {
+    display: block;
+    max-width: 100%;
   }
 }

@@ -1,0 +1,27 @@
+/*
+ * Use an app's shadcn/ui tokens (Tailwind v4 format, full color values) in tileloom.
+ * Import after `@tileloom/react/styles.css`. Dark mode follows the app's own `.dark` switch.
+ * These set --tl-preset-* values, so any --tl-* variable you set still takes priority.
+ * For shadcn on Tailwind v3, whose tokens are bare HSL channels, use shadcn-v3.css instead.
+ */
+:where(.tl-root) {
+  --tl-preset-background: var(--background);
+  --tl-preset-foreground: var(--foreground);
+  --tl-preset-card: var(--card);
+  --tl-preset-card-foreground: var(--card-foreground);
+  --tl-preset-popover: var(--popover);
+  --tl-preset-popover-foreground: var(--popover-foreground);
+  --tl-preset-primary: var(--primary);
+  --tl-preset-primary-foreground: var(--primary-foreground);
+  --tl-preset-secondary: var(--secondary);
+  --tl-preset-secondary-foreground: var(--secondary-foreground);
+  --tl-preset-muted: var(--muted);
+  --tl-preset-muted-foreground: var(--muted-foreground);
+  --tl-preset-accent: var(--accent);
+  --tl-preset-accent-foreground: var(--accent-foreground);
+  --tl-preset-destructive: var(--destructive);
+  --tl-preset-border: var(--border);
+  --tl-preset-input: var(--input);
+  --tl-preset-ring: var(--ring);
+  --tl-preset-radius: var(--radius);
+}

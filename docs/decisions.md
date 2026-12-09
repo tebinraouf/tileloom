@@ -109,14 +109,23 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends.
     screen readers, arrow keys move the focused tile and Shift+arrow resizes it, and changes are
     announced through a live region.
 27. All user-facing strings come from one `labels` prop with English defaults. No i18n library.
-28. Components come from shadcn, styled with Tailwind v4 using the `tl:` class prefix. Theme
-    tokens are `--tl-*` CSS variables. The package ships a compiled
-    `@tileloom/react/styles.css` without Tailwind's preflight reset, so host apps don't need
-    Tailwind and their own styles aren't touched. Dark mode is `data-theme="dark"` on the
-    dashboard or any ancestor.
-29. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
+28. Components come from shadcn, styled with Tailwind v4 using the `tl:` class prefix, and
+    ship as a compiled `@tileloom/react/styles.css` without Tailwind's preflight. Host apps
+    don't need Tailwind, and nothing outside the dashboard is touched.
+29. tileloom has no theme of its own and never forces one. With nothing configured it
+    inherits the page's text color and font, mixes neutral tints (borders, muted text, hover)
+    from the inherited text color, and uses the system colors `Canvas`/`CanvasText` for surfaces
+    that must be opaque, which follow the page's `color-scheme`. There are no built-in light or
+    dark palettes; `tl:dark:` follows the host's own `.dark` class or `data-theme="dark"`.
+    Each token resolves as: `--tl-<name>` set by the app on the dashboard or any ancestor, then
+    `--tl-preset-<name>` from an opt-in preset, then the page-derived fallback. tileloom never
+    declares `--tl-*` itself, so the app's value always wins.
+    Presets: `themes/shadcn.css` (Tailwind v4 tokens) and `themes/shadcn-v3.css` (HSL channels).
+    They're opt-in because mapping `--primary` automatically would break pages that define it in
+    a different format.
+30. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
 
 ## Docs
 
-30. The README has the quickstart. Storybook MDX pages cover the API and guides. Storybook and
+31. The README has the quickstart. Storybook MDX pages cover the API and guides. Storybook and
     the playground are deployed to GitHub Pages.

@@ -1,3 +1,4 @@
-/* The package's own theme entry, so stories see the same CSS consumers get. */
+/* The package's own CSS entry and the shadcn bridge, so stories see what consumers get. */
 @import '../packages/react/src/styles/tileloom.css';
+@import '../packages/react/src/styles/themes/shadcn.css';
 @source '../packages/widgets/src';
