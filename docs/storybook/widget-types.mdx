@@ -1,0 +1,90 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Widget types" />
+
+# Widget types
+
+A widget type is a React component plus a description of the data it takes and the options it
+has. `@tileloom/widgets` ships five (KPI card, line chart, bar chart, table and list), and you can
+register your own next to them.
+
+```tsx
+import { defineWidgetType, type WidgetProps } from '@tileloom/react';
+import { Gauge } from 'lucide-react';
+import * as z from 'zod';
+
+const optionsSchema = z.object({
+  max: z.number().positive().default(100).meta({ title: 'Maximum' }),
+  suffix: z.string().default('%').meta({ title: 'Suffix' }),
+});
+
+type GaugeOptions = z.output<typeof optionsSchema>;
+
+function GaugeWidget({ data, options }: WidgetProps<GaugeOptions>) {
+  const result = data.value?.[0];
+  if (result?.shape !== 'scalar' || typeof result.data.value !== 'number') return null;
+  const share = Math.min(1, result.data.value / options.max);
+  return (
+    <div role="meter" aria-valuenow={result.data.value} aria-valuemax={options.max}>
+      <progress value={share} />
+      {result.data.value}
+      {options.suffix}
+    </div>
+  );
+}
+
+export const gauge = defineWidgetType({
+  type: 'gauge', // stored in saved dashboards, so keep it stable
+  name: 'Gauge', // shown in the wizard
+  description: 'One value against a maximum',
+  icon: <Gauge aria-hidden size={16} />,
+  inputs: {
+    value: { label: 'Value', shapes: ['scalar'] },
+  },
+  optionsSchema,
+  defaultSize: { w: 3, h: 3 },
+  minSize: { w: 2, h: 2 },
+  component: GaugeWidget,
+});
+```
+
+Register it with the others: `<Dashboard widgetTypes={[kpi, line, gauge]} … />`.
+
+## Inputs
+
+Each key of `inputs` is a slot that the wizard fills with one or more data sources.
+
+- `shapes`: the result shapes the slot accepts. The wizard only offers matching data sources.
+- `required`: `true` by default. An optional slot can be left empty.
+- `max`: how many data sources the slot takes, 1 by default. The line chart's `compare` slot
+  takes up to three.
+
+The component gets `data`, keyed by slot, with one result per data source in the order they
+were added. It only renders once every query has loaded; the tile shows loading, error and empty
+states itself, so the component never has to.
+
+## Options
+
+`optionsSchema` describes the widget's settings. The wizard builds a form from it, and the
+component receives the parsed options, with defaults applied, as `options`. Options are saved in
+the dashboard as JSON, so keep them to strings, numbers, booleans and enums. If saved options no
+longer match the schema, the tile says so instead of rendering.
+
+## The component
+
+`WidgetProps` holds:
+
+- `widget`: the saved widget, with its id, title and queries.
+- `options`: the parsed options.
+- `data`: results by slot.
+- `isRefreshing`: true while a background refresh runs. The previous data stays in `data`.
+
+The component fills the tile's body. Style it with your own CSS or classes; the tile, its title
+and its controls come from tileloom.
+
+## Text and locale
+
+The built-in widgets are made by factories so you can translate them and fix their number
+locale, for example `createKpiWidget({ locale: 'de-DE', labels: { … } })` or
+`createTableWidget({ labels: { yes: 'Ja', no: 'Nein' } })`. The default exports (`kpi`, `table`…)
+use English and the browser's locale.

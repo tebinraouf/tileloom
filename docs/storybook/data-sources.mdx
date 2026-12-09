@@ -1,0 +1,73 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Data sources" />
+
+# Data sources
+
+A data source is an object with a `query` function. tileloom calls it when a widget needs data
+and never fetches anything itself, so REST, GraphQL, a SQL API or an in-memory array all plug in
+the same way.
+
+```tsx
+import { defineDataSource } from '@tileloom/react';
+import * as z from 'zod';
+
+export const revenue = defineDataSource({
+  id: 'revenue', // stored in saved dashboards, so keep it stable
+  name: 'Revenue', // shown in the add-widget wizard
+  description: 'Total revenue for one customer',
+  returns: 'scalar',
+  paramsSchema: z.object({
+    customerId: z.string(),
+    days: z.int().min(1).max(365).default(30).meta({ title: 'Days' }),
+  }),
+  async query({ customerId, days }, { signal }) {
+    const response = await fetch(`/api/revenue?customer=${customerId}&days=${days}`, { signal });
+    if (!response.ok) throw new Error(`Revenue request failed (HTTP ${response.status})`);
+    const { total, previous } = await response.json();
+    return { value: total, previous, unit: 'USD', label: `Last ${days} days` };
+  },
+});
+```
+
+Pass every data source to the dashboard: `<Dashboard dataSources={[revenue, orders]} … />`.
+
+## What a query returns
+
+`returns` names one of three result shapes, and `defineDataSource` checks at compile time that
+`query` returns it. Widgets list the shapes each input accepts, so the wizard only offers data
+sources that fit.
+
+| Shape    | Looks like                                                     | Used by          |
+| -------- | -------------------------------------------------------------- | ---------------- |
+| `scalar` | `{ value, previous?, unit?, label? }`                          | KPI card         |
+| `series` | `{ x: { type }, series: [{ key, label?, points: [[x, y]] }] }` | Line, bar charts |
+| `table`  | `{ columns: [{ key, label?, type }], rows: [{ … }] }`          | Table, list      |
+
+Dates can be `Date` objects, ISO 8601 strings or epoch milliseconds. A `null` scalar value, a
+table with no rows or series without a single non-null point count as empty, and the tile shows
+its empty state. In development builds tileloom also checks every result against its shape, and a
+result that doesn't match fails with an error saying what's wrong.
+
+## Params
+
+`paramsSchema` is a Zod (or Zod Mini) schema for the query's inputs. The wizard turns it into a
+form: strings, numbers, booleans and enums become fields, labelled from `.meta({ title })`.
+Schema defaults apply before `query` runs. A param can also be bound to a value from the host
+page instead of saved in the dashboard: see [Context bindings](?path=/docs/guides-context-bindings--docs).
+
+## Loading, errors and refreshes
+
+Queries run through TanStack Query:
+
+- Two widgets asking for the same data source with the same params share one request.
+- The `signal` is aborted when a query is no longer needed. Pass it to `fetch`.
+- A thrown error shows in the tile with the error's message and a **Try again** button. Failed
+  queries are retried three times first.
+- A widget's `refreshInterval` (in seconds, at least 5) refetches in the background while the
+  previous data stays on screen.
+
+To share a cache with the rest of your app, pass your own client: `<Dashboard queryClient={client} … />`.
+
+Results are always shown as text. tileloom never renders a data source's output as HTML or runs
+it as code.

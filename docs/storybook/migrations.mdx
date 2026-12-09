@@ -1,0 +1,62 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Saving and migrations" />
+
+# Saving and migrations
+
+A dashboard is plain JSON with a `version` field. Your app decides where it's stored: a
+database, a file, localStorage. tileloom never writes to storage itself.
+
+```tsx
+import { Dashboard, loadDashboard, type DashboardJson } from '@tileloom/react';
+
+function CustomerDashboard({ saved }: { saved: unknown }) {
+  // Migrate to the current version and validate. Never run saved JSON as code.
+  const result = loadDashboard(saved);
+  if (!result.ok) {
+    console.error(result.errors); // [{ path: 'widgets[2].id', message: '…' }]
+    return <p>This dashboard couldn't be loaded.</p>;
+  }
+
+  return (
+    <Dashboard
+      dashboard={result.dashboard}
+      onSave={(next: DashboardJson) => api.saveDashboard(next)}
+      …
+    />
+  );
+}
+```
+
+## Saving
+
+`onSave` receives the edited dashboard when someone presses **Save**. If it returns a promise,
+the dashboard shows that it's saving and stays in edit mode, with a message, if the promise
+rejects. `onChange` receives every draft while editing, for autosave or an unsaved
+changes warning.
+
+## Loading and validation
+
+`loadDashboard(input, { widgetTypes, dataSources })` upgrades older versions and then validates.
+It returns `{ ok: true, dashboard, warnings }` or `{ ok: false, errors, warnings }`, with each
+issue's `path` pointing at the problem.
+
+- **Errors** mean the dashboard can't render: the JSON doesn't match the format, or two widgets
+  share an id.
+- **Warnings** affect one tile: an unknown widget type or data source, a missing required input,
+  or options that no longer fit the widget's schema. The dashboard still renders, and that tile
+  explains what's wrong. Treat `warnings.length > 0` as a failure if you want to be strict.
+
+Fields tileloom doesn't know are kept, at the top level and on widgets, so you can store your own
+metadata alongside.
+
+## Versions and migrations
+
+The format is at version 1. When a release changes it, the version goes up and tileloom adds a
+migration from the previous version, so `loadDashboard` keeps reading what you saved before. You
+don't need to write migrations for tileloom's own changes.
+
+`migrateDashboard(input, { migrations, targetVersion })` runs migrations one version at a time on
+a copy. It throws `DashboardVersionError` for a missing or invalid version, a missing step, or a
+dashboard saved by a newer tileloom than the one running. `loadDashboard` reports those as errors
+instead of throwing.

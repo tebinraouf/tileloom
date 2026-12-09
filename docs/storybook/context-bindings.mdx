@@ -1,0 +1,62 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Context bindings" />
+
+# Context bindings
+
+A context binding fills a data source param from the page the dashboard is embedded in, instead
+of a value saved in the dashboard. One saved dashboard then works for every customer, project or
+date range your page shows.
+
+```tsx
+import { bind, Dashboard } from '@tileloom/react';
+import * as z from 'zod';
+
+// In the saved dashboard:
+const widget = {
+  id: 'revenue',
+  type: 'kpi',
+  queries: [
+    {
+      slot: 'value',
+      dataSourceId: 'revenue',
+      params: { customerId: bind('customerId'), days: bind('days', 30) },
+    },
+  ],
+};
+
+// On the page:
+<Dashboard
+  dashboard={saved}
+  context={{ customerId: customer.id, days: rangeInDays }}
+  contextSchema={z.object({
+    customerId: z.string().meta({ title: 'customer' }),
+    days: z.int().meta({ title: 'date range in days' }),
+  })}
+  …
+/>;
+```
+
+`bind(key)` saves `{ "$ctx": "customerId" }` in the dashboard JSON. `bind(key, fallback)` adds a
+value to use when the page doesn't provide one.
+
+## How bindings resolve
+
+- Keys can be dot paths, such as `bind('customer.id')`. An exact key wins over a path, and only
+  the context object's own properties are read.
+- `null` counts as a value. A missing key or `undefined` is missing.
+- A widget whose bindings are missing, with no fallback, waits and says which values it needs.
+  It loads as soon as the page provides them.
+- When the context changes, only the queries that depend on the changed values refetch.
+- Bindings work on top-level params. A `$ctx` object nested inside an array or object is saved as
+  it is.
+
+## Binding in the wizard
+
+Pass `contextSchema` to let people choose bindings in the add-widget wizard. For each param, the
+wizard offers the context keys whose type fits, labelled from `.meta({ title })`: "The page's
+customer" instead of a fixed value. Without `contextSchema`, bindings can still be written in
+code or saved JSON, but the wizard only offers fixed values.
+
+The [playground](https://tebinraouf.github.io/tileloom/playground) binds every widget to the
+store picked in its header.
