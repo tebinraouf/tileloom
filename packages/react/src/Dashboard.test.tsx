@@ -5,6 +5,7 @@ import { QueryClient } from '@tanstack/react-query';
 import * as z from 'zod';
 import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
 import { Dashboard } from './Dashboard';
+import { defaultLabels, type Labels } from './labels';
 import { defineWidgetType, type WidgetProps } from './widget-type';
 
 const revenue = defineDataSource({
@@ -235,6 +236,58 @@ describe('<Dashboard> in view mode', () => {
     expect(await screen.findByText('$1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+  });
+
+  it('takes every string it shows from labels', async () => {
+    const labels: Labels = {
+      loading: 'L-loading',
+      refresh: 'L-refresh',
+      retry: 'L-retry',
+      empty: 'L-empty',
+      waitingForContext: (missing) => `L-waiting ${missing.join('+')}`,
+      queryFailed: 'L-failed',
+      invalidOptions: 'L-options',
+      unknownWidgetType: (type) => `L-type ${type}`,
+      unknownDataSource: (id) => `L-source ${id}`,
+      invalidDashboard: 'L-invalid',
+      emptyDashboard: 'L-no-widgets',
+    };
+    const nothing = defineDataSource({
+      id: 'nothing',
+      name: 'Nothing',
+      returns: 'scalar',
+      query: async () => ({ value: null }),
+    });
+    const { container } = renderDashboard(
+      dashboardWith([
+        {
+          id: 'a',
+          type: 'kpi',
+          title: 'A',
+          queries: [{ slot: 'primary', dataSourceId: 'nothing' }],
+        },
+        { id: 'b', type: 'kpi', title: 'B', queries: [{ slot: 'primary', dataSourceId: 'gone' }] },
+        {
+          id: 'c',
+          type: 'kpi',
+          title: 'C',
+          queries: [{ slot: 'primary', dataSourceId: 'nothing', params: { x: bind('x') } }],
+        },
+        { id: 'd', type: 'kpi', title: 'D', options: { prefix: 1 }, queries: [] },
+        { id: 'e', type: 'gauge', title: 'E', queries: [] },
+      ]),
+      { dataSources: [nothing], labels },
+    );
+    expect(await screen.findByText('L-empty')).toBeInTheDocument();
+    expect(await screen.findByText('L-source gone')).toBeInTheDocument();
+    for (const text of ['L-failed', 'L-retry', 'L-waiting x', 'L-options', 'L-type gauge']) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole('button', { name: 'L-refresh' }).length).toBeGreaterThan(0);
+    // No default English string is left anywhere in the rendered tiles.
+    for (const value of Object.values(defaultLabels)) {
+      if (typeof value === 'string') expect(container.textContent).not.toContain(value);
+    }
   });
 
   it('creates its own query client when none is passed', async () => {

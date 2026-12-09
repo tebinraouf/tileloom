@@ -32,7 +32,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] `<Dashboard>` in view mode: render from JSON, unknown-widget placeholder
 - [x] `useWidgetData` on TanStack Query: params resolved from context, refresh interval, abort
 - [x] Widget chrome: title, loading, error, empty, refresh button
-- [ ] Theme: `data-theme` light and dark, `labels` prop for all strings
+- [x] Theme follows the host page (no built-in palettes, see decision 29; dark via the host's `.dark` or `data-theme="dark"`), `labels` prop for all strings
 - [ ] Edit mode: drag, resize, remove, Save/Cancel, `onSave`/`onChange`, editor state in TanStack Store
 - [ ] Keyboard move and resize with live-region announcements
 - [ ] Add-widget wizard: type, data source per slot, generated config form (TanStack Form), placement
