@@ -41,6 +41,11 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
     which TypeScript 7 doesn't ship. This affects our build only, not consumers.
 13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.json`.
     Dependencies are not bundled into our output, so the host's bundler can dedupe them.
+
+- The workspace pins `@types/node` to the oldest supported Node line through a pnpm override.
+  Without it, packages that don't list it get the newest version as a peer, which installed a
+  second copy of Vitest and broke the jest-dom matcher types.
+
 14. Code that only edit mode needs (the wizard, TanStack Form, drag handles) is lazy-loaded, so a
     view-only dashboard doesn't download it. Each built-in widget gets its own entry point
     (`@tileloom/widgets/line` etc.), so an app that only uses the KPI card never loads ECharts.
@@ -129,6 +134,19 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
     an Edit button; `canEdit={false}` hides it and a slot replaces it.
 24. Pass `queryClient` to share a TanStack Query cache with the host. Without it, the dashboard
     creates its own client. It never picks up the host's provider implicitly.
+
+- A widget's component renders only once all of its queries have loaded. tileloom's tile shows
+  loading, waiting-for-context and error states, so widget authors write the success case only.
+  The component gets `data` by slot, its `options` parsed by `optionsSchema` (defaults applied)
+  and `isRefreshing` for background refreshes, during which the old data stays on screen.
+- Queries are cached under `['tileloom', dataSourceId, resolvedParams]`. Two widgets asking for
+  the same thing share one request, and a context change only refetches the queries whose
+  params depend on it. A data source that reads `context` directly instead of binding a param
+  won't refetch when that value changes, so binding is the documented way.
+- Results are checked against their declared shape in development builds only (where the
+  bundler sets `process.env.NODE_ENV`). Without a bundler the check is off.
+- The dashboard runs `loadDashboard`, so saved JSON from an older version renders after
+  migrating. A dashboard with errors shows the list of problems instead of a blank area.
 
 ## TanStack
 

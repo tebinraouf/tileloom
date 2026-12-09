@@ -1,0 +1,192 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import * as z from 'zod';
+import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import { Dashboard } from './Dashboard';
+import { defineWidgetType, type WidgetProps } from './widget-type';
+
+const revenue = defineDataSource({
+  id: 'revenue',
+  name: 'Revenue',
+  returns: 'scalar',
+  paramsSchema: z.object({ storeId: z.string() }),
+  query: async ({ storeId }) => ({ value: storeId === 'a' ? 100 : 200 }),
+});
+
+const broken = defineDataSource({
+  id: 'broken',
+  name: 'Broken',
+  returns: 'scalar',
+  // Returns the wrong shape on purpose; dev-mode validation should catch it.
+  query: async () => ({ value: { nested: true } }) as never,
+});
+
+function KpiView({ data, options }: WidgetProps<{ prefix: string }>) {
+  const result = data.primary?.[0];
+  return (
+    <p>
+      {options.prefix}
+      {result?.shape === 'scalar' ? String(result.data.value) : 'none'}
+    </p>
+  );
+}
+
+const kpi = defineWidgetType({
+  type: 'kpi',
+  name: 'KPI',
+  inputs: { primary: { shapes: ['scalar'] } },
+  optionsSchema: z.object({ prefix: z.string().default('$') }),
+  component: KpiView,
+});
+
+function dashboardWith(widgets: DashboardJson['widgets']): DashboardJson {
+  return {
+    version: 1,
+    title: 'Sales',
+    layout: {
+      lg: widgets.map((widget, index) => ({ i: widget.id, x: 0, y: index * 2, w: 4, h: 2 })),
+    },
+    widgets,
+  };
+}
+
+function renderDashboard(
+  dashboard: DashboardJson,
+  props: Partial<Parameters<typeof Dashboard>[0]> = {},
+) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <Dashboard
+      dashboard={dashboard}
+      widgetTypes={[kpi]}
+      dataSources={[revenue, broken]}
+      queryClient={queryClient}
+      {...props}
+    />,
+  );
+}
+
+describe('<Dashboard> in view mode', () => {
+  it('renders each widget with its data and the schema defaults for its options', async () => {
+    renderDashboard(
+      dashboardWith([
+        {
+          id: 'w1',
+          type: 'kpi',
+          title: 'Revenue',
+          queries: [{ slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'a' } }],
+        },
+      ]),
+    );
+    expect(screen.getByRole('region', { name: 'Sales' })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Revenue' })).toHaveTextContent('Loading');
+    expect(await screen.findByText('$100')).toBeInTheDocument();
+  });
+
+  it('waits for missing context and loads once it arrives', async () => {
+    const dashboard = dashboardWith([
+      {
+        id: 'w1',
+        type: 'kpi',
+        queries: [
+          { slot: 'primary', dataSourceId: 'revenue', params: { storeId: bind('storeId') } },
+        ],
+      },
+    ]);
+    const { rerender } = renderDashboard(dashboard);
+    expect(screen.getByText('Waiting for storeId')).toBeInTheDocument();
+    const queryClient = new QueryClient();
+    rerender(
+      <Dashboard
+        dashboard={dashboard}
+        widgetTypes={[kpi]}
+        dataSources={[revenue]}
+        context={{ storeId: 'b' }}
+        queryClient={queryClient}
+      />,
+    );
+    expect(await screen.findByText('$200')).toBeInTheDocument();
+  });
+
+  it('shows a placeholder for an unknown widget type', () => {
+    renderDashboard(dashboardWith([{ id: 'w1', type: 'gauge', title: 'Speed', queries: [] }]));
+    expect(screen.getByRole('article', { name: 'Speed' })).toHaveTextContent(
+      'This widget\'s type "gauge" isn\'t available.',
+    );
+  });
+
+  it('shows an error for an unknown data source', async () => {
+    renderDashboard(
+      dashboardWith([
+        { id: 'w1', type: 'kpi', queries: [{ slot: 'primary', dataSourceId: 'gone' }] },
+      ]),
+    );
+    expect(await screen.findByText("Couldn't load this widget.")).toBeInTheDocument();
+  });
+
+  it('checks results against their shape in development builds', async () => {
+    renderDashboard(
+      dashboardWith([
+        { id: 'w1', type: 'kpi', queries: [{ slot: 'primary', dataSourceId: 'broken' }] },
+      ]),
+    );
+    expect(await screen.findByText("Couldn't load this widget.")).toBeInTheDocument();
+  });
+
+  it('shows an error when options fail the widget type schema', () => {
+    renderDashboard(
+      dashboardWith([
+        {
+          id: 'w1',
+          type: 'kpi',
+          options: { prefix: 5 },
+          queries: [{ slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'a' } }],
+        },
+      ]),
+    );
+    expect(screen.getByText("Couldn't load this widget.")).toBeInTheDocument();
+  });
+
+  it('lists the errors of a dashboard that cannot render', () => {
+    renderDashboard({
+      version: 1,
+      layout: { lg: [] },
+      widgets: 'nope',
+    } as unknown as DashboardJson);
+    expect(screen.getByRole('alert')).toHaveTextContent("This dashboard couldn't be loaded.");
+    expect(screen.getByRole('alert')).toHaveTextContent('widgets');
+  });
+
+  it('says so when there are no widgets, using overridden labels', () => {
+    renderDashboard(dashboardWith([]), { labels: { emptyDashboard: 'Nothing here' } });
+    expect(screen.getByText('Nothing here')).toBeInTheDocument();
+  });
+
+  it('places a widget that is missing from the layout', async () => {
+    const dashboard = dashboardWith([]);
+    dashboard.widgets.push({
+      id: 'w1',
+      type: 'kpi',
+      queries: [{ slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'a' } }],
+    });
+    renderDashboard(dashboard);
+    expect(await screen.findByText('$100')).toBeInTheDocument();
+  });
+
+  it('creates its own query client when none is passed', async () => {
+    const query = vi.fn(async () => ({ value: 7 }));
+    const source = defineDataSource({ id: 'seven', name: 'Seven', returns: 'scalar', query });
+    render(
+      <Dashboard
+        dashboard={dashboardWith([
+          { id: 'w1', type: 'kpi', queries: [{ slot: 'primary', dataSourceId: 'seven' }] },
+        ])}
+        widgetTypes={[kpi]}
+        dataSources={[source]}
+      />,
+    );
+    expect(await screen.findByText('$7')).toBeInTheDocument();
+    await waitFor(() => expect(query).toHaveBeenCalledTimes(1));
+  });
+});

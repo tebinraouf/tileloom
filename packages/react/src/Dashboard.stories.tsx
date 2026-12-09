@@ -1,0 +1,159 @@
+import * as z from 'zod';
+import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import preview from '../../../.storybook/preview';
+import { Dashboard } from './Dashboard';
+import { defineWidgetType, type WidgetProps } from './widget-type';
+
+// Sample data only. A real app's data sources call its own API.
+const wait = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    });
+  });
+
+const revenue = defineDataSource({
+  id: 'revenue',
+  name: 'Revenue',
+  returns: 'scalar',
+  paramsSchema: z.object({ region: z.string() }),
+  async query({ region }, { signal }) {
+    await wait(400, signal);
+    return { value: region === 'eu' ? 48210 : 61930, unit: 'USD' };
+  },
+});
+
+const signups = defineDataSource({
+  id: 'signups',
+  name: 'Signups',
+  returns: 'table',
+  async query(_, { signal }) {
+    await wait(700, signal);
+    return {
+      columns: [
+        { key: 'plan', label: 'Plan', type: 'string' },
+        { key: 'count', label: 'Signups', type: 'number' },
+      ],
+      rows: [
+        { plan: 'Starter', count: 412 },
+        { plan: 'Team', count: 138 },
+        { plan: 'Enterprise', count: 9 },
+      ],
+    };
+  },
+});
+
+function Number({ data, options }: WidgetProps<{ prefix: string }>) {
+  const result = data.value?.[0];
+  if (result?.shape !== 'scalar') return null;
+  return (
+    <p className="tl:text-4xl tl:font-semibold">
+      {options.prefix}
+      {typeof result.data.value === 'number'
+        ? result.data.value.toLocaleString('en-US')
+        : result.data.value}
+    </p>
+  );
+}
+
+function Rows({ data }: WidgetProps) {
+  const result = data.rows?.[0];
+  if (result?.shape !== 'table') return null;
+  return (
+    <table className="tl:w-full tl:text-sm">
+      <tbody>
+        {result.data.rows.map((row, index) => (
+          <tr key={index} className="tl:border-b tl:border-border">
+            {result.data.columns.map((column) => (
+              <td key={column.key} className="tl:py-1">
+                {String(row[column.key])}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+const numberType = defineWidgetType({
+  type: 'number',
+  name: 'Number',
+  inputs: { value: { shapes: ['scalar'] } },
+  optionsSchema: z.object({ prefix: z.string().default('') }),
+  component: Number,
+});
+
+const rowsType = defineWidgetType({
+  type: 'rows',
+  name: 'Rows',
+  inputs: { rows: { shapes: ['table'] } },
+  component: Rows,
+});
+
+const dashboard: DashboardJson = {
+  version: 1,
+  title: 'Sales overview',
+  layout: {
+    lg: [
+      { i: 'revenue', x: 0, y: 0, w: 4, h: 3 },
+      { i: 'eu', x: 4, y: 0, w: 4, h: 3 },
+      { i: 'signups', x: 8, y: 0, w: 4, h: 4 },
+      { i: 'legacy', x: 0, y: 3, w: 4, h: 3 },
+    ],
+  },
+  widgets: [
+    {
+      id: 'revenue',
+      type: 'number',
+      title: 'Revenue (current region)',
+      options: { prefix: '$' },
+      queries: [{ slot: 'value', dataSourceId: 'revenue', params: { region: bind('region') } }],
+    },
+    {
+      id: 'eu',
+      type: 'number',
+      title: 'Revenue (EU)',
+      options: { prefix: '$' },
+      queries: [{ slot: 'value', dataSourceId: 'revenue', params: { region: 'eu' } }],
+    },
+    {
+      id: 'signups',
+      type: 'rows',
+      title: 'Signups by plan',
+      queries: [{ slot: 'rows', dataSourceId: 'signups' }],
+    },
+    { id: 'legacy', type: 'gauge', title: 'Old gauge widget', queries: [] },
+  ],
+};
+
+const meta = preview.meta({
+  title: 'Dashboard/View mode',
+  component: Dashboard,
+  args: {
+    dashboard,
+    widgetTypes: [numberType, rowsType],
+    dataSources: [revenue, signups],
+    context: { region: 'us' },
+  },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'A dashboard rendered from saved JSON. The first tile binds `region` to the `context` prop, the last one uses a widget type that is not registered, so it shows a placeholder and is kept as is.',
+      },
+    },
+  },
+});
+
+export const Default = meta.story({});
+
+export const MissingContext = meta.story({
+  args: { context: {} },
+});
+
+export const Empty = meta.story({
+  args: { dashboard: { version: 1, layout: { lg: [] }, widgets: [] } },
+});
