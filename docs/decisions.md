@@ -55,7 +55,7 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
 `core`'s own schemas use `zod/mini`, Zod's tree-shakable build. Public APIs that take a schema
 from the consumer (params, widget options, context) type it against `zod/v4/core`, so both Zod
-and Zod Mini schemas work, as Zod's guide for library authors recommends.
+and Zod Mini schemas work, as Zod's guide for library authors recommends. With Zod Mini bundled, core is budgeted at 12 kB (minified and brotlied); most apps already ship Zod, so the real cost is lower.
 
 15. Result shapes (see `packages/core/src/results.ts`):
     - `scalar = { value: number | string | null, label?, unit?, previous? }`. A widget derives
@@ -74,6 +74,23 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends.
     data source per slot.
 17. If saved JSON references a widget type or data source that isn't registered, the tile shows
     a placeholder and its JSON is kept as is, so saving doesn't delete it.
+
+## Saved dashboards
+
+- The dashboard JSON keeps fields tileloom doesn't know, at the top level and on widgets, so an
+  app can store its own metadata and an older tileloom version doesn't drop a newer field.
+- `validateDashboard` separates errors from warnings. Errors (bad structure, duplicate widget
+  or layout ids) mean the JSON can't be rendered. Everything that only affects one tile, like an
+  unknown widget type or data source, a slot mismatch or options that fail their schema, is a
+  warning, so one broken tile never blanks a dashboard.
+- `refreshInterval` is in seconds with a minimum of 5, to keep a typo from hammering a backend.
+- `migrateDashboard` runs migrations one version at a time on a copy and refuses a dashboard
+  newer than the running tileloom. `loadDashboard` migrates and validates in one call and
+  reports a version problem as an error instead of throwing.
+- `executeQuery` is the one place a query runs. It resolves bindings, validates params with the
+  source's schema (so schema defaults apply), checks the abort signal, and tags the result with
+  its shape. It throws `MissingContextError`, `InvalidParamsError` or `InvalidResultError` for
+  problems tileloom can name and lets a data source's own errors through unchanged.
 
 ## Context bindings
 

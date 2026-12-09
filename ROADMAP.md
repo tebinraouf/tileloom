@@ -19,9 +19,10 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Result shape types and zod schemas: `scalar`, `series`, `table`
 - [x] Data source definition and registry
 - [x] Widget type definition (named input slots, options schema) and registry
-- [ ] Dashboard definition schema (v1) with `validateDashboard`
-- [ ] Migration helper (`migrateDashboard`) and the migration registry
+- [x] Dashboard definition schema (v1) with `validateDashboard`
+- [x] Migration helper (`migrateDashboard`) and the migration registry
 - [x] Context binding resolver (`{ $ctx, default }`) with clear errors for missing keys
+- [x] `executeQuery`: resolve bindings, validate params, call the source with an abort signal, tag the result
 - [ ] Layout helpers: derive smaller breakpoints from `lg`, place a new widget in free space
 - [ ] Write `docs/core-types.md` summarizing the public core API for maintainer review. Work
       continues meanwhile; review feedback is applied before 0.1.0.
