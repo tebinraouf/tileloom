@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type Ref } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as z4 from 'zod/v4/core';
 import { useCreateStore, useSelector } from '@tanstack/react-store';
@@ -33,7 +33,13 @@ import { defaultLabels, type Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
 import { WidgetTile } from './WidgetTile';
-import { AddWidgetDialog, type NewWidget } from './wizard/AddWidgetDialog';
+import type { NewWidget } from './wizard/AddWidgetDialog';
+
+// The wizard, its forms and TanStack Form only load once someone edits (decision 14).
+const loadWizard = () => import('./wizard/AddWidgetDialog');
+const AddWidgetDialog = lazy(() =>
+  loadWizard().then((module) => ({ default: module.AddWidgetDialog })),
+);
 
 /** react-grid-layout's default breakpoint widths, in pixels. */
 const BREAKPOINT_WIDTHS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
@@ -123,6 +129,8 @@ export function Dashboard({
   const keyboardHintId = useId();
   const [announcement, setAnnouncement] = useState('');
   const [wizardOpen, setWizardOpen] = useState(false);
+  // Stays true after the first opening, so the dialog isn't unmounted while it's open.
+  const [wizardUsed, setWizardUsed] = useState(false);
   // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
   const focusTile = useRef<string | null>(null);
 
@@ -268,6 +276,11 @@ export function Dashboard({
     return () => cancelAnimationFrame(frame);
   });
 
+  // Start loading the wizard as soon as editing starts, so Add widget opens without a wait.
+  useEffect(() => {
+    if (editing) void loadWizard();
+  }, [editing]);
+
   let content;
   if (!loaded.ok) {
     content = (
@@ -356,7 +369,10 @@ export function Dashboard({
                   {types.list().length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setWizardOpen(true)}
+                      onClick={() => {
+                        setWizardUsed(true);
+                        setWizardOpen(true);
+                      }}
                       className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
                     >
                       <Plus aria-hidden size={14} />
@@ -402,8 +418,10 @@ export function Dashboard({
               {allLabels.keyboardHint}
             </p>
           )}
-          {editing && (
-            <AddWidgetDialog open={wizardOpen} onClose={() => setWizardOpen(false)} onAdd={add} />
+          {editing && wizardUsed && (
+            <Suspense fallback={null}>
+              <AddWidgetDialog open={wizardOpen} onClose={() => setWizardOpen(false)} onAdd={add} />
+            </Suspense>
           )}
           <p aria-live="polite" className="tl:sr-only">
             {editing ? announcement : ''}

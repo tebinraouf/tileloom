@@ -71,7 +71,8 @@ describe('the add-widget wizard', () => {
   it('walks through type, data and settings, then adds and focuses the widget', async () => {
     const { onChange, user } = renderEditor();
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add a widget' });
+    await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
     expect(dialog).toHaveTextContent('Step 1 of 3: Choose a widget');
 
     // Nothing chosen yet.
@@ -125,7 +126,8 @@ describe('the add-widget wizard', () => {
   it('handles optional slots and slots no data source can fill', async () => {
     const { onChange, user } = renderEditor();
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
-    const dialog = screen.getByRole('dialog');
+    await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: 'Chart' }));
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
 
@@ -162,12 +164,14 @@ describe('the add-widget wizard', () => {
   it('adds nothing when cancelled, and starts over when opened again', async () => {
     const { onChange, user } = renderEditor();
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await screen.findByRole('dialog');
     await user.click(screen.getByRole('radio', { name: /KPI/ }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await screen.findByRole('dialog');
     expect(screen.getByRole('radio', { name: /KPI/ })).not.toBeChecked();
   });
 
@@ -184,6 +188,7 @@ describe('the add-widget wizard', () => {
     });
     const { onChange, user } = renderEditor({ widgetTypes: [strict] });
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await screen.findByRole('dialog');
     await user.click(screen.getByRole('radio', { name: 'Strict' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.type(screen.getByRole('textbox', { name: 'Store' }), 'a');
@@ -206,7 +211,8 @@ describe('the add-widget wizard', () => {
       }),
     });
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
-    const dialog = screen.getByRole('dialog');
+    await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: /KPI/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
 
@@ -236,6 +242,7 @@ describe('the add-widget wizard', () => {
   it('offers no binding without a contextSchema', async () => {
     const { user } = renderEditor();
     await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    await screen.findByRole('dialog');
     await user.click(screen.getByRole('radio', { name: /KPI/ }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.queryByRole('combobox', { name: /comes from/ })).not.toBeInTheDocument();

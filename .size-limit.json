@@ -20,7 +20,7 @@
     "limit": "2 kB"
   },
   {
-    "name": "@tileloom/react (own code, deps excluded)",
+    "name": "@tileloom/react (own code, deps excluded, wizard included)",
     "path": "packages/react/dist/index.js",
     "import": "*",
     "ignore": [
@@ -39,6 +39,18 @@
       "lucide-react"
     ],
     "limit": "30 kB"
+  },
+  {
+    "name": "@tileloom/react initial load (wizard excluded, unminified files)",
+    "path": ["packages/react/dist/index.js", "packages/react/dist/chunk-*.js"],
+    "limit": "10 kB",
+    "rolldown": false
+  },
+  {
+    "name": "@tileloom/react wizard chunk (loaded when editing, unminified)",
+    "path": ["packages/react/dist/AddWidgetDialog-*.js"],
+    "limit": "8 kB",
+    "rolldown": false
   },
   {
     "name": "@tileloom/react styles.css",

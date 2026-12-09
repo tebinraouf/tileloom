@@ -50,6 +50,12 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
     view-only dashboard doesn't download it. Each built-in widget gets its own entry point
     (`@tileloom/widgets/line` etc.), so an app that only uses the KPI card never loads ECharts.
 
+- The add-widget wizard (with TanStack Form and `@tileloom/core/forms`) is a separate chunk,
+  loaded with `React.lazy` when edit mode starts, so it's usually ready by the time someone
+  presses Add widget. Drag handles and keyboard moving stay in the main bundle: they're small
+  and use react-grid-layout, which view mode needs anyway. Only the ESM build is split; the
+  CommonJS build (for Node and older tools) stays one file, because tsup's CommonJS splitting
+  is experimental. size-limit tracks the initial load and the wizard chunk separately.
 - What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns
   an `optionsSchema` or `paramsSchema` into flat fields: text, number (with bounds), checkbox
   and select (enums and literal unions). Titles and descriptions come from the schema's

@@ -37,7 +37,7 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Keyboard move and resize with live-region announcements
 - [x] Add-widget wizard: type, data source per slot, generated config form (TanStack Form), placement
 - [x] Context binding UI in the wizard, driven by `contextSchema`
-- [ ] Lazy-load edit-mode code so view-only dashboards don't download it
+- [x] Lazy-load edit-mode code so view-only dashboards don't download it
 
 ### Widgets (`@tileloom/widgets`)
 
