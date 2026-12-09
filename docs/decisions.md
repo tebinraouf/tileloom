@@ -113,6 +113,11 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
 21. Users edit the `lg` layout. Smaller breakpoints are derived from it until someone edits at
     that size; the edited layout is then stored as an override.
 
+- Grid columns follow react-grid-layout's defaults (12, 10, 6, 4, 2). A derived layout scales x
+  and width to the narrower grid, keeps reading order, and moves each tile up as far as it fits,
+  so it never overlaps. Adding a widget puts it in the first free spot of every stored
+  breakpoint; derived breakpoints pick it up from `lg`.
+
 ## Runtime
 
 22. Edit mode has Save and Cancel. Save calls `onSave(dashboard)`. `onChange(draft)` is optional

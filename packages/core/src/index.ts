@@ -6,3 +6,4 @@ export * from './bindings';
 export * from './dashboard';
 export * from './migrations';
 export * from './query';
+export * from './layout';
