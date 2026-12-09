@@ -71,7 +71,7 @@ Development tooling: [pnpm](https://pnpm.io), [TypeScript](https://www.typescrip
 ## Documentation
 
 - [Storybook](https://tebinraouf.github.io/tileloom/storybook/) and the
-  [playground](https://tebinraouf.github.io/tileloom/) (live once GitHub Pages is enabled)
+  [playground](https://tebinraouf.github.io/tileloom/)
 - [Roadmap](ROADMAP.md)
 - [Design decisions](docs/decisions.md)
 - [Contributing](CONTRIBUTING.md)
