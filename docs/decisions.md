@@ -47,6 +47,12 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
 ## Data contract
 
+- Registries are built once from arrays and throw on empty or duplicate ids. A silent
+  "last one wins" would make a dashboard depend on registration order.
+- A widget type's options are validated by `optionsSchema` (the original plan called it
+  `configSchema`), matching the `options` field of saved widgets.
+- An input slot is required and takes one query unless it says `required: false` or `max: n`.
+
 `core`'s own schemas use `zod/mini`, Zod's tree-shakable build. Public APIs that take a schema
 from the consumer (params, widget options, context) type it against `zod/v4/core`, so both Zod
 and Zod Mini schemas work, as Zod's guide for library authors recommends.
@@ -70,6 +76,13 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends.
     a placeholder and its JSON is kept as is, so saving doesn't delete it.
 
 ## Context bindings
+
+- `$ctx` can be a key or a dot path (`customer.id`). An exact key wins over a path, and lookups
+  only follow an object's own properties, never its prototype.
+- Bindings are recognized at the top level of a widget's params. A binding nested inside an
+  object or array param is kept as a literal.
+- `null` in the context is a value; `undefined` or an absent key is missing, and the widget
+  reports every missing path at once.
 
 18. A param is either a literal or `{ "$ctx": "customerId", "default"?: ... }`. There are no string
     templates or expressions.

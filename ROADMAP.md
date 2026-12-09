@@ -17,11 +17,11 @@ passes before it's committed. Check an item off in the same commit that finishes
 ### Core (`@tileloom/core`)
 
 - [x] Result shape types and zod schemas: `scalar`, `series`, `table`
-- [ ] Data source definition and registry
-- [ ] Widget type definition (named input slots, options schema) and registry
+- [x] Data source definition and registry
+- [x] Widget type definition (named input slots, options schema) and registry
 - [ ] Dashboard definition schema (v1) with `validateDashboard`
 - [ ] Migration helper (`migrateDashboard`) and the migration registry
-- [ ] Context binding resolver (`{ $ctx, default }`) with clear errors for missing keys
+- [x] Context binding resolver (`{ $ctx, default }`) with clear errors for missing keys
 - [ ] Layout helpers: derive smaller breakpoints from `lg`, place a new widget in free space
 - [ ] Write `docs/core-types.md` summarizing the public core API for maintainer review. Work
       continues meanwhile; review feedback is applied before 0.1.0.
