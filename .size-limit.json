@@ -13,6 +13,13 @@
     "limit": "12 kB"
   },
   {
+    "name": "@tileloom/core/forms",
+    "path": "packages/core/dist/forms.js",
+    "import": "*",
+    "ignore": ["zod"],
+    "limit": "2 kB"
+  },
+  {
     "name": "@tileloom/react (own code, deps excluded)",
     "path": "packages/react/dist/index.js",
     "import": "*",

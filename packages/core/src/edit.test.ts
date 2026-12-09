@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Dashboard } from './dashboard';
-import { removeWidget, updateLayout } from './edit';
+import { addWidget, nextWidgetId, removeWidget, updateLayout } from './edit';
 
 const dashboard: Dashboard = {
   version: 1,
@@ -43,5 +43,33 @@ describe('removeWidget', () => {
     expect(next.layout.lg.map((item) => item.i)).toEqual(['b']);
     expect(next.layout.sm?.map((item) => item.i)).toEqual(['b']);
     expect(dashboard.widgets).toHaveLength(2);
+  });
+});
+
+describe('addWidget', () => {
+  it('gives the widget a free id and places it in every stored layout', () => {
+    const next = addWidget(dashboard, { type: 'kpi', title: 'New', queries: [] }, { w: 4, h: 2 });
+    expect(next.widgets.at(-1)).toEqual({ id: 'kpi-1', type: 'kpi', title: 'New', queries: [] });
+    expect(next.layout.lg.at(-1)).toEqual({ i: 'kpi-1', x: 0, y: 2, w: 4, h: 2 });
+    expect(next.layout.sm!.at(-1)).toEqual({ i: 'kpi-1', x: 0, y: 4, w: 4, h: 2 });
+    expect(dashboard.widgets).toHaveLength(2);
+  });
+
+  it('keeps a given id unless it is taken', () => {
+    expect(addWidget(dashboard, { id: 'mine', type: 'kpi', queries: [] }).widgets.at(-1)!.id).toBe(
+      'mine',
+    );
+    expect(addWidget(dashboard, { id: 'a', type: 'kpi', queries: [] }).widgets.at(-1)!.id).toBe(
+      'kpi-1',
+    );
+  });
+});
+
+describe('nextWidgetId', () => {
+  it('counts up past ids in use and cleans the type name', () => {
+    const taken = addWidget(dashboard, { type: 'kpi', queries: [] });
+    expect(nextWidgetId(taken, 'kpi')).toBe('kpi-2');
+    expect(nextWidgetId(dashboard, 'my chart/line')).toBe('my-chart-line-1');
+    expect(nextWidgetId(dashboard, '')).toBe('widget-1');
   });
 });

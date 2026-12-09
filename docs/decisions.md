@@ -50,6 +50,12 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
     view-only dashboard doesn't download it. Each built-in widget gets its own entry point
     (`@tileloom/widgets/line` etc.), so an app that only uses the KPI card never loads ECharts.
 
+- What only the editor needs from core lives at `@tileloom/core/forms`. `describeFields` turns
+  an `optionsSchema` or `paramsSchema` into flat fields: text, number (with bounds), checkbox
+  and select (enums and literal unions). Titles and descriptions come from the schema's
+  metadata. Arrays, nested objects and other shapes aren't editable in a form: they keep their
+  default, and a widget type that needs one set has to be configured in code.
+
 ## Data contract
 
 - Registries are built once from arrays and throw on empty or duplicate ids. A silent

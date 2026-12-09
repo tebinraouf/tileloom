@@ -32,6 +32,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./forms": {
+      "import": {
+        "types": "./dist/forms.d.ts",
+        "default": "./dist/forms.js"
+      },
+      "require": {
+        "types": "./dist/forms.d.cts",
+        "default": "./dist/forms.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

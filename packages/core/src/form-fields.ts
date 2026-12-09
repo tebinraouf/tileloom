@@ -1,0 +1,138 @@
+import { globalRegistry, type $ZodType, type $ZodTypes } from 'zod/v4/core';
+import type { JsonValue } from './bindings';
+
+interface BaseField {
+  key: string;
+  /** The schema's `title` metadata, or the key. */
+  label: string;
+  /** The schema's `description` metadata, shown as help text. */
+  description?: string;
+  /** False when the field is optional or has a default. */
+  required: boolean;
+  /** The schema default, used as the form's starting value. */
+  defaultValue?: JsonValue;
+}
+
+export type FormField =
+  | (BaseField & { kind: 'text' })
+  | (BaseField & { kind: 'number'; min?: number; max?: number; integer: boolean })
+  | (BaseField & { kind: 'boolean' })
+  | (BaseField & { kind: 'select'; choices: readonly (string | number | boolean)[] });
+
+export interface FormDescription {
+  fields: FormField[];
+  /**
+   * Keys the form can't edit (arrays, nested objects, unions of objects…). They keep their
+   * schema default; a required one without a default means the widget type must be set up in
+   * code rather than through a form.
+   */
+  unsupported: string[];
+}
+
+interface Unwrapped {
+  schema: $ZodTypes;
+  required: boolean;
+  defaultValue?: unknown;
+  title?: string;
+  description?: string;
+}
+
+/** Strips optional, default, nullable and similar wrappers, collecting what they say. */
+function unwrap(start: $ZodType): Unwrapped {
+  const result: Unwrapped = { schema: start as $ZodTypes, required: true };
+  for (;;) {
+    const meta = globalRegistry.get(result.schema);
+    result.title ??= typeof meta?.title === 'string' ? meta.title : undefined;
+    result.description ??= typeof meta?.description === 'string' ? meta.description : undefined;
+    const def = result.schema._zod.def;
+    switch (def.type) {
+      case 'optional':
+      case 'nullable':
+        result.required = false;
+        result.schema = def.innerType as $ZodTypes;
+        break;
+      case 'default':
+      case 'prefault':
+        result.required = false;
+        result.defaultValue ??= def.defaultValue;
+        result.schema = def.innerType as $ZodTypes;
+        break;
+      case 'readonly':
+      case 'nonoptional':
+        result.schema = def.innerType as $ZodTypes;
+        break;
+      default:
+        return result;
+    }
+  }
+}
+
+type Primitive = string | number | boolean;
+const isPrimitive = (value: unknown): value is Primitive =>
+  ['string', 'number', 'boolean'].includes(typeof value);
+
+/** The values of a literal or a union of literals, or `null` when it is anything else. */
+function literalChoices(schema: $ZodTypes): Primitive[] | null {
+  const def = schema._zod.def;
+  if (def.type === 'literal') {
+    return def.values.every(isPrimitive) ? (def.values as Primitive[]) : null;
+  }
+  if (def.type === 'union') {
+    const choices: Primitive[] = [];
+    for (const option of def.options) {
+      const values = literalChoices(option as $ZodTypes);
+      if (!values) return null;
+      choices.push(...values);
+    }
+    return choices;
+  }
+  return null;
+}
+
+function numberBounds(schema: $ZodTypes) {
+  const bounds: { min?: number; max?: number; integer: boolean } = { integer: false };
+  for (const check of schema._zod.def.checks ?? []) {
+    const def = check._zod.def as { check: string; value?: unknown; format?: string };
+    if (def.check === 'number_format' && def.format?.includes('int')) bounds.integer = true;
+    if (def.check === 'greater_than' && typeof def.value === 'number') bounds.min = def.value;
+    if (def.check === 'less_than' && typeof def.value === 'number') bounds.max = def.value;
+  }
+  // z.int() is a number schema whose own def carries the integer format.
+  const own = schema._zod.def as { format?: string };
+  if (own.format?.includes('int')) bounds.integer = true;
+  return bounds;
+}
+
+/**
+ * Describes an object schema as flat form fields: text, number, checkbox and select. A widget
+ * type's `optionsSchema` and a data source's `paramsSchema` both go through this, so forms
+ * are generated, not hand-written. Works with Zod and Zod Mini schemas.
+ */
+export function describeFields(schema: $ZodType | undefined): FormDescription {
+  const description: FormDescription = { fields: [], unsupported: [] };
+  if (!schema) return description;
+  const root = unwrap(schema).schema;
+  if (root._zod.def.type !== 'object') return description;
+
+  for (const [key, child] of Object.entries(root._zod.def.shape)) {
+    const { schema: inner, required, defaultValue, title, description: help } = unwrap(child);
+    const base: BaseField = {
+      key,
+      label: title ?? key,
+      required,
+      ...(help !== undefined && { description: help }),
+      ...(defaultValue !== undefined && { defaultValue: defaultValue as JsonValue }),
+    };
+    const def = inner._zod.def;
+    const choices = literalChoices(inner);
+    if (def.type === 'string') description.fields.push({ ...base, kind: 'text' });
+    else if (def.type === 'number') {
+      description.fields.push({ ...base, kind: 'number', ...numberBounds(inner) });
+    } else if (def.type === 'boolean') description.fields.push({ ...base, kind: 'boolean' });
+    else if (def.type === 'enum') {
+      description.fields.push({ ...base, kind: 'select', choices: Object.values(def.entries) });
+    } else if (choices) description.fields.push({ ...base, kind: 'select', choices });
+    else description.unsupported.push(key);
+  }
+  return description;
+}

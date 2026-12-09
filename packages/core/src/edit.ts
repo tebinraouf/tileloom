@@ -1,5 +1,6 @@
-import type { Breakpoint, Dashboard, LayoutItem } from './dashboard';
-import { removeFromLayout } from './layout';
+import type { Breakpoint, Dashboard, LayoutItem, WidgetInstance } from './dashboard';
+import { addToLayout, removeFromLayout } from './layout';
+import type { WidgetSize } from './widget-types';
 
 /**
  * Stores a breakpoint's layout after the user moved or resized tiles. Editing `lg` changes the
@@ -21,5 +22,32 @@ export function removeWidget(dashboard: Dashboard, id: string): Dashboard {
     ...dashboard,
     widgets: dashboard.widgets.filter((widget) => widget.id !== id),
     layout: removeFromLayout(dashboard.layout, id),
+  };
+}
+
+/** An id not yet used by any widget in the dashboard: the type name, then a number. */
+export function nextWidgetId(dashboard: Dashboard, type: string): string {
+  const base = type.replace(/[^\w-]+/g, '-') || 'widget';
+  const taken = new Set(dashboard.widgets.map((widget) => widget.id));
+  let n = 1;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+/**
+ * Adds a widget and places it in the first free spot of every stored layout. The widget gets a
+ * fresh id from `nextWidgetId` unless it brings one that isn't taken.
+ */
+export function addWidget(
+  dashboard: Dashboard,
+  widget: Omit<WidgetInstance, 'id'> & { id?: string },
+  size?: WidgetSize,
+): Dashboard {
+  const taken = widget.id && dashboard.widgets.some((existing) => existing.id === widget.id);
+  const id = widget.id && !taken ? widget.id : nextWidgetId(dashboard, widget.type);
+  return {
+    ...dashboard,
+    widgets: [...dashboard.widgets, { ...widget, id }],
+    layout: addToLayout(dashboard.layout, id, size),
   };
 }
