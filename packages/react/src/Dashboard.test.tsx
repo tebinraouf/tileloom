@@ -251,6 +251,14 @@ describe('<Dashboard> in view mode', () => {
       unknownDataSource: (id) => `L-source ${id}`,
       invalidDashboard: 'L-invalid',
       emptyDashboard: 'L-no-widgets',
+      edit: 'L-edit',
+      save: 'L-save',
+      saving: 'L-saving',
+      cancel: 'L-cancel',
+      saveFailed: 'L-save-failed',
+      unsavedChanges: 'L-unsaved',
+      moveWidget: (title) => `L-move ${title}`,
+      removeWidget: (title) => `L-remove ${title}`,
     };
     const nothing = defineDataSource({
       id: 'nothing',
@@ -304,5 +312,103 @@ describe('<Dashboard> in view mode', () => {
     );
     expect(await screen.findByText('$7')).toBeInTheDocument();
     await waitFor(() => expect(query).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('<Dashboard> in edit mode', () => {
+  const twoWidgets = () =>
+    dashboardWith([
+      {
+        id: 'a',
+        type: 'kpi',
+        title: 'Alpha',
+        queries: [{ slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'a' } }],
+      },
+      {
+        id: 'b',
+        type: 'kpi',
+        title: 'Beta',
+        queries: [{ slot: 'primary', dataSourceId: 'revenue', params: { storeId: 'b' } }],
+      },
+    ]);
+
+  it('edits, then saves the draft and returns to view mode', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const onChange = vi.fn();
+    const onModeChange = vi.fn();
+    renderDashboard(twoWidgets(), { onSave, onChange, onModeChange });
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(onModeChange).toHaveBeenLastCalledWith('edit');
+    expect(screen.getByRole('button', { name: 'Move Alpha' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    const draft = onChange.mock.lastCall![0] as DashboardJson;
+    expect(draft.widgets.map((widget) => widget.id)).toEqual(['b']);
+    expect(draft.layout.lg.map((item) => item.i)).toEqual(['b']);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(draft);
+    expect(onModeChange).toHaveBeenLastCalledWith('view');
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('cancel throws the draft away', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    renderDashboard(twoWidgets(), { onSave });
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('keeps the draft when saving fails', async () => {
+    const user = userEvent.setup();
+    let reject: (error: Error) => void = () => {};
+    const onSave = vi.fn(() => new Promise<void>((_, fail) => (reject = fail)));
+    renderDashboard(twoWidgets(), { onSave });
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Beta' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    reject(new Error('offline'));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save.");
+    expect(screen.queryByRole('article', { name: 'Beta' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('follows a controlled mode', async () => {
+    const user = userEvent.setup();
+    const onModeChange = vi.fn();
+    renderDashboard(twoWidgets(), { mode: 'edit', onModeChange });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onModeChange).toHaveBeenCalledWith('view');
+    // The parent didn't switch modes, so the dashboard stays in edit mode.
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('can start in edit mode and hide the Edit button', () => {
+    const { unmount } = renderDashboard(twoWidgets(), { defaultMode: 'edit' });
+    expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument();
+    unmount();
+    renderDashboard(dashboardWith([]), { canEdit: false });
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('can remove a widget whose type is unknown', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderDashboard(dashboardWith([{ id: 'g', type: 'gauge', title: 'Old', queries: [] }]), {
+      defaultMode: 'edit',
+      onChange,
+    });
+    await user.click(screen.getByRole('button', { name: 'Remove Old' }));
+    expect(onChange.mock.lastCall![0].widgets).toEqual([]);
   });
 });

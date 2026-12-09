@@ -1,6 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Ref } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Responsive, useContainerWidth } from 'react-grid-layout';
+import { useCreateStore, useSelector } from '@tanstack/react-store';
+import {
+  getBreakpointFromWidth,
+  Responsive,
+  useContainerWidth,
+  type Layout,
+  type ResizeHandleAxis,
+} from 'react-grid-layout';
 import {
   addToLayout,
   BREAKPOINTS,
@@ -9,20 +16,26 @@ import {
   GRID_COLUMNS,
   layoutForBreakpoint,
   loadDashboard,
+  removeWidget,
+  updateLayout,
   type AnyDataSource,
+  type Breakpoint,
   type Dashboard as DashboardJson,
   type DashboardLayout,
 } from '@tileloom/core';
 import { AlertTriangle } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { defaultLabels, type Labels } from './labels';
-import { cn } from './lib/utils';
+import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
 import { WidgetTile } from './WidgetTile';
 
 /** react-grid-layout's default breakpoint widths, in pixels. */
 const BREAKPOINT_WIDTHS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
 const STATIC = { enabled: false } as const;
+const DRAG = { enabled: true, handle: '.tl-drag-handle' } as const;
+
+export type DashboardMode = 'view' | 'edit';
 
 export interface DashboardProps {
   /** The saved dashboard JSON. Older versions are migrated before rendering. */
@@ -33,6 +46,20 @@ export interface DashboardProps {
   dataSources: readonly AnyDataSource[];
   /** Values that widget params can bind to with `{ "$ctx": "key" }`. */
   context?: Readonly<Record<string, unknown>>;
+  /** `'view'` or `'edit'`. Pass it with `onModeChange` to control the mode yourself. */
+  mode?: DashboardMode;
+  /** The starting mode when `mode` isn't controlled. */
+  defaultMode?: DashboardMode;
+  onModeChange?: (mode: DashboardMode) => void;
+  /** Show the Edit button. Defaults to `true`. */
+  canEdit?: boolean;
+  /**
+   * Called with the edited dashboard when the user presses Save. Return a promise to keep the
+   * editor open until it settles; if it rejects, the changes stay so the user can try again.
+   */
+  onSave?: (dashboard: DashboardJson) => void | Promise<void>;
+  /** Called with the draft after every edit, for apps that autosave. */
+  onChange?: (draft: DashboardJson) => void;
   /** Share a TanStack Query cache with your app. Without it the dashboard creates its own. */
   queryClient?: QueryClient;
   /** Override any user-facing string. */
@@ -42,20 +69,51 @@ export interface DashboardProps {
   className?: string;
 }
 
+interface EditorState {
+  /** The edited dashboard, or `null` while nothing has changed since the last save. */
+  draft: DashboardJson | null;
+  saving: boolean;
+  saveError: boolean;
+}
+
 const EMPTY_CONTEXT = Object.freeze({});
+
+function resizeHandle(axis: ResizeHandleAxis, ref: Ref<HTMLElement>) {
+  return (
+    <span
+      ref={ref as Ref<HTMLSpanElement>}
+      aria-hidden
+      className={`react-resizable-handle react-resizable-handle-${axis} tl:absolute tl:right-1 tl:bottom-1 tl:size-4 tl:cursor-se-resize tl:rounded-br-[var(--tl-radius,0.75rem)] tl:border-r-2 tl:border-b-2 tl:border-foreground/40`}
+    />
+  );
+}
 
 export function Dashboard({
   dashboard,
   widgetTypes,
   dataSources,
   context = EMPTY_CONTEXT,
+  mode,
+  defaultMode = 'view',
+  onModeChange,
+  canEdit = true,
+  onSave,
+  onChange,
   queryClient,
   labels,
   rowHeight = 48,
   className,
 }: DashboardProps) {
   const [ownClient] = useState(() => queryClient ?? new QueryClient());
+  const [uncontrolledMode, setUncontrolledMode] = useState(defaultMode);
+  const currentMode = mode ?? uncontrolledMode;
+  const editing = currentMode === 'edit';
   const { width, containerRef, mounted } = useContainerWidth();
+
+  const editor = useCreateStore<EditorState>({ draft: null, saving: false, saveError: false });
+  const draft = useSelector(editor, (state) => state.draft);
+  const saving = useSelector(editor, (state) => state.saving);
+  const saveError = useSelector(editor, (state) => state.saveError);
 
   const types = useMemo(() => createWidgetTypeRegistry(widgetTypes), [widgetTypes]);
   const sources = useMemo(() => createDataSourceRegistry(dataSources), [dataSources]);
@@ -64,23 +122,77 @@ export function Dashboard({
     () => loadDashboard(dashboard, { widgetTypes: types, dataSources: sources }),
     [dashboard, types, sources],
   );
+  // While editing, the draft is what's on screen; it starts as the saved dashboard.
+  const current = loaded.ok ? (editing && draft ? draft : loaded.dashboard) : null;
 
   const value = useMemo<DashboardContextValue>(
     () => ({ widgetTypes: types, dataSources: sources, context, labels: allLabels }),
     [types, sources, context, allLabels],
   );
 
-  const layouts = useMemo(() => {
-    if (!loaded.ok) return {};
+  const layout = useMemo(() => {
+    if (!current) return null;
     // A widget missing from `lg` still gets a spot, at its type's default size.
-    let layout: DashboardLayout = loaded.dashboard.layout;
-    for (const widget of loaded.dashboard.widgets) {
-      if (!layout.lg.some((item) => item.i === widget.id)) {
-        layout = addToLayout(layout, widget.id, types.get(widget.type)?.defaultSize);
+    let result: DashboardLayout = current.layout;
+    for (const widget of current.widgets) {
+      if (!result.lg.some((item) => item.i === widget.id)) {
+        result = addToLayout(result, widget.id, types.get(widget.type)?.defaultSize);
       }
     }
-    return Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layoutForBreakpoint(layout, bp)]));
-  }, [loaded, types]);
+    return result;
+  }, [current, types]);
+
+  const layouts = useMemo(
+    () =>
+      layout
+        ? Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layoutForBreakpoint(layout, bp)]))
+        : {},
+    [layout],
+  );
+
+  const setMode = (next: DashboardMode) => {
+    if (mode === undefined) setUncontrolledMode(next);
+    onModeChange?.(next);
+  };
+
+  const edit = (change: (base: DashboardJson) => DashboardJson) => {
+    if (!current) return;
+    const next = change(current);
+    editor.setState((state) => ({ ...state, draft: next, saveError: false }));
+    onChange?.(next);
+  };
+
+  const stopEditing = () => {
+    editor.setState(() => ({ draft: null, saving: false, saveError: false }));
+    setMode('view');
+  };
+
+  const save = async () => {
+    if (!current) return;
+    editor.setState((state) => ({ ...state, saving: true, saveError: false }));
+    try {
+      await onSave?.(current);
+      stopEditing();
+    } catch {
+      editor.setState((state) => ({ ...state, saving: false, saveError: true }));
+    }
+  };
+
+  const onLayoutEdited = (items: Layout) => {
+    const breakpoint = getBreakpointFromWidth(BREAKPOINT_WIDTHS, width) as Breakpoint;
+    const shown = layouts[breakpoint] ?? [];
+    const changed = items.some((item) => {
+      const before = shown.find((old) => old.i === item.i);
+      return (
+        !before ||
+        before.x !== item.x ||
+        before.y !== item.y ||
+        before.w !== item.w ||
+        before.h !== item.h
+      );
+    });
+    if (changed) edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, items));
+  };
 
   let content;
   if (!loaded.ok) {
@@ -102,7 +214,7 @@ export function Dashboard({
         </div>
       </div>
     );
-  } else if (loaded.dashboard.widgets.length === 0) {
+  } else if (current!.widgets.length === 0) {
     content = (
       <p className="tl:p-8 tl:text-center tl:text-sm tl:text-muted-foreground">
         {allLabels.emptyDashboard}
@@ -118,26 +230,86 @@ export function Dashboard({
         rowHeight={rowHeight}
         margin={[12, 12]}
         containerPadding={[0, 0]}
-        dragConfig={STATIC}
-        resizeConfig={STATIC}
+        dragConfig={editing ? DRAG : STATIC}
+        resizeConfig={editing ? { enabled: true, handleComponent: resizeHandle } : STATIC}
+        onDragStop={onLayoutEdited}
+        onResizeStop={onLayoutEdited}
       >
-        {loaded.dashboard.widgets.map((widget) => (
+        {current!.widgets.map((widget) => (
           <div key={widget.id}>
-            <WidgetTile widget={widget} />
+            <WidgetTile
+              widget={widget}
+              editing={editing}
+              onRemove={() => edit((base) => removeWidget(base, widget.id))}
+            />
           </div>
         ))}
       </Responsive>
     );
   }
 
+  const title = loaded.ok ? current!.title : undefined;
+  const showToolbar = loaded.ok && (Boolean(title) || canEdit || editing);
+
   return (
     <QueryClientProvider client={queryClient ?? ownClient}>
       <DashboardContext.Provider value={value}>
         <section
           ref={containerRef}
-          aria-label={loaded.ok ? loaded.dashboard.title : undefined}
-          className={cn('tl-root tl:relative tl:w-full', className)}
+          aria-label={title}
+          className={cn('tl-root tl:relative tl:flex tl:w-full tl:flex-col tl:gap-3', className)}
         >
+          {showToolbar && (
+            <div className="tl:flex tl:flex-wrap tl:items-center tl:gap-2">
+              <h2 className="tl:min-w-0 tl:flex-1 tl:truncate tl:text-lg tl:font-semibold">
+                {title}
+              </h2>
+              {editing ? (
+                <>
+                  {saveError ? (
+                    <p role="alert" className="tl:text-sm tl:text-destructive">
+                      {allLabels.saveFailed}
+                    </p>
+                  ) : (
+                    draft && (
+                      <p className="tl:text-sm tl:text-muted-foreground">
+                        {allLabels.unsavedChanges}
+                      </p>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    onClick={stopEditing}
+                    disabled={saving}
+                    className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+                  >
+                    {allLabels.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void save()}
+                    disabled={saving}
+                    className={cn(
+                      buttonClass,
+                      'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
+                    )}
+                  >
+                    {saving ? allLabels.saving : allLabels.save}
+                  </button>
+                </>
+              ) : (
+                canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setMode('edit')}
+                    className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+                  >
+                    {allLabels.edit}
+                  </button>
+                )
+              )}
+            </div>
+          )}
           {content}
         </section>
       </DashboardContext.Provider>

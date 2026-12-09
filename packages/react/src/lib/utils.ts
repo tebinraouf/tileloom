@@ -7,3 +7,7 @@ const twMerge = extendTailwindMerge({ prefix: 'tl' });
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+/** Base classes for tileloom's own buttons. */
+export const buttonClass =
+  'tl:inline-flex tl:items-center tl:justify-center tl:gap-1.5 tl:rounded-md tl:text-sm tl:outline-none tl:hover:bg-accent tl:hover:text-accent-foreground tl:focus-visible:ring-2 tl:focus-visible:ring-ring tl:disabled:pointer-events-none tl:disabled:opacity-50';

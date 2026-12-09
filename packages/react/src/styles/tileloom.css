@@ -135,3 +135,57 @@
     max-width: 100%;
   }
 }
+
+/*
+ * Grid behavior from react-grid-layout's own stylesheet, scoped to the dashboard so the host
+ * page doesn't need to import it. The drop placeholder is a dashed outline in the inherited text
+ * color, so it matches any theme without choosing a color.
+ */
+@layer components {
+  :where(.tl-root) .react-grid-layout {
+    position: relative;
+    transition: height 200ms ease;
+  }
+
+  :where(.tl-root) .react-grid-item {
+    transition: all 200ms ease;
+    transition-property: left, top, width, height;
+  }
+
+  :where(.tl-root) .react-grid-item.cssTransforms {
+    transition-property: transform, width, height;
+  }
+
+  :where(.tl-root) .react-grid-item.resizing {
+    transition: none;
+    z-index: 1;
+    will-change: width, height;
+  }
+
+  :where(.tl-root) .react-grid-item.react-draggable-dragging {
+    transition: none;
+    z-index: 3;
+    will-change: transform;
+  }
+
+  :where(.tl-root) .react-grid-item.react-grid-placeholder {
+    z-index: 2;
+    border-radius: var(--tl-radius, 0.75rem);
+    outline: 2px dashed currentColor;
+    outline-offset: -2px;
+    opacity: 0.35;
+    transition-duration: 100ms;
+    user-select: none;
+  }
+
+  :where(.tl-root) .react-grid-item.react-grid-placeholder.placeholder-resizing {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.tl-root) .react-grid-layout,
+    :where(.tl-root) .react-grid-item {
+      transition: none;
+    }
+  }
+}

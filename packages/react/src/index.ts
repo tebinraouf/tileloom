@@ -1,5 +1,5 @@
 export * from '@tileloom/core';
-export { Dashboard, type DashboardProps } from './Dashboard';
+export { Dashboard, type DashboardMode, type DashboardProps } from './Dashboard';
 export { defaultLabels, type Labels } from './labels';
 export {
   useWidgetData,

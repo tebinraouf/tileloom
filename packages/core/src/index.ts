@@ -7,3 +7,4 @@ export * from './dashboard';
 export * from './migrations';
 export * from './query';
 export * from './layout';
+export * from './edit';

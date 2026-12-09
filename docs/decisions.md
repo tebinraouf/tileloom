@@ -135,6 +135,17 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
 24. Pass `queryClient` to share a TanStack Query cache with the host. Without it, the dashboard
     creates its own client. It never picks up the host's provider implicitly.
 
+- Edit mode keeps its draft in a TanStack Store. The draft is empty until the first change, so
+  entering edit mode copies nothing and Cancel just drops it. Tiles keep showing live data
+  while being edited.
+- Tiles are dragged by a handle button in their header, not by the whole tile, so charts and
+  tables inside a tile still get clicks and scrolling. The handle is a real button, ready for
+  keyboard moving.
+- Moving or resizing at the `lg` size changes the main layout; doing it at a smaller size stores
+  an override for that size (decision 21). Only drops and resize ends count as edits, so the
+  grid settling on first render never marks the dashboard as changed.
+- react-grid-layout's stylesheet is folded into tileloom's, scoped to `.tl-root`, so apps import
+  one stylesheet. The drop placeholder is a dashed outline in the inherited text color.
 - A widget's component renders only once all of its queries have loaded. tileloom's tile shows
   loading, waiting-for-context and error states, so widget authors write the success case only.
   The component gets `data` by slot, its `options` parsed by `optionsSchema` (defaults applied)

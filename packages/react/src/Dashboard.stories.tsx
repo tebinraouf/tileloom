@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { fn } from 'storybook/test';
 import * as z from 'zod';
 import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
 import preview from '../../../.storybook/preview';
@@ -235,5 +237,24 @@ export const TileStates = meta.story({
         { id: 'unknown', type: 'gauge', title: 'Unknown type', queries: [] },
       ],
     },
+  },
+});
+
+/** Press Edit, drag tiles by their handle, resize from the corner, remove, then Save or Cancel. */
+export const Editable = meta.story({
+  args: { onSave: fn(), onChange: fn(), onModeChange: fn() },
+  render: function EditableStory(args) {
+    // Stands in for the host app: it stores what onSave receives and passes it back in.
+    const [saved, setSaved] = useState(args.dashboard);
+    return (
+      <Dashboard
+        {...args}
+        dashboard={saved}
+        onSave={(next) => {
+          args.onSave?.(next);
+          setSaved(next);
+        }}
+      />
+    );
   },
 });

@@ -6,10 +6,19 @@ import {
   type ShapedResult,
   type WidgetInstance,
 } from '@tileloom/core';
-import { AlertTriangle, Inbox, Link2, Loader2, Puzzle, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  GripVertical,
+  Inbox,
+  Link2,
+  Loader2,
+  Puzzle,
+  RefreshCw,
+  X,
+} from 'lucide-react';
 import { useDashboardContext } from './dashboard-context';
 import type { Labels } from './labels';
-import { cn } from './lib/utils';
+import { buttonClass, cn } from './lib/utils';
 import { UnknownDataSourceError, useWidgetData, type QueryFailure } from './use-widget-data';
 import type { ReactWidgetType } from './widget-type';
 
@@ -69,8 +78,39 @@ function TileFrame({
   );
 }
 
-const buttonClass =
-  'tl:inline-flex tl:items-center tl:justify-center tl:gap-1.5 tl:rounded-md tl:text-sm tl:outline-none tl:hover:bg-accent tl:hover:text-accent-foreground tl:focus-visible:ring-2 tl:focus-visible:ring-ring tl:disabled:pointer-events-none tl:disabled:opacity-50';
+interface EditProps {
+  editing?: boolean;
+  onRemove?: () => void;
+}
+
+/** Drag handle and remove button shown in each tile's header while editing. */
+function EditControls({ title, onRemove }: { title: string; onRemove?: () => void }) {
+  const { labels } = useDashboardContext();
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={labels.moveWidget(title)}
+        title={labels.moveWidget(title)}
+        className={cn(
+          buttonClass,
+          'tl-drag-handle tl:size-8 tl:cursor-grab tl:text-muted-foreground',
+        )}
+      >
+        <GripVertical aria-hidden size={14} />
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={labels.removeWidget(title)}
+        title={labels.removeWidget(title)}
+        className={cn(buttonClass, 'tl:size-8 tl:text-muted-foreground tl:hover:text-destructive')}
+      >
+        <X aria-hidden size={14} />
+      </button>
+    </>
+  );
+}
 
 function failureMessage(failure: QueryFailure, labels: Labels): string {
   if (failure.error instanceof UnknownDataSourceError) {
@@ -85,7 +125,12 @@ function isAllEmpty(data: Record<string, ShapedResult[]>): boolean {
   return results.length > 0 && results.every(isEmptyResult);
 }
 
-function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidgetType }) {
+function KnownWidget({
+  widget,
+  type,
+  editing,
+  onRemove,
+}: { widget: WidgetInstance; type: ReactWidgetType } & EditProps) {
   const { labels } = useDashboardContext();
   const state = useWidgetData(widget);
   const options = widget.options ?? ({} as Record<string, JsonValue>);
@@ -95,7 +140,10 @@ function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidg
 
   const refreshing = state.status === 'success' && state.isRefreshing;
   const canRefresh = parsed.success && (state.status === 'success' || state.status === 'error');
-  const refreshButton = canRefresh ? (
+  const title = widget.title ?? type.name;
+  const refreshButton = editing ? (
+    <EditControls title={title} onRemove={onRemove} />
+  ) : canRefresh ? (
     <button
       type="button"
       onClick={state.refetch}
@@ -164,7 +212,7 @@ function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidg
     );
   }
   return (
-    <TileFrame title={widget.title ?? type.name} actions={refreshButton}>
+    <TileFrame title={title} actions={refreshButton}>
       <div aria-busy={state.status === 'loading' || refreshing} className="tl:h-full">
         {body}
       </div>
@@ -173,17 +221,22 @@ function KnownWidget({ widget, type }: { widget: WidgetInstance; type: ReactWidg
 }
 
 /** One tile: the widget's component with its data, or a placeholder when its type is unknown. */
-export function WidgetTile({ widget }: { widget: WidgetInstance }) {
+export function WidgetTile({ widget, editing, onRemove }: { widget: WidgetInstance } & EditProps) {
   const { widgetTypes, labels } = useDashboardContext();
   const type = widgetTypes.get(widget.type);
   if (!type) {
     return (
-      <TileFrame title={widget.title}>
+      <TileFrame
+        title={widget.title}
+        actions={
+          editing ? <EditControls title={widget.title ?? widget.type} onRemove={onRemove} /> : null
+        }
+      >
         <Message icon={<Puzzle aria-hidden size={18} />}>
           {labels.unknownWidgetType(widget.type)}
         </Message>
       </TileFrame>
     );
   }
-  return <KnownWidget widget={widget} type={type} />;
+  return <KnownWidget widget={widget} type={type} editing={editing} onRemove={onRemove} />;
 }
