@@ -1,0 +1,100 @@
+/*
+ * tileloom default theme.
+ * - Tailwind v4 theme + utilities only, with the `tl:` prefix. No preflight: we never reset the host page.
+ * - Every token is a --tl-* CSS variable. Override them on `.tl-root` (or any ancestor) to theme.
+ * - Light by default; dark via [data-theme="dark"] or prefers-color-scheme when data-theme="system".
+ */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme) prefix(tl);
+@import 'tailwindcss/utilities.css' layer(utilities) prefix(tl) source('../');
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-background: var(--tl-background);
+  --color-foreground: var(--tl-foreground);
+  --color-card: var(--tl-card);
+  --color-card-foreground: var(--tl-card-foreground);
+  --color-popover: var(--tl-popover);
+  --color-popover-foreground: var(--tl-popover-foreground);
+  --color-primary: var(--tl-primary);
+  --color-primary-foreground: var(--tl-primary-foreground);
+  --color-secondary: var(--tl-secondary);
+  --color-secondary-foreground: var(--tl-secondary-foreground);
+  --color-muted: var(--tl-muted);
+  --color-muted-foreground: var(--tl-muted-foreground);
+  --color-accent: var(--tl-accent);
+  --color-accent-foreground: var(--tl-accent-foreground);
+  --color-destructive: var(--tl-destructive);
+  --color-border: var(--tl-border);
+  --color-input: var(--tl-input);
+  --color-ring: var(--tl-ring);
+  --radius-sm: calc(var(--tl-radius) - 4px);
+  --radius-md: calc(var(--tl-radius) - 2px);
+  --radius-lg: var(--tl-radius);
+  --radius-xl: calc(var(--tl-radius) + 4px);
+}
+
+@layer base {
+  :where(.tl-root) {
+    --tl-radius: 0.625rem;
+    --tl-background: oklch(1 0 0);
+    --tl-foreground: oklch(0.145 0 0);
+    --tl-card: oklch(1 0 0);
+    --tl-card-foreground: oklch(0.145 0 0);
+    --tl-popover: oklch(1 0 0);
+    --tl-popover-foreground: oklch(0.145 0 0);
+    --tl-primary: oklch(0.205 0 0);
+    --tl-primary-foreground: oklch(0.985 0 0);
+    --tl-secondary: oklch(0.97 0 0);
+    --tl-secondary-foreground: oklch(0.205 0 0);
+    --tl-muted: oklch(0.97 0 0);
+    --tl-muted-foreground: oklch(0.556 0 0);
+    --tl-accent: oklch(0.97 0 0);
+    --tl-accent-foreground: oklch(0.205 0 0);
+    --tl-destructive: oklch(0.577 0.245 27.325);
+    --tl-border: oklch(0.922 0 0);
+    --tl-input: oklch(0.922 0 0);
+    --tl-ring: oklch(0.708 0 0);
+  }
+
+  :where(.tl-root[data-theme='dark'], [data-theme='dark'] .tl-root) {
+    --tl-background: oklch(0.145 0 0);
+    --tl-foreground: oklch(0.985 0 0);
+    --tl-card: oklch(0.205 0 0);
+    --tl-card-foreground: oklch(0.985 0 0);
+    --tl-popover: oklch(0.205 0 0);
+    --tl-popover-foreground: oklch(0.985 0 0);
+    --tl-primary: oklch(0.922 0 0);
+    --tl-primary-foreground: oklch(0.205 0 0);
+    --tl-secondary: oklch(0.269 0 0);
+    --tl-secondary-foreground: oklch(0.985 0 0);
+    --tl-muted: oklch(0.269 0 0);
+    --tl-muted-foreground: oklch(0.708 0 0);
+    --tl-accent: oklch(0.269 0 0);
+    --tl-accent-foreground: oklch(0.985 0 0);
+    --tl-destructive: oklch(0.704 0.191 22.216);
+    --tl-border: oklch(1 0 0 / 10%);
+    --tl-input: oklch(1 0 0 / 15%);
+    --tl-ring: oklch(0.556 0 0);
+  }
+
+  /* Scoped, minimal reset: only inside tileloom, at zero specificity. */
+  :where(.tl-root),
+  :where(.tl-root) *,
+  :where(.tl-root) ::before,
+  :where(.tl-root) ::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--tl-border);
+  }
+
+  :where(.tl-root) {
+    color: var(--tl-foreground);
+    background: var(--tl-background);
+    font-family: var(--tl-font-sans, ui-sans-serif, system-ui, sans-serif);
+    line-height: 1.5;
+  }
+}

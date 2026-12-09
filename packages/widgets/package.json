@@ -1,0 +1,49 @@
+{
+  "name": "@tileloom/widgets",
+  "version": "0.0.0",
+  "description": "Optional built-in widgets for tileloom: KPI, line, bar, table and list.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tebinraouf/tileloom.git",
+    "directory": "packages/widgets"
+  },
+  "keywords": [
+    "dashboard",
+    "dashboard-builder",
+    "widgets",
+    "grid",
+    "react",
+    "embeddable"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  }
+}

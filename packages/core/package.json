@@ -1,0 +1,52 @@
+{
+  "name": "@tileloom/core",
+  "version": "0.0.0",
+  "description": "Framework-free core for tileloom: types, registries, schemas, migrations and context binding resolver.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tebinraouf/tileloom.git",
+    "directory": "packages/core"
+  },
+  "keywords": [
+    "dashboard",
+    "dashboard-builder",
+    "widgets",
+    "grid",
+    "react",
+    "embeddable"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
