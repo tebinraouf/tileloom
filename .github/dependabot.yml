@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    versioning-strategy: increase
+    groups:
+      tanstack:
+        patterns: ['@tanstack/*']
+      tooling:
+        dependency-type: development
+    ignore:
+      # tsup's d.ts build needs the compiler API, which TypeScript 7 does not ship.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
