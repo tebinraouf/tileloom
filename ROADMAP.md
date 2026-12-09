@@ -1,7 +1,7 @@
 # Roadmap
 
-Work happens top to bottom. Each item ships with tests, docs and a changeset. Check an item off
-in the same commit that finishes it.
+Work happens top to bottom. Each item ships with tests, docs and a changeset, and `pnpm verify`
+passes before it's committed. Check an item off in the same commit that finishes it.
 
 ## 0.1.0
 
@@ -23,7 +23,8 @@ in the same commit that finishes it.
 - [ ] Migration helper (`migrateDashboard`) and the migration registry
 - [ ] Context binding resolver (`{ $ctx, default }`) with clear errors for missing keys
 - [ ] Layout helpers: derive smaller breakpoints from `lg`, place a new widget in free space
-- [ ] Review the core types with the maintainer before building the React layer on them
+- [ ] Write `docs/core-types.md` summarizing the public core API for maintainer review. Work
+      continues meanwhile; review feedback is applied before 0.1.0.
 
 ### React (`@tileloom/react`)
 
