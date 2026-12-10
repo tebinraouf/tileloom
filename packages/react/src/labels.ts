@@ -153,6 +153,60 @@ export interface Labels {
   formFixFields: (count: number) => string;
   /** Shown in a form tile while the dashboard is being edited. */
   formEditing: string;
+  /** The toolbar button that opens the filter editor, and the editor's heading. */
+  editFilters: string;
+  /** Shown in the toolbar when the filter editor's code couldn't be downloaded. */
+  editFiltersFailed: string;
+  /**
+   * The strings inside the Edit filters dialog. Override any of them. The English defaults load
+   * with the dialog, so `defaultLabels` doesn't have this key.
+   */
+  filterEditor?: Partial<FilterEditorLabels>;
+}
+
+/**
+ * The strings of the Edit filters dialog. Their English defaults ship with the dialog's own
+ * code, which loads when the dialog is first opened, so they are not in `defaultLabels`.
+ */
+export interface FilterEditorLabels {
+  /** Under the heading. */
+  intro: string;
+  /** Shown instead of the list while the dashboard has no filters. */
+  empty: string;
+  /** A card's heading while its filter has neither a label nor a name. */
+  newFilter: string;
+  label: string;
+  labelHelp: string;
+  name: string;
+  nameInvalid: string;
+  nameTaken: string;
+  /** Why the name and type are read-only, with how many widgets read the filter. */
+  inUse: (widgets: number) => string;
+  type: string;
+  typeText: string;
+  typeNumber: string;
+  typeSelect: string;
+  typeDateRange: string;
+  choices: string;
+  choicesHelp: string;
+  choicesCount: string;
+  choiceRepeated: (value: string) => string;
+  choiceNoValue: string;
+  /** Under choices that were written in code in a form the text box can't show. */
+  choicesInCode: string;
+  default: string;
+  noDefault: string;
+  defaultHelp: string;
+  remove: string;
+  add: string;
+  /** Shown in the dialog's status line when Add filter is pressed at 50 filters. */
+  limit: string;
+  /** Spoken and shown in the dialog after Add filter. */
+  added: string;
+  /** After Remove, with the filter's label or name. */
+  removed: (filter: string) => string;
+  /** Announced by the dashboard after the dialog is saved with changes. */
+  updated: string;
 }
 
 /** "Every minute", "Every 5 minutes": `count` of a unit, with the count left out for one. */
@@ -268,4 +322,6 @@ export const defaultLabels: Labels = {
   actionFailed: "Couldn't finish this. What you entered is still here, so you can try again.",
   formFixFields: (count) => `Fix ${count === 1 ? '1 field' : `${count} fields`} to continue.`,
   formEditing: "Forms don't run while you're editing.",
+  editFilters: 'Edit filters',
+  editFiltersFailed: "Couldn't open the filter editor. Check your connection and try again.",
 };

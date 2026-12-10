@@ -65,6 +65,12 @@
     "rolldown": false
   },
   {
+    "name": "@tileloom/react edit filters chunk (loaded when Edit filters is opened, unminified)",
+    "path": "packages/react/dist/EditFiltersDialog-*.js",
+    "limit": "4.5 kB",
+    "rolldown": false
+  },
+  {
     "name": "@tileloom/widgets/kpi (own code, deps excluded)",
     "path": "packages/widgets/dist/kpi.js",
     "import": "*",

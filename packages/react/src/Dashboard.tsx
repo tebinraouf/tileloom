@@ -44,7 +44,7 @@ import {
   type WidgetSize,
 } from '@tileloom/core';
 import { createActionRegistry, type AnyAction } from '@tileloom/core/actions';
-import { AlertTriangle, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
+import { AlertTriangle, ListFilter, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { FilterBar } from './FilterBar';
 import { nudgeLayout, type Nudge } from './keyboard-layout';
@@ -54,6 +54,7 @@ import type { ReactWidgetType } from './widget-type';
 import { sameValue, seedValues, valueOf, variableValues } from './variable-values';
 import { WidgetTile } from './WidgetTile';
 import type { NewWidget } from './wizard/AddWidgetDialog';
+import type EditFiltersDialog from './wizard/EditFiltersDialog';
 
 // The wizard, its forms and TanStack Form only load once someone edits (decision 14).
 const loadWizard = () => import('./wizard/AddWidgetDialog');
@@ -195,6 +196,9 @@ export function Dashboard({
   const [wizardUsed, setWizardUsed] = useState(false);
   // Undefined until the settings dialog is first opened; it's mounted from then on.
   const [settingsOpen, setSettingsOpen] = useState<boolean>();
+  // The Edit filters dialog while it's open. Before that: 0 while its code loads (decision 72),
+  // false when that failed, and undefined otherwise.
+  const [FilterEditor, setFilterEditor] = useState<typeof EditFiltersDialog | 0 | false>();
   // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
   const focusTile = useRef<string | null>(null);
 
@@ -310,23 +314,13 @@ export function Dashboard({
     const from = direction === 'undo' ? past : future;
     if (from.length === 0) return;
     const target = from.at(-1)!;
-    editor.setState((state) =>
-      direction === 'undo'
-        ? {
-            ...state,
-            draft: target,
-            saveError: false,
-            past: past.slice(0, -1),
-            future: [...future, shown],
-          }
-        : {
-            ...state,
-            draft: target,
-            saveError: false,
-            future: future.slice(0, -1),
-            past: [...past, shown],
-          },
-    );
+    editor.setState((state) => ({
+      ...state,
+      draft: target,
+      saveError: false,
+      past: direction === 'undo' ? past.slice(0, -1) : [...past, shown],
+      future: direction === 'undo' ? [...future, shown] : future.slice(0, -1),
+    }));
     onChange?.(target ?? loaded.dashboard);
     setAnnouncement(direction === 'undo' ? allLabels.changeUndone : allLabels.changeRedone);
   };
@@ -501,7 +495,21 @@ export function Dashboard({
   // Start loading the wizard as soon as editing starts, so Add widget opens without a wait.
   useEffect(() => {
     if (editing) void loadWizard();
+    // Leaving edit mode drops a filter editor that is open, still loading or failed to load.
+    return () => setFilterEditor(undefined);
   }, [editing]);
+
+  // Loaded here and not with `lazy`, so a failed download shows a message instead of throwing.
+  const openFilters = () => {
+    setFilterEditor(0);
+    void import('./wizard/EditFiltersDialog')
+      .then(
+        (module) => module.default,
+        () => false as const,
+      )
+      // Unless editing stopped in the meantime.
+      .then((next) => setFilterEditor((now: typeof FilterEditor) => (now === 0 ? next : now)));
+  };
 
   let content;
   if (!loaded.ok) {
@@ -573,10 +581,10 @@ export function Dashboard({
         >
           {showToolbar && (
             <div className="tl:flex tl:flex-wrap tl:items-center tl:gap-2">
+              {/* The basis keeps a title readable in a narrow toolbar: it wraps onto its own line. */}
               <h2
                 className={cn(
                   'tl:min-w-0 tl:flex-1 tl:truncate tl:text-lg tl:font-semibold',
-                  // Keeps a title readable in a narrow toolbar: it wraps onto its own line.
                   title && 'tl:basis-40',
                 )}
               >
@@ -584,9 +592,9 @@ export function Dashboard({
               </h2>
               {editing ? (
                 <>
-                  {saveError ? (
+                  {saveError || FilterEditor === false ? (
                     <p role="alert" className="tl:text-sm tl:text-destructive">
-                      {allLabels.saveFailed}
+                      {saveError ? allLabels.saveFailed : allLabels.editFiltersFailed}
                     </p>
                   ) : (
                     draft && (
@@ -625,6 +633,16 @@ export function Dashboard({
                       {allLabels.addWidget}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={openFilters}
+                    disabled={saving}
+                    aria-busy={FilterEditor === 0 || undefined}
+                    className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
+                  >
+                    <ListFilter aria-hidden size={14} />
+                    {allLabels.editFilters}
+                  </button>
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
@@ -704,6 +722,13 @@ export function Dashboard({
                 onSave={saveSettings}
               />
             </Suspense>
+          )}
+          {editing && FilterEditor && (
+            <FilterEditor
+              dashboard={current!}
+              onClose={() => setFilterEditor(undefined)}
+              onSave={edit}
+            />
           )}
           <p aria-live="polite" className="tl:sr-only">
             <span key={spoken}>{announcement}</span>

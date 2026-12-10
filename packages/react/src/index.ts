@@ -5,7 +5,7 @@ export * from '@tileloom/core/actions';
 export type { Dashboard as DashboardJson } from '@tileloom/core';
 export { Dashboard, type DashboardMode, type DashboardProps } from './Dashboard';
 export { formWidget, type FormOptions } from './form-widget';
-export { defaultLabels, type Labels } from './labels';
+export { defaultLabels, type FilterEditorLabels, type Labels } from './labels';
 export {
   useWidgetData,
   UnknownDataSourceError,

@@ -597,3 +597,51 @@ Decided on 2026-12-10, while building decision 38.
     warning when the dashboard loads, unlike one in a query's params (decision 47). The check
     lives in core's main entry, which has no room for it. At run time the tile waits and names
     the variable.
+
+## The Edit filters dialog
+
+Decided on 2026-12-10, while building decision 72.
+
+82. The dialog is loaded by a plain `import()` in the button's click handler, not with
+    `React.lazy`. A rejected `lazy` would throw into the host's error boundary, and here a
+    failed download has to end as a message in the toolbar and a button that can be pressed
+    again. Nothing is preloaded when edit mode starts. The dialog is mounted when it opens and
+    unmounted when it closes, so each opening starts from the dashboard on screen, and it hands
+    the dashboard one change to apply, which keeps the code that writes `variables` out of the
+    initial load.
+83. A filter that widgets read has its name and type fixed in the dialog. Renaming it there
+    would mean rewriting `$var` bindings in widget params and form-tile inputs, which is more
+    code than the chunk has room for and a wider change than a dialog about filters should
+    make. A widget reads a filter when a top-level value of one of its queries' params, or of
+    `options.inputs`, is a binding to it or to one end of it. Removing such a filter is
+    allowed and leaves the bindings alone (decisions 16, 47 and 63 cover what the tiles and
+    the wizard then show). A developer can still rename in the JSON.
+84. The dialog's strings are an optional `filterEditor` group on `Labels`, typed as
+    `FilterEditorLabels`, and their English defaults ship in the dialog's chunk instead of in
+    `defaultLabels`. The initial load had about 190 B left, and 29 strings a viewer never sees
+    don't belong in it. Only the button's label and the download-failed message are new keys
+    of `defaultLabels`.
+85. The dialog has a `role="status"` line of its own for "Filter added", "Removed Region" and
+    "Fix 2 fields to continue." The dashboard's live region (decision 60) is outside the modal
+    `<dialog>` and inert while it is open, so nothing said there would be heard. "Filters
+    updated" is said by the dashboard's region, after the dialog has closed.
+86. Built to the whole design, the chunk measured 4.93 kB, and 4.85 kB after the two cuts the
+    design itself allowed (the help text under Name, and how many widgets read a filter in
+    the "Removed" message). The budget is 4.5 kB (decision 72), so this release also leaves
+    out Move up and Move down, shows a date range's default as two labelled date inputs
+    instead of one group, and says "A dashboard takes up to 50 filters." in the status line
+    when Add filter is pressed at the limit, not under the button. It keeps everything that
+    protects a saved dashboard: the lock in decision 83, choices set in code that the text box
+    can't express staying read-only, unknown keys surviving, and an untouched variable being
+    written back as the same object. Whether to raise the budget to about 5 kB and put the
+    rest back is the owner's choice; the roadmap lists what is waiting.
+    The dialog has its own `<dialog>` shell, a dozen lines that repeat `ModalDialog`. Importing
+    `ModalDialog` from both lazy chunks makes esbuild move it into a shared `chunk-*.js`, which
+    the "initial load" entry counts (decision 80), and that entry has no room for it.
+    For the same reason the dialog checks a number default with the wizard's `checkValue`:
+    without that import esbuild splits the shared field chunk in two.
+    Measured: the dialog's chunk is 4.46 kB of 4.5 kB, the wizard chunk is unchanged at
+    6.29 kB, and `styles.css` is 3.64 kB of 12 kB. The initial load is 13.95 kB of 14 kB, up
+    from 13.81 kB for the button, the loader and two labels. It fits because a comment that
+    esbuild was keeping in the bundle moved out of an expression and the undo and redo
+    update lost a duplicated branch.

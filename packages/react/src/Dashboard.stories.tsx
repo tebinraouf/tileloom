@@ -330,6 +330,47 @@ export const VariablesWhileEditing = meta.story({
   },
 });
 
+/**
+ * Edit filters in the toolbar opens a dialog where the author adds, changes and removes the
+ * dashboard's filters. Saving the dialog is one edit: it shows up in the filter bar at once,
+ * Undo takes it back, and the toolbar's Save hands the new `variables` to `onSave`.
+ *
+ * Search, Region and the other filters here are read by widgets, so their name and type are
+ * fixed. Channel is read by none and can be changed freely. Pick Dropdown as a type to get the
+ * Choices box: one choice per line, with the text viewers see after an equals sign.
+ */
+export const EditFilters = meta.story({
+  args: {
+    context: {},
+    dataSources: [revenue, orders],
+    dashboard: {
+      ...filtered,
+      variables: [...filtered.variables!, { name: 'channel', type: 'text', label: 'Channel' }],
+    },
+    defaultMode: 'edit',
+    onSave: fn(),
+    onChange: fn(),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit filters' }));
+  },
+});
+
+/**
+ * A dashboard without filters. The dialog says so and offers Add filter, and the filter bar
+ * appears once the first filter is saved.
+ */
+export const EditFiltersEmpty = meta.story({
+  args: {
+    defaultMode: 'edit',
+    onSave: fn(),
+    onChange: fn(),
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit filters' }));
+  },
+});
+
 const pending = defineDataSource({
   id: 'pending',
   name: 'Never finishes',

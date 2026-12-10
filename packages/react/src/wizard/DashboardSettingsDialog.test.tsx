@@ -45,7 +45,15 @@ describe('the dashboard settings dialog', () => {
   it('sits between Add widget and Cancel in the toolbar', () => {
     renderEditor();
     const names = screen.getAllByRole('button').map((button) => button.textContent || button.title);
-    expect(names).toEqual(['Undo', 'Redo', 'Add widget', 'Dashboard settings', 'Cancel', 'Save']);
+    expect(names).toEqual([
+      'Undo',
+      'Redo',
+      'Add widget',
+      'Edit filters',
+      'Dashboard settings',
+      'Cancel',
+      'Save',
+    ]);
   });
 
   it('is there without widget types or a title', async () => {

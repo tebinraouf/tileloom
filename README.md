@@ -203,12 +203,25 @@ from `context`, so nothing in a dashboard can stand in for a value your page pro
 Dashboards are saved as version 2, and `loadDashboard` and `<Dashboard>` upgrade version 1 on
 load.
 
-Variables are declared in the dashboard JSON; there is no dialog for that yet. Binding needs no
-code, though. On the wizard's data step, the "Where … comes from" picker lists every variable a
-param can read, next to the context keys: "The Region filter", or "The Period filter's start
-date" for one end of a date range. A text param takes text and select variables and either end
-of a date range, a number param takes number variables, and a select param takes select
-variables whose options it all accepts.
+Authors don't need code for either half. In edit mode, Edit filters in the toolbar opens a
+dialog that adds, changes and removes the dashboard's variables, which it calls filters, as the
+bar does: a label, a type, a name, a default, and the choices of a dropdown, typed one per line
+as `north` or `north = North`. Saving the dialog is one edit. It reaches you through `onChange`
+and `onSave` like any other, with `dashboard.variables` as the new list, or without the key
+when no filter is left. A filter that widgets read keeps its name and type in the dialog, so a
+rename there can't break their bindings. The dialog doesn't reorder filters: their order is
+the order of `variables` in the JSON. Its code is downloaded when Edit filters is first pressed.
+
+Binding is on the wizard's data step, where the "Where … comes from" picker lists every
+variable a param can read, next to the context keys: "The Region filter", or "The Period
+filter's start date" for one end of a date range. A text param takes text and select variables
+and either end of a date range, a number param takes number variables, and a select param takes
+select variables whose options it all accepts.
+
+The dialog's strings are in `labels.filterEditor`, and you override the ones you need:
+`labels={{ editFilters: 'Modifier les filtres', filterEditor: { add: 'Ajouter un filtre' } }}`.
+Their English defaults load with the dialog, so `defaultLabels` has no `filterEditor` key; the
+`FilterEditorLabels` type lists them.
 
 A dashboard that declares variables gets a filter bar above its grid, with one control per
 variable. When a viewer changes a filter, the tiles bound to that variable refetch and keep

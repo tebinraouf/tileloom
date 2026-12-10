@@ -435,6 +435,8 @@ describe('<Dashboard> in view mode', () => {
       actionFailed: 'L-action-failed',
       formFixFields: (count) => `L-fix ${count}`,
       formEditing: 'L-form-editing',
+      editFilters: 'L-edit-filters',
+      editFiltersFailed: 'L-edit-filters-failed',
     };
     const nothing = defineDataSource({
       id: 'nothing',

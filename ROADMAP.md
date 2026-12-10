@@ -76,7 +76,7 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [x] Filter bar above the grid that sets variables, with `initialVariables` and
       `onVariablesChange` (decisions 34, 35)
 - [x] Bind params to a dashboard's variables in the wizard
-- [ ] Declare and edit a dashboard's variables in edit mode (an "Edit filters" dialog), built
+- [x] Declare and edit a dashboard's variables in edit mode (an "Edit filters" dialog), built
       to its existing design. The owner chose a lazy chunk of its own for the dialog, loaded
       when "Edit filters" is opened, with its own size-limit entry of about 4.5 kB. The wizard
       chunk keeps its 8 kB budget (decision 72)
@@ -125,6 +125,11 @@ Worked through top to bottom. Each finished item ships in its own release.
 
 ## Later
 
+- Waiting on the owner: parts of the Edit filters design that didn't fit its 4.5 kB chunk
+  (decision 86). Move up and Move down on each card, help text under Name, how many widgets
+  read a filter in the "Removed" message, a visible hint at 50 filters, and the two date
+  inputs of a default as one labelled group. Together they take the chunk to about 4.9 kB,
+  so the owner chooses between a larger budget and leaving them out
 - Widgets that set variables: click a chart bar or select a table row to filter other widgets
 - Select options loaded from a data source, multi-select and dependent variables
 - Action buttons, row actions in tables, editing an existing record, inline-editable tables

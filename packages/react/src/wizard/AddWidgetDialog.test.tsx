@@ -360,7 +360,7 @@ describe('editing a widget', () => {
       dashboard: { ...saved, widgets: [{ id: 'sales', type: 'gauge', queries: [] }] },
     });
     expect(screen.getByRole('button', { name: 'Remove gauge' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit gauge' })).not.toBeInTheDocument();
   });
 });
 
