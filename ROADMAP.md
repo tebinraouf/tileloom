@@ -76,12 +76,19 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [x] Filter bar above the grid that sets variables, with `initialVariables` and
       `onVariablesChange` (decisions 34, 35)
 - [x] Bind params to a dashboard's variables in the wizard
-- [ ] Declare and edit a dashboard's variables in edit mode (an "Edit filters" dialog). Waiting
-      for the owner: built to its design, the dialog takes the wizard chunk to about 10.1 kB
-      against its 8 kB budget. The options are to raise that budget to about 10.5 kB, to give
-      the dialog its own lazy chunk with its own size-limit entry, or to design a smaller dialog
+- [ ] Declare and edit a dashboard's variables in edit mode (an "Edit filters" dialog), built
+      to its existing design. The owner chose a lazy chunk of its own for the dialog, loaded
+      when "Edit filters" is opened, with its own size-limit entry of about 4.5 kB. The wizard
+      chunk keeps its 8 kB budget (decision 72)
 - [x] Actions registry in core (decisions 37, 39, 40, 41): `inputSchema`, `run`, `invalidates`,
       `confirm` and `ActionError`
+- [ ] Patch release for the actions registry before the form tile builds on it: split
+      `ActionOutcome`'s shared `invalid`/`rejected` member in two so an if/else chain narrows,
+      move `runAction`'s destructuring of its options inside the `try` so a missing argument
+      resolves to `error`, return a copy of `invalidates` on success, and reflow the README's
+      Actions paragraph (decision 73)
+- [ ] The table in the Storybook data sources guide shows as raw pipe text. Rewrite it as a
+      list, as the actions guide does, without adding remark-gfm (decision 73)
 - [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
 - [ ] Host-supplied input components for generated forms (decision 42)
 - [x] Set the dashboard title and refresh interval from edit mode

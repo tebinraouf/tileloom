@@ -533,3 +533,13 @@ Decided on 2026-12-10, while building the actions registry (decisions 37, 39, 40
     and `validateDashboard` is untouched. The form tile decides how a widget names its action
     and its bound inputs. `invalidates` ids are not checked against the data source registry,
     because the two registries are independent and an id nothing reads does nothing.
+72. The owner settled decision 64: the "Edit filters" dialog gets a lazy chunk of its own,
+    loaded when the dialog is opened, with its own size-limit entry of about 4.5 kB. The
+    wizard chunk keeps its 8 kB budget, so someone who only adds widgets never downloads the
+    dialog. The owner also confirmed `@tileloom/core/actions` as the home for actions
+    (decision 65).
+73. Three things the review of the actions registry noted are fixed in a patch release before
+    the form tile depends on them: `ActionOutcome` narrows in an if/else chain, `runAction`
+    resolves to `error` when called without options, and the success outcome carries a copy
+    of `invalidates`. Guides in Storybook use lists where a Markdown table would go, because
+    this Storybook doesn't render tables in MDX and one table isn't worth a new dependency.
