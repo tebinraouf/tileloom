@@ -2,7 +2,9 @@
 
 ## One-time setup
 
-- [ ] Create the `tileloom` org on npm and add an `NPM_TOKEN` secret to the repo.
+- [x] Create the `tileloom` org on npm.
+- [ ] Add an `NPM_TOKEN` repository secret: an npm granular access token with read and write
+      access to the `@tileloom` scope (Settings → Secrets and variables → Actions → Secrets).
 - [ ] Set the repository variable `RELEASE_ENABLED` to `true`. Until then the release workflow
       is skipped and versions only appear on GitHub Releases.
 - [ ] Turn on private vulnerability reporting, Dependabot security updates, and secret
