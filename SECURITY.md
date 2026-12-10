@@ -24,6 +24,15 @@ rather stay anonymous.
   `insertAdjacentHTML`, so dashboard JSON and data source results are only ever rendered as text.
 - Dependabot opens update PRs weekly.
 
+## Verifying a release
+
+Each GitHub Release from 0.1.1 on carries the packed tarballs and a signed build provenance
+that says which commit and workflow run produced them. To check a tarball you downloaded:
+
+```sh
+gh attestation verify tileloom-core-0.1.1.tgz --repo tebinraouf/tileloom
+```
+
 ## Scope
 
 tileloom never fetches data or stores anything itself; the host app supplies data sources and

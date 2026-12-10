@@ -28,7 +28,9 @@ Releases are cut straight on `main`, with no "Version packages" pull request
 4. Push the changes and the release commit to `main` together, so the release workflow never
    sees pending changesets.
 5. The release workflow tags the release commit `vX.Y.Z` and creates its GitHub Release with
-   the notes from `scripts/release-notes.mjs`. Check that it ran.
+   the notes from `scripts/release-notes.mjs`. It attaches the three packed tarballs and
+   `tileloom-X.Y.Z.intoto.jsonl`, their signed SLSA build provenance. Check that it ran and
+   that the release lists four files.
 6. Once `RELEASE_ENABLED` is `true`, the release workflow publishes the new version to npm with
    provenance. Check that its run passed.
    To publish without a new push (say, right after turning publishing on), start the Release

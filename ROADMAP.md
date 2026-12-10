@@ -68,7 +68,7 @@ Worked through top to bottom. Each finished item ships in its own release.
 
 - [x] Property-based tests with fast-check for core: dashboard validation and migrations,
       layout placement, context bindings (OpenSSF Scorecard counts these as fuzzing)
-- [ ] Attach the packed tarballs to each GitHub Release with SLSA build provenance
+- [x] Attach the packed tarballs to each GitHub Release with SLSA build provenance
       (`actions/attest-build-provenance`), so Scorecard's Signed-Releases check passes
 - [ ] Set the dashboard title and refresh interval from edit mode
 - [ ] Duplicate a widget in edit mode
