@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     branches: [main]
+  # Lets a maintainer publish the current version again from the Actions tab, for example right
+  # after turning on RELEASE_ENABLED.
+  workflow_dispatch:
 
 concurrency: release-${{ github.ref }}
 

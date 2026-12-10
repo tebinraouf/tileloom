@@ -31,6 +31,8 @@ Releases are cut straight on `main`, with no "Version packages" pull request
    the notes from `scripts/release-notes.mjs`. Check that it ran.
 6. Once `RELEASE_ENABLED` is `true`, the release workflow publishes the new version to npm with
    provenance. Check that its run passed.
+   To publish without a new push (say, right after turning publishing on), start the Release
+   workflow from the Actions tab with "Run workflow".
 
 ## Before the first npm publish
 
