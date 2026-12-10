@@ -13,12 +13,24 @@ if (typeof registerHooks !== 'function') {
 
 const require18 = createRequire(import.meta.url);
 
+// Node 24 and newer run these hooks for `require.resolve` too, so the lookup below comes back
+// here. While it is under way the request goes on to Node's own resolver.
+let resolving = false;
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier !== 'react' && specifier !== 'react-dom' && !/^react(-dom)?\//.test(specifier)) {
+    if (
+      resolving ||
+      (specifier !== 'react' && specifier !== 'react-dom' && !/^react(-dom)?\//.test(specifier))
+    ) {
       return nextResolve(specifier, context);
     }
-    // The file itself, not a new starting folder: a CommonJS `require` ignores the latter.
-    return { url: pathToFileURL(require18.resolve(specifier)).href, shortCircuit: true };
+    resolving = true;
+    try {
+      // The file itself, not a new starting folder: a CommonJS `require` ignores the latter.
+      return { url: pathToFileURL(require18.resolve(specifier)).href, shortCircuit: true };
+    } finally {
+      resolving = false;
+    }
   },
 });
