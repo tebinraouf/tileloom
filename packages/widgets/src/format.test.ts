@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeFrom, formatRatio, formatValue } from './format';
+import { changeFrom, formatDate, formatRatio, formatValue } from './format';
 
 const en = { locale: 'en-US' };
 
@@ -48,5 +48,16 @@ describe('formatRatio', () => {
     expect(formatRatio(0.125, 'en-US')).toBe('+12.5%');
     expect(formatRatio(-0.03, 'en-US')).toBe('-3%');
     expect(formatRatio(0, 'en-US')).toBe('0%');
+  });
+});
+
+describe('formatDate', () => {
+  it('shows a midnight-UTC date as that calendar day in any time zone', () => {
+    expect(formatDate(new Date('2026-01-01'), 'en-US')).toBe('Jan 1, 2026');
+    expect(formatDate(new Date(Date.UTC(2026, 11, 31)), 'en-US')).toBe('Dec 31, 2026');
+  });
+
+  it('shows other moments with their time', () => {
+    expect(formatDate(new Date(2026, 2, 2, 14, 30), 'en-US')).toBe('Mar 2, 2026, 2:30 PM');
   });
 });

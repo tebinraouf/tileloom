@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import * as z from 'zod';
 import type { SeriesResult } from '@tileloom/react';
-import { formatValue, type FormatOptions } from '../format';
+import { formatDate, formatValue, type FormatOptions } from '../format';
 import { DataTable } from './DataTable';
 import { EChart } from './EChart';
 import { toTime, xFor, type XValue } from './series';
@@ -78,12 +78,7 @@ export function formatX(result: SeriesResult, value: XValue, locale: string | un
   if (result.x.type !== 'date') return String(value);
   const time = toTime(value);
   if (Number.isNaN(time)) return String(value);
-  const date = new Date(time);
-  const hasTime = date.getHours() + date.getMinutes() + date.getSeconds() > 0;
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    ...(hasTime && { timeStyle: 'short' }),
-  }).format(date);
+  return formatDate(new Date(time), locale);
 }
 
 /** The option parts every chart shares: colors, font, grid, legend and tooltip. */

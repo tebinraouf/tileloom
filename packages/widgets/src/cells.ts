@@ -1,5 +1,5 @@
 import type { CellValue, Column } from '@tileloom/react';
-import { formatValue } from './format';
+import { formatDate, formatValue } from './format';
 
 /** Text for table and list cells. */
 export interface TableLabels {
@@ -47,11 +47,7 @@ export function formatCell(
     case 'date': {
       const date = toDate(value);
       if (!date) return String(value);
-      const hasTime = date.getHours() + date.getMinutes() + date.getSeconds() > 0;
-      return new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        ...(hasTime && { timeStyle: 'short' }),
-      }).format(date);
+      return formatDate(date, locale);
     }
     default:
       return String(value);

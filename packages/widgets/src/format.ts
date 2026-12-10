@@ -79,3 +79,20 @@ export function formatRatio(ratio: number, locale?: string): string {
     maximumFractionDigits: 1,
   }).format(ratio);
 }
+
+/**
+ * Formats a date for display. A date at midnight UTC is taken as a calendar day (what
+ * `2026-01-01` parses to) and shown as that day everywhere; any other moment is shown with its
+ * time in the viewer's time zone.
+ */
+export function formatDate(date: Date, locale?: string): string {
+  const dateOnly =
+    date.getUTCHours() + date.getUTCMinutes() + date.getUTCSeconds() + date.getUTCMilliseconds() ===
+    0;
+  return new Intl.DateTimeFormat(
+    locale,
+    dateOnly
+      ? { dateStyle: 'medium', timeZone: 'UTC' }
+      : { dateStyle: 'medium', timeStyle: 'short' },
+  ).format(date);
+}
