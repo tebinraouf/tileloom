@@ -545,7 +545,8 @@ Decided on 2026-12-10, while building the actions registry (decisions 37, 39, 40
     assignable to each other, and a non-array `invalidates` on an action that skipped the
     registry gives `[]`, because throwing after `run` had written would invite a second write.
     Guides in Storybook use lists where a Markdown table would go, because this Storybook
-    doesn't render tables in MDX and one table isn't worth a new dependency.
+    doesn't render tables in MDX and one table isn't worth a new dependency. The data sources
+    and variables guides were converted the same way.
 
 ## The form tile
 

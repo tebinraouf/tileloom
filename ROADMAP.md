@@ -88,8 +88,8 @@ Worked through top to bottom. Each finished item ships in its own release.
       resolves to `error`, return a copy of `invalidates` on success, and reflow the README's
       Actions paragraph (decision 73). The form tile reached main first, in v0.7.0, on a run
       that started before this item was added, so this patch also updates `FormTile.tsx`
-- [ ] The table in the Storybook data sources guide shows as raw pipe text. Rewrite it as a
-      list, as the actions guide does, without adding remark-gfm (decision 73)
+- [x] The tables in the Storybook data sources and variables guides show as raw pipe text.
+      Rewrite them as lists, as the actions guide does, without adding remark-gfm (decision 73)
 - [x] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
 - [ ] Host-supplied input components for generated forms (decision 42)
 - [ ] Form tile loose ends found in review: a run that finishes after edit mode starts leaves

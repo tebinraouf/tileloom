@@ -65,19 +65,20 @@ const dashboard: DashboardJson = {
 `variables` is an optional list at the top level of the dashboard, 50 at most. Its order is the
 order the filter bar shows them in.
 
-| Field     | Notes                                                                                   |
-| --------- | --------------------------------------------------------------------------------------- |
-| `name`    | Starts with a letter, then letters, digits or underscores, up to 64 characters. Unique. |
-| `type`    | `'text'`, `'number'`, `'select'` or `'dateRange'`.                                      |
-| `label`   | Optional. What viewers see; the name is used without it.                                |
-| `default` | Optional. The starting value, of the type's shape.                                      |
+Each variable has these fields:
 
-| Type        | Value                                      | Without a default |
-| ----------- | ------------------------------------------ | ----------------- |
-| `text`      | a string                                   | starts as `''`    |
-| `number`    | a finite number                            | has no value      |
-| `select`    | the `value` of one of its options          | has no value      |
-| `dateRange` | `{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }` | has no value      |
+- `name`: starts with a letter, then letters, digits or underscores, up to 64 characters.
+  Unique in the dashboard.
+- `type`: `'text'`, `'number'`, `'select'` or `'dateRange'`.
+- `label`: optional. What viewers see. The name is used without it.
+- `default`: optional. The starting value, of the type's shape.
+
+The type decides what a value looks like:
+
+- `text`: a string. Without a default it starts as `''`.
+- `number`: a finite number. Without a default it has no value.
+- `select`: the `value` of one of its options. Without a default it has no value.
+- `dateRange`: `{ from, to }`, both written `'YYYY-MM-DD'`. Without a default it has no value.
 
 A select also needs `options`: 1 to 200 of `{ value, label? }` with unique, non-empty values.
 
@@ -190,12 +191,15 @@ never runs them as code, HTML or CSS.
 `<Dashboard>` renders the bar between its toolbar and the grid whenever the dashboard declares
 at least one variable. It stays in place, and keeps working, in edit mode.
 
-| Type        | Control                         | When a change applies                              |
-| ----------- | ------------------------------- | -------------------------------------------------- |
-| `text`      | a text input                    | 400 ms after the last keystroke, on Enter, on blur |
-| `number`    | a number input                  | the same                                           |
-| `select`    | a native select                 | at once                                            |
-| `dateRange` | two native date inputs, from/to | the same as text, once both ends are filled        |
+Each type gets its own control:
+
+- `text`: a text input. A change applies 400 ms after the last keystroke, on Enter and on blur.
+- `number`: a number input. A change applies when a text change does.
+- `select`: a native select. A change applies at once.
+- `dateRange`: two native date inputs, from and to. A change applies when a text change does,
+  once both ends are filled.
+
+How the bar behaves:
 
 - When a change applies, the tiles bound to that variable refetch. They keep showing their
   previous data, with the refresh button spinning, until the new data arrives. Other tiles are

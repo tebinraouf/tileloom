@@ -30,7 +30,11 @@ export const revenue = defineDataSource({
 });
 ```
 
-Pass every data source to the dashboard: `<Dashboard dataSources={[revenue, orders]} … />`.
+Pass every data source to the dashboard:
+
+```tsx
+<Dashboard dataSources={[revenue, orders]} … />
+```
 
 ## What a query returns
 
@@ -38,11 +42,13 @@ Pass every data source to the dashboard: `<Dashboard dataSources={[revenue, orde
 `query` returns it. Widgets list the shapes each input accepts, so the wizard only offers data
 sources that fit.
 
-| Shape    | Looks like                                                     | Used by          |
-| -------- | -------------------------------------------------------------- | ---------------- |
-| `scalar` | `{ value, previous?, unit?, label? }`                          | KPI card         |
-| `series` | `{ x: { type }, series: [{ key, label?, points: [[x, y]] }] }` | Line, bar charts |
-| `table`  | `{ columns: [{ key, label?, type }], rows: [{ … }] }`          | Table, list      |
+- `scalar`: a single value. An object with `value` and, optionally, `previous`, `unit` and
+  `label`. The KPI card takes it.
+- `series`: one or more runs of points. An object with `x`, which is `{ type }`, and `series`, a
+  list of `{ key, label?, points }`, where `points` is a list of `[x, y]` pairs. The line and
+  bar charts take it.
+- `table`: columns and rows. An object with `columns`, a list of `{ key, label?, type }`, and
+  `rows`, a list of objects, one per row. The table and the list take it.
 
 Dates can be `Date` objects, ISO 8601 strings or epoch milliseconds. A `null` scalar value, a
 table with no rows or series without a single non-null point count as empty, and the tile shows
