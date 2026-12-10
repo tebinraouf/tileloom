@@ -1,5 +1,12 @@
 # @tileloom/core
 
+## 0.8.2
+
+### Patch Changes
+
+- 1548d4e: The Storybook guides for data sources and dashboard variables showed four tables as raw pipe
+  text. They are lists now, like the one in the actions guide. No code changed.
+
 ## 0.8.1
 
 ### Patch Changes

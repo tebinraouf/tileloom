@@ -1,5 +1,12 @@
 # @tileloom/react
 
+## 0.8.2
+
+### Patch Changes
+
+- Updated dependencies [1548d4e]
+  - @tileloom/core@0.8.2
+
 ## 0.8.1
 
 ### Patch Changes
