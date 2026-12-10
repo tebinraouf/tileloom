@@ -1,5 +1,12 @@
 # @tileloom/react
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [822e48d]
+  - @tileloom/core@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes
