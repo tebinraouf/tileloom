@@ -11,9 +11,11 @@ type and a data source, configure it, and drag it into place on a grid.
 Your app stays in charge of data and storage. You register the data sources and decide where
 dashboards are saved; tileloom never makes a network request or writes to storage itself.
 
-> **Status:** early and moving fast. Versions are tagged on
-> [GitHub Releases](https://github.com/tebinraouf/tileloom/releases); npm publishing starts once
-> the npm org is set up. See the [roadmap](ROADMAP.md) for what's next.
+> **Status:** early and moving fast. The packages are on npm as
+> [`@tileloom/core`](https://www.npmjs.com/package/@tileloom/core),
+> [`@tileloom/react`](https://www.npmjs.com/package/@tileloom/react) and
+> [`@tileloom/widgets`](https://www.npmjs.com/package/@tileloom/widgets), each published with
+> provenance. See the [roadmap](ROADMAP.md) for what's next.
 
 ## Goals
 
@@ -70,8 +72,6 @@ Development tooling: [pnpm](https://pnpm.io), [TypeScript](https://www.typescrip
 [Are the Types Wrong?](https://arethetypeswrong.github.io).
 
 ## Quickstart
-
-tileloom isn't on npm yet. Once it is:
 
 ```sh
 npm install @tileloom/react @tileloom/widgets zod

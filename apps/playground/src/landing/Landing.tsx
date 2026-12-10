@@ -17,13 +17,12 @@ const STEPS: {
 }[] = [
   {
     title: 'Install',
-    status: 'planned',
+    status: 'today',
     label: 'terminal',
     code: `npm install @tileloom/react @tileloom/widgets zod`,
     note: (
       <>
-        Not on npm yet: 0.1.0 is being built in the open. Then add{' '}
-        <code>import '@tileloom/react/styles.css'</code> once, anywhere in your app.
+        Then add <code>import '@tileloom/react/styles.css'</code> once, anywhere in your app.
       </>
     ),
   },

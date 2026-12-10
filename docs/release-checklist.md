@@ -36,11 +36,14 @@ Releases are cut straight on `main`, with no "Version packages" pull request
    To publish without a new push (say, right after turning publishing on), start the Release
    workflow from the Actions tab with "Run workflow".
 
-## Before the first npm publish
+## After the first npm publish
+
+0.1.1 was the first version on npm (2026-12-10). All three packages install from the registry,
+load as both ESM and CommonJS, and pass `npm audit signatures`.
 
 - [ ] Install `@tileloom/react` and `@tileloom/widgets` from npm in a new app and run the
       README quickstart.
-- [ ] Change the README's status note and install instructions to say the packages are on npm.
+- [x] Change the README's status note and install instructions to say the packages are on npm.
 
 A dry run of 0.1.0 on 2026-12-09 checked that the packed `package.json` files replace
 `workspace:` ranges with real versions, each package ships only `dist`, and the tarballs
