@@ -9,10 +9,9 @@ on:
 
 concurrency: release-${{ github.ref }}
 
+# Read-only by default; each job asks for the writes it needs.
 permissions:
-  contents: write
-  pull-requests: write
-  id-token: write # npm provenance
+  contents: read
 
 jobs:
   # Tags each new version and creates its GitHub Release, whether or not npm publishing is on.
@@ -43,6 +42,10 @@ jobs:
     # RELEASE_ENABLED to "true" (Settings → Secrets and variables → Actions → Variables).
     if: vars.RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the per-package git tags
+      pull-requests: write # open a "Version packages" PR if a push brings pending changesets
+      id-token: write # npm provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
