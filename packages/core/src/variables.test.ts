@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bindVariable, type Params } from './bindings';
 import {
   createDashboard,
+  isVariableValue,
   validateDashboard,
   variableDefaults,
   type Dashboard,
@@ -364,5 +365,76 @@ describe('variableDefaults', () => {
     expect(Object.hasOwn(values, 'constructor')).toBe(true);
     expect(values).toEqual({ constructor: 'x', toString: 1 });
     expect(Object.getPrototypeOf(values)).toBe(Object.prototype);
+  });
+});
+
+describe('isVariableValue', () => {
+  const [text, number, select, range] = all as [
+    DashboardVariable,
+    DashboardVariable,
+    DashboardVariable,
+    DashboardVariable,
+  ];
+
+  it('takes any string for a text variable, the empty one included', () => {
+    expect(isVariableValue(text, '')).toBe(true);
+    expect(isVariableValue(text, ' tea ')).toBe(true);
+    for (const value of [1, null, undefined, {}, ['tea']]) {
+      expect(isVariableValue(text, value)).toBe(false);
+    }
+  });
+
+  it('takes a finite number for a number variable, and no numeric string', () => {
+    for (const value of [0, -1.5, 1e21]) expect(isVariableValue(number, value)).toBe(true);
+    for (const value of ['5', NaN, Infinity, -Infinity, null, undefined, [5], {}]) {
+      expect(isVariableValue(number, value)).toBe(false);
+    }
+  });
+
+  it("takes the value of one of a select's options, not its label", () => {
+    expect(isVariableValue(select, 'north')).toBe(true);
+    expect(isVariableValue(select, 'south')).toBe(true);
+    for (const value of ['North', 'west', '', 0, null, undefined, { value: 'north' }]) {
+      expect(isVariableValue(select, value)).toBe(false);
+    }
+  });
+
+  it('takes a date range of two real dates in order', () => {
+    expect(isVariableValue(range, { from: '2026-01-01', to: '2026-01-01' })).toBe(true);
+    expect(isVariableValue(range, { from: '2024-02-29', to: '2026-12-31', note: 'kept' })).toBe(
+      true,
+    );
+    for (const value of [
+      { from: '2026-02-01', to: '2026-01-31' },
+      { from: '2026-02-30', to: '2026-03-01' },
+      { from: '2026-1-1', to: '2026-01-02' },
+      { from: '2026-01-01T00:00:00Z', to: '2026-01-02' },
+      { from: '2026-01-01' },
+      { to: '2026-01-01' },
+      { from: 20260101, to: 20260102 },
+      ['2026-01-01', '2026-01-02'],
+      '2026-01-01',
+      7,
+      null,
+      undefined,
+    ]) {
+      expect(isVariableValue(range, value)).toBe(false);
+    }
+  });
+
+  it('reads the ends of a date range as own properties only', () => {
+    const inherited = Object.create({ from: '2026-01-01', to: '2026-01-02' }) as unknown;
+    expect(isVariableValue(range, inherited)).toBe(false);
+    expect(isVariableValue(range, Object.assign(Object.create(null), range.default))).toBe(true);
+  });
+
+  it('agrees with validateDashboard about what a default may be', () => {
+    const candidates = ['north', '', 5, NaN, null, { from: '2026-01-01', to: '2026-01-02' }, []];
+    for (const variable of all) {
+      for (const value of candidates) {
+        const ok = errorsOf([{ ...variable, default: value }]).length === 0;
+        expect(ok).toBe(isVariableValue(variable, value));
+      }
+    }
   });
 });

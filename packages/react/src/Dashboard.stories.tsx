@@ -176,66 +176,154 @@ export const Empty = meta.story({
   args: { dashboard: { version: 2, layout: { lg: [] }, widgets: [] } },
 });
 
+const orders = defineDataSource({
+  id: 'orders',
+  name: 'Orders',
+  returns: 'scalar',
+  paramsSchema: z.object({
+    search: z.string(),
+    minTotal: z.number().nullable(),
+    region: z.string(),
+    period: z.object({ from: z.string(), to: z.string() }).nullable(),
+  }),
+  async query({ search, minTotal, region, period }, { signal }) {
+    await wait(500, signal);
+    // Made-up arithmetic, so that every filter visibly changes the number.
+    const days = period ? (Date.parse(period.to) - Date.parse(period.from)) / 86_400_000 + 1 : 365;
+    const perDay = region === 'eu' ? 31 : 44;
+    return { value: Math.round((days * perDay) / (1 + search.length + (minTotal ?? 0) / 100)) };
+  },
+});
+
+const filtered: DashboardJson = {
+  version: 2,
+  title: 'Orders',
+  variables: [
+    { name: 'search', type: 'text', label: 'Search' },
+    { name: 'minTotal', type: 'number', label: 'Minimum total' },
+    {
+      name: 'region',
+      type: 'select',
+      label: 'Region',
+      default: 'eu',
+      options: [
+        { value: 'eu', label: 'Europe' },
+        { value: 'us', label: 'United States' },
+      ],
+    },
+    {
+      name: 'compareRegion',
+      type: 'select',
+      label: 'Region to compare',
+      options: [{ value: 'eu' }, { value: 'us' }],
+    },
+    {
+      name: 'period',
+      type: 'dateRange',
+      label: 'Period',
+      default: { from: '2026-11-01', to: '2026-11-30' },
+    },
+  ],
+  layout: {
+    lg: [
+      { i: 'orders', x: 0, y: 0, w: 4, h: 3 },
+      { i: 'revenue', x: 4, y: 0, w: 4, h: 3 },
+      { i: 'compare', x: 8, y: 0, w: 4, h: 3 },
+    ],
+  },
+  widgets: [
+    {
+      id: 'orders',
+      type: 'number',
+      title: 'Orders (every filter)',
+      queries: [
+        {
+          slot: 'value',
+          dataSourceId: 'orders',
+          params: {
+            search: bindVariable('search'),
+            minTotal: bindVariable('minTotal', null),
+            region: bindVariable('region'),
+            period: bindVariable('period'),
+          },
+        },
+      ],
+    },
+    {
+      id: 'revenue',
+      type: 'number',
+      title: 'Revenue (Region)',
+      options: { prefix: '$' },
+      queries: [
+        { slot: 'value', dataSourceId: 'revenue', params: { region: bindVariable('region') } },
+      ],
+    },
+    {
+      id: 'compare',
+      type: 'number',
+      title: 'Revenue (Region to compare)',
+      options: { prefix: '$' },
+      queries: [
+        {
+          slot: 'value',
+          dataSourceId: 'revenue',
+          params: { region: bindVariable('compareRegion') },
+        },
+      ],
+    },
+  ],
+};
+
 /**
- * Params bound to dashboard variables with `$var`. There is no filter bar yet, so each variable
- * has its declared default: the first tile loads the EU figure, and the second waits because
- * its variable has no default.
+ * The filter bar: one control for each of the dashboard's variables, of all four types. Typed
+ * input applies after a short pause, on Enter or when focus leaves the field, and a select
+ * applies at once. The third tile waits until Region to compare has a value, because that
+ * variable has no default. Reset filters puts every variable back to its default.
  */
 export const Variables = meta.story({
   args: {
     context: {},
-    dashboard: {
-      version: 2,
-      title: 'Variables',
-      variables: [
-        {
-          name: 'region',
-          type: 'select',
-          label: 'Region',
-          default: 'eu',
-          options: [
-            { value: 'eu', label: 'Europe' },
-            { value: 'us', label: 'United States' },
-          ],
-        },
-        {
-          name: 'compareRegion',
-          type: 'select',
-          label: 'Region to compare',
-          options: [{ value: 'eu' }, { value: 'us' }],
-        },
-      ],
-      layout: {
-        lg: [
-          { i: 'revenue', x: 0, y: 0, w: 4, h: 3 },
-          { i: 'compare', x: 4, y: 0, w: 4, h: 3 },
-        ],
-      },
-      widgets: [
-        {
-          id: 'revenue',
-          type: 'number',
-          title: 'Revenue (Region variable)',
-          options: { prefix: '$' },
-          queries: [
-            { slot: 'value', dataSourceId: 'revenue', params: { region: bindVariable('region') } },
-          ],
-        },
-        {
-          id: 'compare',
-          type: 'number',
-          title: 'Revenue (no value yet)',
-          options: { prefix: '$' },
-          queries: [
-            {
-              slot: 'value',
-              dataSourceId: 'revenue',
-              params: { region: bindVariable('compareRegion') },
-            },
-          ],
-        },
-      ],
+    dataSources: [revenue, orders],
+    dashboard: filtered,
+    onVariablesChange: fn(),
+  },
+});
+
+/**
+ * `initialVariables` sets the starting values, as a host would after reading them from the URL.
+ * Region starts on United States and Minimum total on 250. The period given here ends before it
+ * starts, so it is ignored and Period keeps its default, and `plan` isn't a variable of this
+ * dashboard, so it is ignored too.
+ */
+export const InitialVariables = meta.story({
+  args: {
+    context: {},
+    dataSources: [revenue, orders],
+    dashboard: filtered,
+    initialVariables: {
+      region: 'us',
+      minTotal: 250,
+      period: { from: '2026-12-31', to: '2026-12-01' },
+      plan: 'team',
     },
+    onVariablesChange: fn(),
+  },
+});
+
+/**
+ * The filter bar stays in place and keeps working in edit mode, so a widget can be checked
+ * against other values while it is being arranged. Changing a filter isn't an edit: it adds no
+ * undo step and nothing to what Save passes on.
+ */
+export const VariablesWhileEditing = meta.story({
+  args: {
+    context: {},
+    dataSources: [revenue, orders],
+    dashboard: filtered,
+    defaultMode: 'edit',
+    onSave: fn(),
+    onChange: fn(),
+    onVariablesChange: fn(),
   },
 });
 

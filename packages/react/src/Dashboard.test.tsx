@@ -396,6 +396,17 @@ describe('<Dashboard> in view mode', () => {
       autoRefreshOff: 'L-off',
       autoRefreshEvery: (seconds) => `L-every ${seconds}`,
       dashboardSettingsUpdated: 'L-settings-updated',
+      filters: 'L-filters',
+      resetFilters: 'L-reset-filters',
+      filtersReset: 'L-filters-reset',
+      filterApplied: (label) => `L-applied ${label}`,
+      filterInvalid: (label, message) => `L-invalid ${label} ${message}`,
+      filterChoose: 'L-choose',
+      filterDateFrom: (label) => `L-from ${label}`,
+      filterDateTo: (label) => `L-to ${label}`,
+      filterDateSeparator: 'L-between',
+      filterDateOrder: 'L-date-order',
+      filterDateIncomplete: 'L-date-incomplete',
     };
     const nothing = defineDataSource({
       id: 'nothing',
@@ -404,24 +415,39 @@ describe('<Dashboard> in view mode', () => {
       query: async () => ({ value: null }),
     });
     const { container } = renderDashboard(
-      dashboardWith([
-        {
-          id: 'a',
-          type: 'kpi',
-          title: 'A',
-          queries: [{ slot: 'primary', dataSourceId: 'nothing' }],
-        },
-        { id: 'b', type: 'kpi', title: 'B', queries: [{ slot: 'primary', dataSourceId: 'gone' }] },
-        {
-          id: 'c',
-          type: 'kpi',
-          title: 'C',
-          queries: [{ slot: 'primary', dataSourceId: 'nothing', params: { x: bind('x') } }],
-        },
-        { id: 'd', type: 'kpi', title: 'D', options: { prefix: 1 }, queries: [] },
-        { id: 'e', type: 'gauge', title: 'E', queries: [] },
-      ]),
+      {
+        ...dashboardWith([
+          {
+            id: 'a',
+            type: 'kpi',
+            title: 'A',
+            queries: [{ slot: 'primary', dataSourceId: 'nothing' }],
+          },
+          {
+            id: 'b',
+            type: 'kpi',
+            title: 'B',
+            queries: [{ slot: 'primary', dataSourceId: 'gone' }],
+          },
+          {
+            id: 'c',
+            type: 'kpi',
+            title: 'C',
+            queries: [{ slot: 'primary', dataSourceId: 'nothing', params: { x: bind('x') } }],
+          },
+          { id: 'd', type: 'kpi', title: 'D', options: { prefix: 1 }, queries: [] },
+          { id: 'e', type: 'gauge', title: 'E', queries: [] },
+        ]),
+        version: 2,
+        variables: [
+          { name: 'pick', type: 'select', options: [{ value: 'one' }] },
+          { name: 'days', type: 'dateRange' },
+        ],
+      },
       { dataSources: [nothing], labels },
+    );
+    expect(screen.getByRole('group', { name: 'L-filters' })).toHaveTextContent(
+      'pickL-chooseonedaysL-betweenL-reset-filters',
     );
     expect(await screen.findByText('L-empty')).toBeInTheDocument();
     expect(await screen.findByText('L-source gone')).toBeInTheDocument();

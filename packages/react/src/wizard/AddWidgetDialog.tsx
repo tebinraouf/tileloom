@@ -13,9 +13,9 @@ import {
 } from '@tileloom/core';
 import { bindableKeys, describeFields, type FormField } from '@tileloom/core/forms';
 import { useDashboardContext } from '../dashboard-context';
-import { buttonClass, cn } from '../lib/utils';
+import { buttonClass, cn, inputClass } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
-import { FieldInput, inputClass } from './FieldInput';
+import { FieldInput } from './FieldInput';
 import { checkValue, collect, initialValue, rawValue } from './form-values';
 import { ModalDialog } from './ModalDialog';
 

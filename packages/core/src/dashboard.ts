@@ -189,6 +189,27 @@ const isDate = (value: unknown): value is string => {
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 };
 
+/** True when `value` is one this variable can hold: what its `default` may be. */
+export function isVariableValue(
+  variable: DashboardVariable,
+  value: unknown,
+): value is VariableValue {
+  const { type } = variable;
+  if (type === 'text') return typeof value === 'string';
+  if (type === 'number') return Number.isFinite(value);
+  if (type === 'select') return variable.options.some((option) => option.value === value);
+  // Own properties only, so nothing inherited passes for a date.
+  const range = value as DateRange;
+  return (
+    value != null &&
+    Object.hasOwn(range, 'from') &&
+    Object.hasOwn(range, 'to') &&
+    isDate(range.from) &&
+    isDate(range.to) &&
+    range.from <= range.to
+  );
+}
+
 function variableErrors(variables: readonly DashboardVariable[]): DashboardIssue[] {
   const errors = duplicateIssues(
     variables.map((variable) => variable.name),
@@ -201,8 +222,6 @@ function variableErrors(variables: readonly DashboardVariable[]): DashboardIssue
   variables.forEach((variable, index) => {
     const at = `variables[${index}]`;
     const { name, type } = variable;
-    const value: unknown = variable.default;
-    const range = value as Partial<DateRange> | null;
     const add = (path: string, message: string) => errors.push({ path: at + path, message });
     if (!/^[A-Za-z]\w{0,63}$/.test(name)) {
       add(
@@ -221,22 +240,16 @@ function variableErrors(variables: readonly DashboardVariable[]): DashboardIssue
         add('.options', 'A select variable needs between 1 and 200 options.');
       }
       errors.push(...duplicateIssues(values, `${at}.options`, 'option value'));
-      if (value !== undefined && !values.includes(value as string)) {
-        add('.default', 'The default must be the value of one of the options.');
-      }
-    } else if (value === undefined) {
-      // No default: a text variable starts empty and the others start unset.
-    } else if (type === 'dateRange') {
-      if (!range || !isDate(range.from) || !isDate(range.to) || range.from > range.to) {
-        add(
-          '.default',
-          'A date range default must be { "from", "to" } with real YYYY-MM-DD dates and "from" on or before "to".',
-        );
-      }
-    } else if (type === 'text' ? typeof value !== 'string' : !Number.isFinite(value)) {
+    }
+    // No default: a text variable starts empty and the others start unset.
+    if (variable.default !== undefined && !isVariableValue(variable, variable.default)) {
       add(
         '.default',
-        `The default of a ${type} variable must be a ${type === 'text' ? 'string' : 'number'}.`,
+        type === 'select'
+          ? 'The default must be the value of one of the options.'
+          : type === 'dateRange'
+            ? 'A date range default must be { "from", "to" } with real YYYY-MM-DD dates and "from" on or before "to".'
+            : `The default of a ${type} variable must be a ${type === 'text' ? 'string' : 'number'}.`,
       );
     }
   });

@@ -202,6 +202,11 @@ type VariableValue = string | number | DateRange;
 - A select takes 1 to 200 options with unique, non-empty values, and its default is one of them.
 - `variableDefaults(variables?)` returns the starting values by name: each default, `''` for a
   text variable without one, and nothing for the others.
+- `isVariableValue(variable, value)` is true when `value` is one the variable can hold, which
+  is also what its `default` may be: a string for text, a finite number for a number, an
+  option's `value` for a select, and for a date range an object with its own `from` and `to`,
+  both real `YYYY-MM-DD` dates, `from` on or before `to`. Nothing is converted. `<Dashboard>`
+  uses it to check `initialVariables` and what a viewer types into the filter bar.
 
 `validateDashboard(input, { widgetTypes?, dataSources? })` returns
 `{ ok: true, dashboard, warnings }` or `{ ok: false, errors, warnings }`. Each issue is

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { skipToken, useQueries } from '@tanstack/react-query';
 import {
   executeQuery,
@@ -52,8 +53,16 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
     return { query, source, resolved };
   });
 
+  // The last data of each query, by position, slot and data source. When a filter or context
+  // change gives a query a new key, the tile keeps showing this, marked as refreshing, instead
+  // of going back to "Loading". TanStack's own keepPreviousData can't do it here: useQueries
+  // starts a new observer for a new key, and that observer has no previous data.
+  const previous = useRef(new Map<string, unknown>());
+  const slotKey = (index: number) =>
+    `${index}:${plans[index]!.query.slot}:${plans[index]!.query.dataSourceId}`;
+
   const results = useQueries({
-    queries: plans.map(({ query, source, resolved }) => ({
+    queries: plans.map(({ query, source, resolved }, index) => ({
       queryKey: ['tileloom', query.dataSourceId, resolved.ok ? resolved.params : null] as const,
       queryFn:
         source && resolved.ok
@@ -68,7 +77,17 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
               })
           : skipToken,
       refetchInterval: interval ? Math.min(interval * 1000, MAX_TIMER_DELAY_MS) : false,
+      placeholderData: () => previous.current.get(slotKey(index)),
     })),
+  });
+
+  useEffect(() => {
+    const next = new Map<string, unknown>();
+    results.forEach((result, index) => {
+      const data = result.isPlaceholderData ? previous.current.get(slotKey(index)) : result.data;
+      if (data !== undefined) next.set(slotKey(index), data);
+    });
+    previous.current = next;
   });
 
   const refetch = () => {

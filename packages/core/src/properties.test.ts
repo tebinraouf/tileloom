@@ -10,6 +10,7 @@ import {
 } from './bindings';
 import {
   BREAKPOINTS,
+  isVariableValue,
   validateDashboard,
   variableDefaults,
   type Dashboard,
@@ -286,6 +287,25 @@ describe('dashboard variables', () => {
           const expected = entry.default ?? (entry.type === 'text' ? '' : undefined);
           expect(Object.hasOwn(values, entry.name)).toBe(expected !== undefined);
           expect(values[entry.name]).toEqual(expected);
+        }
+      }),
+    );
+  });
+
+  it('isVariableValue never throws and accepts exactly what a default may be', () => {
+    fc.assert(
+      fc.property(variables, fc.anything(), (list, value) => {
+        for (const entry of list) {
+          const accepted = isVariableValue(entry, value);
+          // A default of `undefined` means "no default", which is always allowed.
+          if (value !== undefined) {
+            const result = validateDashboard({
+              ...empty,
+              variables: [{ ...entry, default: value }],
+            });
+            expect(result.ok).toBe(accepted);
+          }
+          if (entry.default !== undefined) expect(isVariableValue(entry, entry.default)).toBe(true);
         }
       }),
     );

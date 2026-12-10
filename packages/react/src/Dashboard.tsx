@@ -32,21 +32,24 @@ import {
   replaceWidget,
   updateDashboardSettings,
   updateLayout,
-  variableDefaults,
   type AnyDataSource,
   type Breakpoint,
   type Dashboard as DashboardJson,
   type DashboardLayout,
   type DashboardSettings,
+  type DashboardVariable,
+  type VariableValue,
   type WidgetInstance,
   type WidgetSize,
 } from '@tileloom/core';
 import { AlertTriangle, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
+import { FilterBar } from './FilterBar';
 import { nudgeLayout, type Nudge } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
+import { sameValue, seedValues, valueOf, variableValues } from './variable-values';
 import { WidgetTile } from './WidgetTile';
 import type { NewWidget } from './wizard/AddWidgetDialog';
 
@@ -94,6 +97,17 @@ export interface DashboardProps {
   onSave?: (dashboard: DashboardJson) => void | Promise<void>;
   /** Called with the draft after every edit, for apps that autosave. */
   onChange?: (draft: DashboardJson) => void;
+  /**
+   * Starting values for the dashboard's variables, by name, for example read from the URL. Read
+   * once, when the dashboard mounts. A name the dashboard doesn't declare, or a value that
+   * doesn't fit its variable, is ignored and the variable starts at its declared default.
+   */
+  initialVariables?: Readonly<Record<string, VariableValue>>;
+  /**
+   * Called when a viewer changes a filter, with every variable that now has a value. Not called
+   * on mount. Filter values are never part of the saved dashboard.
+   */
+  onVariablesChange?: (variables: Record<string, VariableValue>) => void;
   /** Share a TanStack Query cache with your app. Without it the dashboard creates its own. */
   queryClient?: QueryClient;
   /** Override any user-facing string. */
@@ -149,6 +163,8 @@ export function Dashboard({
   canEdit = true,
   onSave,
   onChange,
+  initialVariables,
+  onVariablesChange,
   queryClient,
   labels,
   rowHeight = 48,
@@ -161,6 +177,8 @@ export function Dashboard({
   const { width, containerRef, mounted } = useContainerWidth();
   const keyboardHintId = useId();
   const [announcement, setAnnouncement] = useState('');
+  // Goes up with each filter message, so the same message twice in a row is spoken twice.
+  const [spoken, setSpoken] = useState(0);
   const [wizardOpen, setWizardOpen] = useState(false);
   // The widget the wizard is changing, or undefined when it's adding one.
   const [wizardWidget, setWizardWidget] = useState<WidgetInstance>();
@@ -178,6 +196,13 @@ export function Dashboard({
   const canUndo = useSelector(editor, (state) => state.past.length > 0);
   const canRedo = useSelector(editor, (state) => state.future.length > 0);
 
+  // What the viewer set in the filter bar, seeded from `initialVariables`. It is kept apart from
+  // the editor's store so that Save and Cancel leave it alone, and it may hold names and values
+  // the dashboard doesn't accept: they are checked against the declarations on every read.
+  const [seed] = useState(() => seedValues(initialVariables));
+  const filters = useCreateStore<Record<string, unknown>>(seed);
+  const viewerValues = useSelector(filters);
+
   const types = useMemo(() => createWidgetTypeRegistry(widgetTypes), [widgetTypes]);
   const sources = useMemo(() => createDataSourceRegistry(dataSources), [dataSources]);
   const allLabels = useMemo(() => ({ ...defaultLabels, ...labels }), [labels]);
@@ -190,9 +215,11 @@ export function Dashboard({
 
   // Read from the draft too, so a new interval applies to the tiles while still editing.
   const refreshInterval = current?.refreshInterval;
-  // Until there's a filter bar, every variable has its declared default.
   const variableDefinitions = current?.variables;
-  const variables = useMemo(() => variableDefaults(variableDefinitions), [variableDefinitions]);
+  const variables = useMemo(
+    () => variableValues(variableDefinitions, viewerValues),
+    [variableDefinitions, viewerValues],
+  );
   const value = useMemo<DashboardContextValue>(
     () => ({
       widgetTypes: types,
@@ -307,7 +334,38 @@ export function Dashboard({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [editing, containerRef]);
 
+  /** Speaks a filter bar message, or clears the live region when it's empty. */
+  const announceFilter = (message: string) => {
+    setAnnouncement(message);
+    if (message) setSpoken((count) => count + 1);
+  };
+
+  /** Stores what the viewer set and tells the host, when a variable's value really changed. */
+  const setFilters = (next: Record<string, unknown>, message: string) => {
+    const before = variableValues(variableDefinitions, filters.state);
+    const after = variableValues(variableDefinitions, next);
+    const changed = variableDefinitions?.some(
+      ({ name }) => !sameValue(valueOf(before, name), valueOf(after, name)),
+    );
+    if (!changed) return;
+    filters.setState(() => next);
+    onVariablesChange?.(after);
+    announceFilter(message);
+  };
+
+  const commitVariable = (variable: DashboardVariable, value: VariableValue | undefined) => {
+    const { name } = variable;
+    const rest = Object.entries(filters.state).filter(([key]) => key !== name);
+    // A variable with no value has no entry, so it falls back to having none.
+    setFilters(
+      Object.fromEntries(value === undefined ? rest : [...rest, [name, value]]),
+      allLabels.filterApplied(variable.label ?? name),
+    );
+  };
+
   const stopEditing = () => {
+    // Otherwise the last edit's message would be spoken again by the next filter change.
+    setAnnouncement('');
     setWizardOpen(false);
     setSettingsOpen((open) => (open ? false : open));
     editor.setState(() => IDLE);
@@ -597,6 +655,14 @@ export function Dashboard({
               )}
             </div>
           )}
+          {loaded.ok && variableDefinitions && variableDefinitions.length > 0 && (
+            <FilterBar
+              narrow={width < BREAKPOINT_WIDTHS.xs}
+              onCommit={commitVariable}
+              onReset={() => setFilters({}, allLabels.filtersReset)}
+              announce={announceFilter}
+            />
+          )}
           {content}
           {editing && (
             <p id={keyboardHintId} hidden>
@@ -624,7 +690,7 @@ export function Dashboard({
             </Suspense>
           )}
           <p aria-live="polite" className="tl:sr-only">
-            {editing ? announcement : ''}
+            <span key={spoken}>{announcement}</span>
           </p>
         </section>
       </DashboardContext.Provider>

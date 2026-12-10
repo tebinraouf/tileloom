@@ -199,10 +199,55 @@ it on the [playground](https://tebinraouf.github.io/tileloom/playground).
 
 A dashboard can also declare `variables` (text, number, select or date range), and a param reads
 one with `bindVariable('region')`, saved as `{ "$var": "region" }`. Variables are kept apart
-from `context`, so nothing in a dashboard can stand in for a value your page provides. In this
-release a variable always has its declared default; the filter bar that lets viewers change it
-is next on the [roadmap](ROADMAP.md). Dashboards are now saved as version 2, and `loadDashboard`
-and `<Dashboard>` upgrade version 1 on load.
+from `context`, so nothing in a dashboard can stand in for a value your page provides.
+Dashboards are saved as version 2, and `loadDashboard` and `<Dashboard>` upgrade version 1 on
+load.
+
+A dashboard that declares variables gets a filter bar above its grid, with one control per
+variable. When a viewer changes a filter, the tiles bound to that variable refetch and keep
+showing their previous data until the new data arrives. tileloom never reads or writes the URL.
+To keep filters across a reload or share them in a link, pass `initialVariables` and listen to
+`onVariablesChange`:
+
+```tsx
+import { useState } from 'react';
+import { Dashboard, type VariableValue } from '@tileloom/react';
+
+function readFilters(): Record<string, VariableValue> {
+  try {
+    return JSON.parse(new URLSearchParams(location.search).get('filters') ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+export function Report() {
+  const [initialVariables] = useState(readFilters);
+  return (
+    <Dashboard
+      dashboard={dashboard}
+      widgetTypes={widgetTypes}
+      dataSources={dataSources}
+      initialVariables={initialVariables}
+      onVariablesChange={(variables) => {
+        const query = new URLSearchParams({ filters: JSON.stringify(variables) });
+        history.replaceState(null, '', `?${query}`);
+      }}
+    />
+  );
+}
+```
+
+- `initialVariables` is read once, when the dashboard mounts. To load other values later, remount
+  the dashboard with a new `key`.
+- tileloom checks whatever `readFilters` returns against the declared variables, so the host
+  doesn't have to. A name the dashboard doesn't declare, or a value that doesn't fit its
+  variable, is ignored and that variable starts at its declared default.
+- `onVariablesChange` is called when a viewer changes a filter, not on mount. It gets every
+  variable that has a value, and passing that object back as `initialVariables` gives the same
+  filters again.
+- Filter values are never written into the dashboard JSON. Save passes on the declarations as
+  they were.
 
 ## Documentation
 

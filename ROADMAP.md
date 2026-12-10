@@ -73,7 +73,7 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [x] Dashboard variables in core ([decisions 32, 33, 36](docs/decisions.md)): a `variables`
       list in the dashboard JSON (text, number, select, date range), the `{ "$var": name }`
       binding resolved apart from `$ctx`, and schema version 2 with a migration from 1
-- [ ] Filter bar above the grid that sets variables, with `initialVariables` and
+- [x] Filter bar above the grid that sets variables, with `initialVariables` and
       `onVariablesChange` (decisions 34, 35)
 - [ ] Declare and edit a dashboard's variables in edit mode, and bind params to them in the
       wizard

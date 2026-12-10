@@ -8,8 +8,8 @@ A variable is an input that several widgets share: a region, a search term, a da
 dashboard declares it once in its JSON, and any data source param can read it. Context bindings
 cover what the page knows; variables cover what the dashboard asks its viewers.
 
-This release adds the data model. A variable always has its declared default for now. The filter
-bar that lets a viewer change it comes in a later release.
+A dashboard that declares variables shows a filter bar above its grid, with one control per
+variable. See the Variables story under Dashboard / View mode.
 
 ```tsx
 import { bind, bindVariable, type DashboardJson } from '@tileloom/react';
@@ -63,7 +63,7 @@ const dashboard: DashboardJson = {
 ## Declaring variables
 
 `variables` is an optional list at the top level of the dashboard, 50 at most. Its order is the
-order the filter bar will show them in.
+order the filter bar shows them in.
 
 | Field     | Notes                                                                                   |
 | --------- | --------------------------------------------------------------------------------------- |
@@ -113,6 +113,105 @@ can't use a variable to replace the tenant or customer id your page passes in.
 Variable names, labels, option values and defaults are data. tileloom renders them as text and
 never runs them as code, HTML or CSS.
 
+## The filter bar
+
+`<Dashboard>` renders the bar between its toolbar and the grid whenever the dashboard declares
+at least one variable. It stays in place, and keeps working, in edit mode.
+
+| Type        | Control                         | When a change applies                              |
+| ----------- | ------------------------------- | -------------------------------------------------- |
+| `text`      | a text input                    | 400 ms after the last keystroke, on Enter, on blur |
+| `number`    | a number input                  | the same                                           |
+| `select`    | a native select                 | at once                                            |
+| `dateRange` | two native date inputs, from/to | the same as text, once both ends are filled        |
+
+- When a change applies, the tiles bound to that variable refetch. They keep showing their
+  previous data, with the refresh button spinning, until the new data arrives. Other tiles are
+  left alone.
+- A variable with a `default` always has a value. Emptying its number or date field shows
+  "Required", and its select has no empty option. A variable without a default can be emptied:
+  its select starts with "Choose…", and a tile bound to it waits or uses the binding's fallback.
+  A text variable always has a value, and empty text is `''`.
+- Something that can't be applied (text in a number field, a range that starts after it ends,
+  a range with one date missing) stays in the field with a message under it. The tiles keep the
+  last value that was applied.
+- Reset filters puts every variable back to its declared default.
+- Each change, reset and error is announced to screen readers through the dashboard's live
+  region. All of the bar's strings are in `labels`: `filters`, `resetFilters`, `filtersReset`,
+  `filterApplied`, `filterInvalid`, `filterChoose`, `filterDateFrom`, `filterDateTo`,
+  `filterDateSeparator`, `filterDateOrder` and `filterDateIncomplete`, next to the existing
+  `fieldRequired` and `notANumber`.
+- The bar lays itself out by the dashboard's own width, not the window's: a wrapping row from
+  480 pixels up, and a single column below that.
+
+The controls are native and take the host page's styles, like the rest of tileloom. They have no
+`name`, so a form around the dashboard doesn't submit them, and Enter in a field applies the
+filter instead of submitting that form.
+
+## Keeping filters across a reload
+
+Filter values live inside `<Dashboard>` and start again from the defaults on a reload. tileloom
+doesn't touch the URL or storage. Two props let the host do it:
+
+```tsx
+import { useState } from 'react';
+import { Dashboard, type VariableValue } from '@tileloom/react';
+
+function readFilters(): Record<string, VariableValue> {
+  try {
+    return JSON.parse(new URLSearchParams(location.search).get('filters') ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+export function Report() {
+  const [initialVariables] = useState(readFilters);
+  return (
+    <Dashboard
+      dashboard={dashboard}
+      widgetTypes={widgetTypes}
+      dataSources={dataSources}
+      initialVariables={initialVariables}
+      onVariablesChange={(variables) => {
+        const query = new URLSearchParams({ filters: JSON.stringify(variables) });
+        history.replaceState(null, '', `?${query}`);
+      }}
+    />
+  );
+}
+```
+
+`initialVariables` is an object of values by variable name.
+
+- It is read once, when the dashboard mounts. Changing the prop later does nothing; to load
+  other values, remount the dashboard with a new `key`.
+- An entry wins over that variable's `default`. Variables it doesn't mention keep their default.
+- An entry is used only if it fits the variable: a string for text, a finite number for a
+  number, the `value` of an option for a select, `{ from, to }` with real dates in order for a
+  date range. Nothing is converted, so parse numbers yourself.
+- Anything else is ignored without an error or a console message: a name the dashboard doesn't
+  declare, a value of the wrong type, an option that no longer exists. An old link still opens.
+
+`onVariablesChange` is called once each time a viewer changes what is applied: a typed change
+after its pause, a select change, or a reset that changed something. It isn't called on mount,
+for `initialVariables`, when the `dashboard` prop changes, or for input that can't be applied.
+
+- Its argument is a new plain object with every variable that has a value, in declaration
+  order. Variables still at their default are included, and a text variable at `''` too. A
+  variable with no value is left out.
+- It is plain JSON. Passing it back as `initialVariables` gives the same filters again.
+- To store only what differs from the defaults, compare with
+  `variableDefaults(dashboard.variables)`.
+
+Filter values are never part of the saved dashboard. `onSave` and `onChange` get the variable
+declarations as they were, and Reset filters goes back to the declared defaults, not to
+`initialVariables`.
+
+If the `dashboard` prop changes while filters are set, each value that still fits its variable
+is kept, and one that no longer fits (the variable is gone, its type changed, its option was
+removed) falls back to the default.
+
 ## Without React
 
 ```ts
@@ -136,9 +235,12 @@ those values as its third argument, and `executeQuery` takes them as `variables`
 is missing, `resolveParams` returns `{ ok: false, missing, missingVariables }`: context paths in
 the first list, variable names in the second.
 
+`isVariableValue(variable, value)` says whether a value is one the variable can hold. It applies
+the rules in the table under "Declaring variables", which are also the rules for a `default`,
+and it never converts: `"5"` is not a value for a number variable.
+
 ## Not yet
 
-A filter bar for viewers, `initialVariables` and `onVariablesChange`, declaring variables in
-edit mode and binding to them in the wizard are the next items on the roadmap. Until the wizard
-can bind to variables, it leaves a param that is bound to one out of its form and saves it back
-unchanged.
+Declaring variables in edit mode and binding to them in the wizard are the next items on the
+roadmap. Until the wizard can bind to variables, it leaves a param that is bound to one out of
+its form and saves it back unchanged.

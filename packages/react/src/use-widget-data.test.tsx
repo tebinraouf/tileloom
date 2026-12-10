@@ -290,6 +290,135 @@ describe('useWidgetData', () => {
     }
   });
 
+  describe('when a query gets a new key', () => {
+    /** A source that answers for `store` only when the test lets it. */
+    function gated() {
+      const waiting = new Map<string, (value: { value: string }) => void>();
+      const fail = new Set<string>();
+      const source = defineDataSource({
+        id: 's',
+        name: 'S',
+        returns: 'scalar',
+        query: ({ store }: Record<string, string>) =>
+          new Promise<{ value: string }>((resolve, reject) => {
+            if (fail.has(store!)) reject(new Error(`no ${store}`));
+            else waiting.set(store!, resolve);
+          }),
+      });
+      const answer = (store: string) => act(() => waiting.get(store)?.({ value: store }));
+      return { source, answer, fail };
+    }
+
+    const other = defineDataSource({
+      id: 'other',
+      name: 'Other',
+      returns: 'scalar',
+      query: () => new Promise<{ value: number }>(() => {}),
+    });
+
+    function harness(sources: AnyDataSource[]) {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const registries = {
+        widgetTypes: createWidgetTypeRegistry([]),
+        dataSources: createDataSourceRegistry(sources),
+        variables: {},
+        labels: defaultLabels,
+      };
+      let context: Record<string, unknown> = { store: 'a' };
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>
+          <DashboardContext.Provider value={{ ...registries, context }}>
+            {children}
+          </DashboardContext.Provider>
+        </QueryClientProvider>
+      );
+      return { wrapper, setContext: (next: Record<string, unknown>) => (context = next) };
+    }
+
+    const bound = (dataSourceId = 's') =>
+      widget([{ slot: 'm', dataSourceId, params: { store: bind('store') } }]);
+
+    it('keeps the previous data, marked as refreshing, until the new data arrives', async () => {
+      const { source, answer } = gated();
+      const { wrapper, setContext } = harness([source]);
+      const { result, rerender } = renderHook((props) => useWidgetData(props), {
+        wrapper,
+        initialProps: bound(),
+      });
+      // The first load has nothing to show yet.
+      expect(result.current.status).toBe('loading');
+      await answer('a');
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      expect(result.current).toMatchObject({ isRefreshing: false });
+
+      setContext({ store: 'b' });
+      rerender(bound());
+      expect(result.current).toMatchObject({
+        status: 'success',
+        isRefreshing: true,
+        data: { m: [{ shape: 'scalar', data: { value: 'a' } }] },
+      });
+      await answer('b');
+      await waitFor(() =>
+        expect(result.current).toMatchObject({
+          status: 'success',
+          isRefreshing: false,
+          data: { m: [{ data: { value: 'b' } }] },
+        }),
+      );
+
+      // And again, from the data that arrived last.
+      setContext({ store: 'c' });
+      rerender(bound());
+      expect(result.current).toMatchObject({
+        isRefreshing: true,
+        data: { m: [{ data: { value: 'b' } }] },
+      });
+    });
+
+    it('still waits when the new params are missing something', async () => {
+      const { source, answer } = gated();
+      const { wrapper, setContext } = harness([source]);
+      const { result, rerender } = renderHook((props) => useWidgetData(props), {
+        wrapper,
+        initialProps: bound(),
+      });
+      await answer('a');
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      setContext({});
+      rerender(bound());
+      expect(result.current).toMatchObject({ status: 'waiting', missing: ['store'] });
+    });
+
+    it('shows the error when the new query fails', async () => {
+      const { source, answer, fail } = gated();
+      const { wrapper, setContext } = harness([source]);
+      const { result, rerender } = renderHook((props) => useWidgetData(props), {
+        wrapper,
+        initialProps: bound(),
+      });
+      await answer('a');
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      fail.add('b');
+      setContext({ store: 'b' });
+      rerender(bound());
+      await waitFor(() => expect(result.current.status).toBe('error'));
+    });
+
+    it("does not show one data source's data for another", async () => {
+      const { source, answer } = gated();
+      const { wrapper } = harness([source, other]);
+      const { result, rerender } = renderHook((props) => useWidgetData(props), {
+        wrapper,
+        initialProps: bound(),
+      });
+      await answer('a');
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      rerender(bound('other'));
+      expect(result.current.status).toBe('loading');
+    });
+  });
+
   it('needs a <Dashboard> around it', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => renderHook(() => useWidgetData(widget([])))).toThrow('inside <Dashboard>');

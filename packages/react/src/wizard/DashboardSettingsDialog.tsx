@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { DashboardSettings } from '@tileloom/core';
 import { useDashboardContext } from '../dashboard-context';
-import { buttonClass, cn } from '../lib/utils';
-import { FieldInput, inputClass } from './FieldInput';
+import { buttonClass, cn, inputClass } from '../lib/utils';
+import { FieldInput } from './FieldInput';
 import { ModalDialog } from './ModalDialog';
 
 /** The refresh intervals the dialog offers, in seconds. */

@@ -281,7 +281,8 @@ this kind or a decision to raise it.
     - Table: the table widget.
     - Form: the wizard's generated config and param forms (zod through Standard Schema).
     - Virtual: long tables and lists.
-    - Store: editor state (the draft dashboard and its undo history).
+    - Store: editor state (the draft dashboard and its undo history), and in a store of its own
+      the filter values a viewer has set.
     - Pacer was planned for debouncing and then dropped: charts redraw from a ResizeObserver,
       which already fires at most once per frame, and debouncing `onChange` is the host's call
       (it gets every draft and can debounce its own autosave).
@@ -401,6 +402,60 @@ Decided on 2026-12-10, while building decisions 32, 33 and 36.
     throws `MissingContextError` when context is missing and `MissingVariableError` only when
     variables alone are. Data sources don't get the variables on `QueryContext`; they read them
     through bound params.
-52. Until the filter bar exists, `<Dashboard>` gives every variable its default. The wizard
-    can't bind to variables yet, so when editing a widget it leaves a param bound to one out of
-    the form and writes it back unchanged (decision 16: what the wizard can't show is kept).
+52. The wizard can't bind to variables yet, so when editing a widget it leaves a param bound to
+    one out of the form and writes it back unchanged (decision 16: what the wizard can't show is
+    kept). This decision also said that `<Dashboard>` gives every variable its default until the
+    filter bar exists; decisions 53 to 60 replace that part.
+
+## The filter bar
+
+Decided on 2026-12-10, while building decisions 34 and 35.
+
+53. Everything typed is debounced, not only text. Decision 35 says "Text input is debounced;
+    other controls apply at once", and we read "text input" as "anything typed": a number or a
+    date typed digit by digit would otherwise run a query per keystroke, and Chrome reports
+    years such as `0002` on the way to `2026`. Text, number and date fields apply 400 ms after
+    the last keystroke, at once on Enter or blur, and never in the middle of an IME composition.
+    Only a select applies at once. The debounce is a `setTimeout`; Pacer stays out (decision 25).
+54. A tile keeps its previous data while a changed filter or context value loads, with the
+    refresh button spinning, instead of going back to "Loading". Without this every filter
+    change blanks every bound tile. `useWidgetData` remembers the last data of each query
+    itself, by position, slot and data source: TanStack Query's `keepPreviousData` does nothing
+    under `useQueries`, which starts a new observer when a query's key changes. First loads
+    still say "Loading", a failed query still shows its error, and a tile whose variable lost
+    its value still waits.
+55. A variable with a declared default always has a value. Its number or date field can't be
+    left empty ("Required") and its select has no empty option. A variable without a default
+    can be emptied, which removes its value: bound tiles wait or use their binding's `default`
+    (decision 45). Text always has a value, and empty text is `''` (decision 46). An optional
+    filter that also starts with a value would need a "cleared" marker in what
+    `onVariablesChange` reports, so authors who want "no filter" declare no default.
+56. Filter values are uncontrolled. tileloom owns them in a TanStack Store of their own, apart
+    from the editor's store, so Save and Cancel don't clear them. `initialVariables` is read
+    once on mount; a host that wants other values remounts with a `key`. There is no controlled
+    `variables` prop, setter or hook. What is shown and queried is derived on every render from
+    the current declarations and what was set, so when the `dashboard` prop changes, a value
+    that still fits is kept and one that doesn't falls back to its default.
+57. `initialVariables` is untrusted: it usually comes from a URL. Each entry is checked with
+    core's `isVariableValue`, the same rule a `default` must pass, and nothing is converted
+    (`"5"` isn't a number). An unknown name or a value that doesn't fit is ignored without an
+    error or a console message, because an old link is normal. Entries are read by own key
+    only, never reach a query unchecked, and a date range is copied down to its two ends.
+58. `onVariablesChange` reports what a viewer did, nothing else. It fires once per applied
+    change or effective reset, from the event or timer and not from an effect, so StrictMode
+    doesn't double it. It doesn't fire on mount, for `initialVariables`, when the `dashboard`
+    prop changes, or after unmount, so a host that writes the URL can't loop. Its argument is a
+    new plain object in declaration order holding every variable that has a value, defaults
+    included, and passing it back as `initialVariables` reproduces the same filters. Filter
+    values are never written into the dashboard JSON.
+59. The bar is internal to `<Dashboard>` and made of native inputs, selects and date inputs, so
+    it inherits the host's styles and locale and needs no new dependency. It is a
+    `role="group"`, not a `<form>` (the host may already wrap the dashboard in one) and not a
+    landmark. Its fields have no `name`, and Enter applies the filter and doesn't submit a host
+    form. It stays usable in edit mode, where a filter change is not an edit. Reset filters
+    goes back to the declared defaults, not to `initialVariables`, and uses `aria-disabled` so
+    it keeps focus. Layout follows the dashboard's own width, not the viewport's.
+60. Filter changes, resets and errors are announced through the dashboard's one polite live
+    region, which now also speaks in view mode. Each filter message goes into a new node, so
+    the same message twice in a row ("Region filter applied") is spoken twice, and the region
+    is cleared when editing stops, so an old edit message isn't repeated.

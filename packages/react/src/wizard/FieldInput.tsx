@@ -1,8 +1,6 @@
 import { useId } from 'react';
 import type { FormField } from '@tileloom/core/forms';
-
-export const inputClass =
-  'tl:w-full tl:rounded-md tl:border tl:border-input tl:bg-transparent tl:px-2.5 tl:py-1.5 tl:text-sm tl:outline-none tl:focus-visible:ring-2 tl:focus-visible:ring-ring tl:aria-invalid:border-destructive';
+import { inputClass } from '../lib/utils';
 
 interface FieldInputProps {
   field: FormField;

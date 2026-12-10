@@ -78,6 +78,28 @@ export interface Labels {
   autoRefreshEvery: (seconds: number) => string;
   /** Announced after the title or refresh interval changes. */
   dashboardSettingsUpdated: string;
+  /** Names the group of filter controls above the grid. */
+  filters: string;
+  /** The button that puts every filter back to its default. */
+  resetFilters: string;
+  /** Announced after Reset filters changes something. */
+  filtersReset: string;
+  /** Announced after a filter's new value applies, with the filter's label. */
+  filterApplied: (label: string) => string;
+  /** Announced when a filter shows an error, with the filter's label and the error. */
+  filterInvalid: (label: string, message: string) => string;
+  /** The empty option of a select filter that has no default. */
+  filterChoose: string;
+  /** Names the first input of a date range filter. */
+  filterDateFrom: (label: string) => string;
+  /** Names the second input of a date range filter. */
+  filterDateTo: (label: string) => string;
+  /** Shown between the two inputs of a date range filter. */
+  filterDateSeparator: string;
+  /** The error for a date range that starts after it ends. */
+  filterDateOrder: string;
+  /** The error for a date range with only one date filled in. */
+  filterDateIncomplete: string;
 }
 
 /** "Every minute", "Every 5 minutes": `count` of a unit, with the count left out for one. */
@@ -151,4 +173,15 @@ export const defaultLabels: Labels = {
     return `Every ${seconds} seconds`;
   },
   dashboardSettingsUpdated: 'Dashboard settings updated',
+  filters: 'Filters',
+  resetFilters: 'Reset filters',
+  filtersReset: 'Filters reset',
+  filterApplied: (label) => `${label} filter applied`,
+  filterInvalid: (label, message) => `${label}: ${message}`,
+  filterChoose: 'Choose…',
+  filterDateFrom: (label) => `${label}, from`,
+  filterDateTo: (label) => `${label}, to`,
+  filterDateSeparator: 'to',
+  filterDateOrder: 'The start date must be on or before the end date',
+  filterDateIncomplete: 'Choose both a start and an end date',
 };
