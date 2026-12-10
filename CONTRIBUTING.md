@@ -33,6 +33,12 @@ then run `pnpm check:readme --write` to copy it into the README.
 `pnpm size` fails if a package goes over its budget in `.size-limit.json`. If an increase is
 justified, raise the limit in the same PR and explain why in the description.
 
+## Tests
+
+New behavior needs tests in the same pull request, and a bug fix needs a test that fails
+without the fix. Tests sit next to the code as `*.test.ts` or `*.test.tsx` and run with Vitest.
+CI fails if coverage drops below the thresholds in `vitest.config.ts`.
+
 ## Changesets and the changelog
 
 The changelog is generated from changesets, so a change without one won't appear in it. Any

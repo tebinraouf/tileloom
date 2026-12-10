@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/tebinraouf/tileloom/actions/workflows/ci.yml/badge.svg)](https://github.com/tebinraouf/tileloom/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/tebinraouf/tileloom/badge)](https://scorecard.dev/viewer/?uri=github.com/tebinraouf/tileloom)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17936/badge)](https://www.bestpractices.dev/projects/17936)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 An embeddable dashboard builder for React apps. Your users click "Add widget", pick a widget
@@ -203,6 +204,9 @@ wizard, then Save. Try it on the [playground](https://tebinraouf.github.io/tilel
 - [Core API overview](docs/core-types.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
+
+Found a bug or want a feature? [Open an issue](https://github.com/tebinraouf/tileloom/issues).
+For security problems, follow the [security policy](SECURITY.md) instead.
 
 An API reference will be added before 0.1.0, once the API is settled.
 
