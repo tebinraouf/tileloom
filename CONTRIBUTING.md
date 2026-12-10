@@ -39,6 +39,10 @@ New behavior needs tests in the same pull request, and a bug fix needs a test th
 without the fix. Tests sit next to the code as `*.test.ts` or `*.test.tsx` and run with Vitest.
 CI fails if coverage drops below the thresholds in `vitest.config.ts`.
 
+`packages/core/src/properties.test.ts` holds property-based tests: [fast-check](https://fast-check.dev)
+generates the inputs, including malformed dashboard JSON. When one fails it prints a seed and a
+shrunk counterexample; pass the seed to `fc.assert(..., { seed })` to replay it.
+
 ## Changesets and the changelog
 
 The changelog is generated from changesets, so a change without one won't appear in it. Any
