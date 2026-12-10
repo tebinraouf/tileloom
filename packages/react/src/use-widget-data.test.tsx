@@ -1,3 +1,4 @@
+import { createActionRegistry } from '@tileloom/core/actions';
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,6 +18,9 @@ import { DashboardContext } from './dashboard-context';
 import { defaultLabels } from './labels';
 import { UnknownDataSourceError, useWidgetData } from './use-widget-data';
 
+// What the context carries for form tiles, which these tests don't render.
+const FORMS = { actions: createActionRegistry([]), editing: false, announce: () => {} };
+
 function setup(
   sources: AnyDataSource[],
   context: Record<string, unknown> = {},
@@ -32,6 +36,7 @@ function setup(
     variables: variableDefaults(variableDefinitions),
     labels: defaultLabels,
     refreshInterval,
+    ...FORMS,
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -323,6 +328,7 @@ describe('useWidgetData', () => {
         dataSources: createDataSourceRegistry(sources),
         variables: {},
         labels: defaultLabels,
+        ...FORMS,
       };
       let context: Record<string, unknown> = { store: 'a' };
       const wrapper = ({ children }: { children: ReactNode }) => (

@@ -1,4 +1,4 @@
-import { defineDataSource } from '@tileloom/react';
+import { defineAction, defineDataSource } from '@tileloom/react';
 import * as z from 'zod';
 
 /** Sample stores for the demo. All numbers below are generated, not real. */
@@ -39,6 +39,22 @@ function dailyOrders(storeId: string, days: number): number[] {
   );
 }
 
+const PRODUCTS = ['Flat white', 'Croissant', 'Cold brew', 'Bagel', 'Chai latte', 'Muffin'] as const;
+
+/**
+ * Units logged with the playground's form tile, by store and product. They live in memory, so a
+ * reload starts over. A real action would call the app's API instead.
+ */
+const logged = new Map<string, number>();
+const loggedUnits = (storeId: string, product?: string) =>
+  [...logged].reduce(
+    (sum, [key, units]) =>
+      key.startsWith(`${storeId}:`) && (!product || key === `${storeId}:${product}`)
+        ? sum + units
+        : sum,
+    0,
+  );
+
 const storeParams = z.object({
   storeId: z.string().describe('Store'),
   days: z.number().int().min(7).max(90).default(30).describe('Days'),
@@ -55,7 +71,7 @@ export const revenue = defineDataSource({
     const basket = 18 + random(`basket:${storeId}`)() * 14;
     const sum = (list: number[]) => Math.round(list.reduce((a, b) => a + b, 0) * basket);
     return {
-      value: sum(orders.slice(days)),
+      value: sum([...orders.slice(days), loggedUnits(storeId)]),
       previous: sum(orders.slice(0, days)),
       unit: 'USD',
       label: `Last ${days} days`,
@@ -78,8 +94,6 @@ export const orders = defineDataSource({
   },
 });
 
-const PRODUCTS = ['Flat white', 'Croissant', 'Cold brew', 'Bagel', 'Chai latte', 'Muffin'];
-
 export const topProducts = defineDataSource({
   id: 'top-products',
   name: 'Top products',
@@ -88,7 +102,10 @@ export const topProducts = defineDataSource({
   async query({ storeId, limit }, { signal }) {
     await latency(signal, 750);
     const next = random(`products:${storeId}`);
-    const rows = PRODUCTS.map((product) => ({ product, sold: Math.round(80 + next() * 900) }))
+    const rows = PRODUCTS.map((product) => ({
+      product,
+      sold: Math.round(80 + next() * 900) + loggedUnits(storeId, product),
+    }))
       .sort((a, b) => b.sold - a.sold)
       .slice(0, limit);
     return {
@@ -98,5 +115,23 @@ export const topProducts = defineDataSource({
       ],
       rows,
     };
+  },
+});
+
+/** The playground's one action. It changes what Revenue and Top products return. */
+export const logOrder = defineAction({
+  id: 'log-order',
+  name: 'Log an order',
+  description: 'Adds a sale to this store.',
+  inputSchema: z.object({
+    storeId: z.string().meta({ title: 'Store' }),
+    product: z.enum(PRODUCTS).meta({ title: 'Product' }),
+    quantity: z.number().int().min(1).max(500).default(1).meta({ title: 'Quantity' }),
+  }),
+  invalidates: ['revenue', 'top-products'],
+  async run({ storeId, product, quantity }, { signal }) {
+    await latency(signal, 600);
+    const key = `${storeId}:${product}`;
+    logged.set(key, (logged.get(key) ?? 0) + quantity);
   },
 });

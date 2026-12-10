@@ -1,4 +1,4 @@
-import { useId, useMemo, type KeyboardEvent, type ReactNode } from 'react';
+import { Suspense, useId, useMemo, type KeyboardEvent, type ReactNode } from 'react';
 import * as z4 from 'zod/v4/core';
 import {
   isEmptyResult,
@@ -20,32 +20,10 @@ import {
 import { useDashboardContext } from './dashboard-context';
 import type { Nudge } from './keyboard-layout';
 import type { Labels } from './labels';
+import { Message } from './Message';
 import { buttonClass, cn } from './lib/utils';
 import { UnknownDataSourceError, useWidgetData, type QueryFailure } from './use-widget-data';
 import type { ReactWidgetType } from './widget-type';
-
-function Message({
-  icon,
-  children,
-  tone,
-  action,
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-  tone?: 'error';
-  action?: ReactNode;
-}) {
-  return (
-    <div
-      role="status"
-      className="tl:flex tl:min-h-full tl:flex-col tl:items-center tl:justify-center tl:gap-2 tl:p-2 tl:text-center tl:text-sm tl:text-muted-foreground"
-    >
-      <span className={cn(tone === 'error' && 'tl:text-destructive')}>{icon}</span>
-      <div className="tl:flex tl:flex-col tl:gap-1">{children}</div>
-      {action}
-    </div>
-  );
-}
 
 function TileFrame({
   title,
@@ -184,7 +162,11 @@ function KnownWidget({
   }, [type.optionsSchema, widget.options]);
 
   const refreshing = state.status === 'success' && state.isRefreshing;
-  const canRefresh = parsed.success && (state.status === 'success' || state.status === 'error');
+  // A widget without queries, such as a form, has nothing to refresh.
+  const canRefresh =
+    parsed.success &&
+    widget.queries.length > 0 &&
+    (state.status === 'success' || state.status === 'error');
   const title = widget.title ?? type.name;
   const refreshButton = editing ? (
     <EditControls title={title} {...editProps} />
@@ -201,6 +183,11 @@ function KnownWidget({
     </button>
   ) : null;
 
+  const loading = (
+    <Message icon={<Loader2 aria-hidden size={18} className="tl:animate-spin" />}>
+      {labels.loading}
+    </Message>
+  );
   let body: ReactNode;
   if (!parsed.success) {
     body = (
@@ -209,11 +196,7 @@ function KnownWidget({
       </Message>
     );
   } else if (state.status === 'loading') {
-    body = (
-      <Message icon={<Loader2 aria-hidden size={18} className="tl:animate-spin" />}>
-        {labels.loading}
-      </Message>
-    );
+    body = loading;
   } else if (state.status === 'waiting') {
     body = (
       <Message icon={<Link2 aria-hidden size={18} />}>
@@ -247,13 +230,16 @@ function KnownWidget({
     body = <Message icon={<Inbox aria-hidden size={18} />}>{labels.empty}</Message>;
   } else {
     const Component = type.component;
+    // The fallback shows while a lazy component, such as the form tile, downloads.
     body = (
-      <Component
-        widget={widget}
-        options={parsed.data}
-        data={state.data}
-        isRefreshing={state.isRefreshing}
-      />
+      <Suspense fallback={loading}>
+        <Component
+          widget={widget}
+          options={parsed.data}
+          data={state.data}
+          isRefreshing={state.isRefreshing}
+        />
+      </Suspense>
     );
   }
   return (

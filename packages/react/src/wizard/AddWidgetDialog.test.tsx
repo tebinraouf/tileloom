@@ -9,7 +9,9 @@ import {
   defineDataSource,
   type Dashboard as DashboardJson,
 } from '@tileloom/core';
+import { defineAction } from '@tileloom/core/actions';
 import { Dashboard, type DashboardProps } from '../Dashboard';
+import { formWidget } from '../form-widget';
 import { defaultLabels } from '../labels';
 import { defineWidgetType } from '../widget-type';
 
@@ -688,5 +690,276 @@ describe('binding a param to a filter', () => {
   it('shows no picker when the dashboard has neither filters nor a context schema', async () => {
     const { dialog } = await openDataStep({ ...withFilters, variables: undefined });
     expect(within(dialog).queryByRole('combobox', { name: /comes from/ })).toBeNull();
+  });
+});
+
+describe('a form tile in the wizard', () => {
+  const createOrder = defineAction({
+    id: 'create-order',
+    name: 'Create order',
+    description: 'Adds an order to the current store.',
+    inputSchema: z.object({
+      storeId: z.string().meta({ title: 'Store' }),
+      product: z.string().min(1).meta({ title: 'Product' }),
+      region: z.enum(['eu', 'us']).default('eu').meta({ title: 'Region' }),
+      gift: z.boolean().default(false).meta({ title: 'Gift' }),
+      items: z.array(z.string()).optional(),
+      address: z.object({ city: z.string() }).optional(),
+    }),
+    run: async () => null,
+  });
+  const syncNow = defineAction({ id: 'sync', name: 'Sync now', run: async () => null });
+  const contextSchema = z.object({ storeId: z.string().meta({ title: 'store' }) });
+  const variables = [
+    {
+      name: 'area',
+      type: 'select' as const,
+      label: 'Area',
+      options: [{ value: 'eu' }, { value: 'us' }],
+    },
+  ];
+  const formDashboard = (options: Record<string, unknown>): DashboardJson => ({
+    version: 2,
+    title: 'Sales',
+    variables,
+    layout: { lg: [{ i: 'form-1', x: 0, y: 0, w: 4, h: 6 }] },
+    widgets: [
+      { id: 'form-1', type: 'form', title: 'New order', queries: [], options: options as never },
+    ],
+  });
+  const formEditor = (props: Partial<DashboardProps> = {}) =>
+    renderEditor({
+      dashboard: { ...empty, version: 2, variables },
+      widgetTypes: [kpi, formWidget],
+      actions: [createOrder, syncNow],
+      contextSchema,
+      context: { storeId: 's1' },
+      ...props,
+    });
+  const source = (dialog: HTMLElement, field: string) =>
+    within(dialog).getByRole('combobox', { name: `Where ${field} comes from` });
+  const optionsOf = (select: HTMLElement) =>
+    within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+  const next = (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) =>
+    user.click(within(dialog).getByRole('button', { name: 'Next' }));
+  async function openEdit(options: Record<string, unknown>, props: Partial<DashboardProps> = {}) {
+    const result = formEditor({ dashboard: formDashboard(options), ...props });
+    await result.user.click(await screen.findByRole('button', { name: 'Edit New order' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
+    await next(result.user, dialog);
+    return { ...result, dialog };
+  }
+
+  it('offers the form only when the host registered an action', async () => {
+    const { user } = formEditor({ actions: undefined });
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
+    expect(within(dialog).getByRole('radio', { name: /KPI/ })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: /Form/ })).not.toBeInTheDocument();
+  });
+
+  it('picks an action, binds its inputs and adds the tile', async () => {
+    const { onChange, user } = formEditor();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
+    expect(
+      within(dialog).getByText(
+        'A form that viewers fill in and submit. It runs one of your actions.',
+      ),
+    ).toBeVisible();
+    await user.click(within(dialog).getByRole('radio', { name: /Form/ }));
+    await next(user, dialog);
+
+    expect(within(dialog).getByText('Step 2 of 3: Choose its action')).toHaveFocus();
+    const action = within(dialog).getByRole('combobox', { name: 'Action' });
+    expect(action).toHaveValue('create-order');
+    expect(action).toBeRequired();
+    expect(optionsOf(action)).toEqual(['Create order', 'Sync now']);
+    expect(action).toHaveAccessibleDescription('Adds an order to the current store.');
+
+    // Only inputs with something to bind to get a picker, and none gets a field to fill in.
+    expect(optionsOf(source(dialog, 'Store'))).toEqual([
+      'Viewers fill it in',
+      "The page's store",
+      'The Area filter',
+    ]);
+    expect(optionsOf(source(dialog, 'Product'))).toEqual([
+      'Viewers fill it in',
+      "The page's store",
+      'The Area filter',
+    ]);
+    expect(optionsOf(source(dialog, 'Region'))).toEqual(['Viewers fill it in', 'The Area filter']);
+    expect(within(dialog).queryByRole('combobox', { name: /Gift/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Viewers fill in Store, Product, Region, Gift.')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        "A form can't ask for items, address. The action must work without them.",
+      ),
+    ).toBeVisible();
+
+    await user.selectOptions(source(dialog, 'Store'), "The page's store");
+    expect(
+      within(dialog).getByText(
+        "Store follows the page's store. Viewers see the value but can't change it.",
+      ),
+    ).toBeVisible();
+    await user.selectOptions(source(dialog, 'Region'), 'The Area filter');
+    // A filter without a default makes a data widget wait. A form says nothing about that.
+    expect(
+      within(dialog).getByText(
+        "Viewers set Region with this filter. Viewers see the value but can't change it.",
+      ),
+    ).toBeVisible();
+    expect(within(dialog).getByText('Viewers fill in Product, Gift.')).toBeVisible();
+
+    await next(user, dialog);
+    expect(within(dialog).getByText('Step 3 of 3: Settings')).toBeInTheDocument();
+    // The title is the only setting, and there's no note about settings made in code.
+    expect(within(dialog).getAllByRole('textbox')).toHaveLength(1);
+    expect(within(dialog).queryByText(/only be set in code/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+
+    expect(onChange.mock.lastCall![0].widgets).toEqual([
+      {
+        id: 'form-1',
+        type: 'form',
+        title: 'Create order',
+        queries: [],
+        options: {
+          action: 'create-order',
+          inputs: { storeId: { $ctx: 'storeId' }, region: { $var: 'area' } },
+        },
+      },
+    ]);
+    expect(onChange.mock.lastCall![0].layout.lg).toEqual([{ i: 'form-1', x: 0, y: 0, w: 4, h: 6 }]);
+    expect(screen.getByText('Added Create order')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move Create order' })).toHaveFocus();
+  });
+
+  it('resets the bindings when the action changes, and says when nothing is filled in', async () => {
+    const { onChange, user } = formEditor();
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
+    await user.click(within(dialog).getByRole('radio', { name: /Form/ }));
+    await next(user, dialog);
+    await user.selectOptions(source(dialog, 'Store'), "The page's store");
+    const action = within(dialog).getByRole('combobox', { name: 'Action' });
+    await user.selectOptions(action, 'Sync now');
+    expect(within(dialog).queryByRole('combobox', { name: /comes from/ })).not.toBeInTheDocument();
+    expect(action).not.toHaveAccessibleDescription();
+    expect(
+      within(dialog).getByText('This action needs nothing filled in. The tile shows one button.'),
+    ).toBeVisible();
+    await user.selectOptions(action, 'Create order');
+    expect(source(dialog, 'Store')).toHaveDisplayValue('Viewers fill it in');
+
+    await user.selectOptions(action, 'Sync now');
+    await next(user, dialog);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), ' Sync ');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(onChange.mock.lastCall![0].widgets).toEqual([
+      { id: 'form-1', type: 'form', title: 'Sync', queries: [], options: { action: 'sync' } },
+    ]);
+  });
+
+  it('opens a saved form and writes back what the author left alone', async () => {
+    const inputs = {
+      storeId: { $ctx: 'storeId', default: 'main' },
+      region: { $var: 'gone' },
+      product: 'Tea',
+      gift: true,
+      items: { $ctx: 'cart' },
+      legacy: 'kept',
+    };
+    const { dialog, user, onChange } = await openEdit({ action: 'create-order', inputs });
+    expect(within(dialog).getByRole('combobox', { name: 'Action' })).toHaveValue('create-order');
+    expect(source(dialog, 'Store')).toHaveDisplayValue("The page's store");
+    expect(source(dialog, 'Region')).toHaveDisplayValue('"gone" (not available)');
+    expect(source(dialog, 'Region')).toHaveAccessibleDescription(/reads a filter named "gone"/);
+    // A fixed value set in code has no control here. It's kept on save.
+    expect(source(dialog, 'Product')).toHaveDisplayValue('Viewers fill it in');
+    await next(user, dialog);
+    expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue('New order');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onChange.mock.lastCall![0].widgets[0]).toEqual({
+      id: 'form-1',
+      type: 'form',
+      title: 'New order',
+      queries: [],
+      options: { action: 'create-order', inputs },
+    });
+    expect(screen.getByText('Updated New order')).toBeInTheDocument();
+  });
+
+  it('drops a binding the author clears and replaces one that is pointed elsewhere', async () => {
+    const { dialog, user, onChange } = await openEdit({
+      action: 'create-order',
+      inputs: {
+        storeId: { $ctx: 'storeId', default: 'main' },
+        region: { $var: 'area', default: 'eu' },
+        product: 'Tea',
+      },
+    });
+    await user.selectOptions(source(dialog, 'Store'), 'Viewers fill it in');
+    await user.selectOptions(source(dialog, 'Product'), 'The Area filter');
+    await next(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onChange.mock.lastCall![0].widgets[0].options).toEqual({
+      action: 'create-order',
+      inputs: { region: { $var: 'area', default: 'eu' }, product: { $var: 'area' } },
+    });
+  });
+
+  it('drops the old inputs when the action changes', async () => {
+    const { dialog, user, onChange } = await openEdit({
+      action: 'create-order',
+      inputs: { storeId: { $ctx: 'storeId' }, legacy: 'kept' },
+    });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Action' }), 'Sync now');
+    await next(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onChange.mock.lastCall![0].widgets[0].options).toEqual({ action: 'sync' });
+  });
+
+  it('asks for an action when the saved one is no longer registered', async () => {
+    const { dialog, user, onChange } = await openEdit(
+      { action: 'retired', inputs: { storeId: { $ctx: 'storeId' } } },
+      { actions: [syncNow] },
+    );
+    const action = within(dialog).getByRole('combobox', { name: 'Action' });
+    expect(action).toHaveValue('');
+    await next(user, dialog);
+    expect(action).toHaveAccessibleDescription('Required');
+    expect(within(dialog).getByText('Step 2 of 3: Choose its action')).toBeInTheDocument();
+    await user.selectOptions(action, 'Sync now');
+    await next(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onChange.mock.lastCall![0].widgets[0].options).toEqual({ action: 'sync' });
+  });
+
+  it('still lists the form for a saved tile when no action is registered, and reads odd options as empty', async () => {
+    const { dialog, user } = await openEdit(
+      { action: 7, inputs: 'nonsense' },
+      { actions: undefined },
+    );
+    const action = within(dialog).getByRole('combobox', { name: 'Action' });
+    expect(action).toHaveValue('');
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }));
+    expect(within(dialog).getByRole('radio', { name: /Form/ })).toBeChecked();
+  });
+
+  it('recognises a form type the host renamed', async () => {
+    const { user } = formEditor({
+      widgetTypes: [kpi, { ...formWidget, type: 'pedido', name: 'Formulario' }],
+    });
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
+    await user.click(within(dialog).getByRole('radio', { name: /Formulario/ }));
+    await next(user, dialog);
+    expect(within(dialog).getByRole('combobox', { name: 'Action' })).toHaveValue('create-order');
   });
 });

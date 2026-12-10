@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -42,6 +43,7 @@ import {
   type WidgetInstance,
   type WidgetSize,
 } from '@tileloom/core';
+import { createActionRegistry, type AnyAction } from '@tileloom/core/actions';
 import { AlertTriangle, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { FilterBar } from './FilterBar';
@@ -76,6 +78,11 @@ export interface DashboardProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   widgetTypes: readonly ReactWidgetType<any>[];
   dataSources: readonly AnyDataSource[];
+  /**
+   * Actions that form tiles can run. Registering one is not access control: `run` must still
+   * check permission on the server. Pass a stable array, like `dataSources`. Default: none.
+   */
+  actions?: readonly AnyAction[];
   /** Values that widget params can bind to with `{ "$ctx": "key" }`. */
   context?: Readonly<Record<string, unknown>>;
   /**
@@ -140,6 +147,7 @@ function typingElsewhere(target: EventTarget): boolean {
 }
 
 const EMPTY_CONTEXT = Object.freeze({});
+const NO_ACTIONS: readonly AnyAction[] = [];
 
 function resizeHandle(axis: ResizeHandleAxis, ref: Ref<HTMLElement>) {
   return (
@@ -155,6 +163,7 @@ export function Dashboard({
   dashboard,
   widgetTypes,
   dataSources,
+  actions = NO_ACTIONS,
   context = EMPTY_CONTEXT,
   contextSchema,
   mode,
@@ -177,7 +186,7 @@ export function Dashboard({
   const { width, containerRef, mounted } = useContainerWidth();
   const keyboardHintId = useId();
   const [announcement, setAnnouncement] = useState('');
-  // Goes up with each filter message, so the same message twice in a row is spoken twice.
+  // Goes up with each filter or form message, so the same message twice in a row is spoken twice.
   const [spoken, setSpoken] = useState(0);
   const [wizardOpen, setWizardOpen] = useState(false);
   // The widget the wizard is changing, or undefined when it's adding one.
@@ -205,6 +214,7 @@ export function Dashboard({
 
   const types = useMemo(() => createWidgetTypeRegistry(widgetTypes), [widgetTypes]);
   const sources = useMemo(() => createDataSourceRegistry(dataSources), [dataSources]);
+  const actionRegistry = useMemo(() => createActionRegistry(actions), [actions]);
   const allLabels = useMemo(() => ({ ...defaultLabels, ...labels }), [labels]);
   const loaded = useMemo(
     () => loadDashboard(dashboard, { widgetTypes: types, dataSources: sources }),
@@ -220,26 +230,38 @@ export function Dashboard({
     () => variableValues(variableDefinitions, viewerValues),
     [variableDefinitions, viewerValues],
   );
+  /** Speaks a message from the filter bar or a form tile, or clears the live region when empty. */
+  const announce = useCallback((message: string) => {
+    setAnnouncement(message);
+    if (message) setSpoken((count) => count + 1);
+  }, []);
+
   const value = useMemo<DashboardContextValue>(
     () => ({
       widgetTypes: types,
       dataSources: sources,
+      actions: actionRegistry,
       context,
       variableDefinitions,
       variables,
       contextSchema,
       labels: allLabels,
       refreshInterval,
+      editing,
+      announce,
     }),
     [
       types,
       sources,
+      actionRegistry,
       context,
       variableDefinitions,
       variables,
       contextSchema,
       allLabels,
       refreshInterval,
+      editing,
+      announce,
     ],
   );
 
@@ -334,12 +356,6 @@ export function Dashboard({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [editing, containerRef]);
 
-  /** Speaks a filter bar message, or clears the live region when it's empty. */
-  const announceFilter = (message: string) => {
-    setAnnouncement(message);
-    if (message) setSpoken((count) => count + 1);
-  };
-
   /** Stores what the viewer set and tells the host, when a variable's value really changed. */
   const setFilters = (next: Record<string, unknown>, message: string) => {
     const before = variableValues(variableDefinitions, filters.state);
@@ -350,7 +366,7 @@ export function Dashboard({
     if (!changed) return;
     filters.setState(() => next);
     onVariablesChange?.(after);
-    announceFilter(message);
+    announce(message);
   };
 
   const commitVariable = (variable: DashboardVariable, value: VariableValue | undefined) => {
@@ -660,7 +676,7 @@ export function Dashboard({
               narrow={width < BREAKPOINT_WIDTHS.xs}
               onCommit={commitVariable}
               onReset={() => setFilters({}, allLabels.filtersReset)}
-              announce={announceFilter}
+              announce={announce}
             />
           )}
           {content}

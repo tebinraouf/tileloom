@@ -59,6 +59,12 @@
     "rolldown": false
   },
   {
+    "name": "@tileloom/react form tile chunk (loaded when a dashboard has a form tile, unminified)",
+    "path": "packages/react/dist/FormTile-*.js",
+    "limit": "4 kB",
+    "rolldown": false
+  },
+  {
     "name": "@tileloom/widgets/kpi (own code, deps excluded)",
     "path": "packages/widgets/dist/kpi.js",
     "import": "*",

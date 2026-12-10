@@ -1,19 +1,20 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { bind, Dashboard, loadDashboard, type DashboardJson } from '@tileloom/react';
+import { bind, Dashboard, formWidget, loadDashboard, type DashboardJson } from '@tileloom/react';
 import { kpi, list, table } from '@tileloom/widgets';
 import { bar } from '@tileloom/widgets/bar';
 import { line } from '@tileloom/widgets/line';
 import * as z from 'zod';
-import { orders, revenue, STORES, topProducts } from '../landing/demo-sources';
+import { logOrder, orders, revenue, STORES, topProducts } from '../landing/demo-sources';
 
 // The playground stands in for a host app: it owns the saved dashboard (here, in
 // localStorage), the page context (the store picker) and the data sources.
 
 const STORAGE_KEY = 'tileloom-playground-dashboard';
 
-const widgetTypes = [kpi, line, bar, table, list];
+const widgetTypes = [kpi, line, bar, table, list, formWidget];
 const dataSources = [revenue, orders, topProducts];
+const actions = [logOrder];
 
 const contextSchema = z.object({
   storeId: z.enum(STORES.map((store) => store.id)).meta({ title: 'store' }),
@@ -27,6 +28,7 @@ const starter: DashboardJson = {
       { i: 'revenue', x: 0, y: 0, w: 4, h: 3 },
       { i: 'orders', x: 4, y: 0, w: 8, h: 6 },
       { i: 'products', x: 0, y: 3, w: 4, h: 5 },
+      { i: 'log-order', x: 4, y: 6, w: 4, h: 7 },
     ],
   },
   widgets: [
@@ -56,6 +58,14 @@ const starter: DashboardJson = {
           params: { storeId: bind('storeId'), limit: 6 },
         },
       ],
+    },
+    {
+      id: 'log-order',
+      type: 'form',
+      title: 'Log an order',
+      queries: [],
+      // Written out, because `options` is typed as plain JSON and `bind()` returns a binding.
+      options: { action: 'log-order', inputs: { storeId: { $ctx: 'storeId' } } },
     },
   ],
 };
@@ -128,8 +138,9 @@ export function Playground() {
         <p className="mb-4 max-w-prose text-sm text-stone-600 dark:text-stone-400">
           Press Edit to move, resize, change, remove or add widgets, or to set the dashboard&apos;s
           title and auto-refresh, then Save. The dashboard is saved in this browser&apos;s
-          localStorage. Every widget reads the store picked above through a context binding. The
-          numbers are generated.
+          localStorage. Every widget reads the store picked above through a context binding. Log an
+          order in the form tile and Revenue and Top products fetch again. The numbers are
+          generated, and logged orders are gone when the page reloads.
         </p>
         {problem && (
           <p role="status" className="mb-4 text-sm text-amber-700 dark:text-amber-400">
@@ -142,6 +153,7 @@ export function Playground() {
           dashboard={dashboard}
           widgetTypes={widgetTypes}
           dataSources={dataSources}
+          actions={actions}
           context={{ storeId }}
           contextSchema={contextSchema}
           canEdit

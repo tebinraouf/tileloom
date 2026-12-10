@@ -5,7 +5,7 @@ before 0.1.0. The source of truth is `packages/core/src`; each section names its
 questions are at the end.
 
 `core` has no UI code and no runtime dependency besides Zod. Everything here also comes
-re-exported from `@tileloom/react`, except actions, which are only at `@tileloom/core/actions`.
+re-exported from `@tileloom/react`. In core itself, actions are only at `@tileloom/core/actions`.
 
 ## Result shapes (`results.ts`)
 
@@ -108,6 +108,7 @@ interface InputSlot {
 ```
 
 - `createWidgetTypeRegistry(types)` also checks each slot (known shapes, `max` at least 1).
+  `inputs` may be `{}` for a type that reads no data, such as the form tile.
 - `acceptedShapes(type)` and `resolveSlot(slot)` (slot with defaults applied).
 
 `core` leaves `TComponent` and `TIcon` open; `@tileloom/react` fixes them to React types.
@@ -265,7 +266,8 @@ It resolves context and variable bindings, validates params against `paramsSchem
 
 ## Actions (`actions.ts`)
 
-Exported from `@tileloom/core/actions` only (decision 65).
+Exported from `@tileloom/core/actions`, not from `@tileloom/core` (decision 65).
+`@tileloom/react` re-exports them.
 
 ```ts
 interface ActionDefinition<I extends z4.$ZodType, R> {

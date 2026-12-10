@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { FormField } from '@tileloom/core/forms';
-import { inputClass } from '../lib/utils';
+import { cn, inputClass } from '../lib/utils';
 
 interface FieldInputProps {
   field: FormField;
@@ -8,10 +8,12 @@ interface FieldInputProps {
   error?: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
+  /** Shows the value without letting it change. Meant for a text field. */
+  readOnly?: boolean;
 }
 
 /** One generated form control: a text or number input, a checkbox or a select. */
-export function FieldInput({ field, value, error, onChange, onBlur }: FieldInputProps) {
+export function FieldInput({ field, value, error, onChange, onBlur, readOnly }: FieldInputProps) {
   const id = useId();
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
@@ -63,8 +65,9 @@ export function FieldInput({ field, value, error, onChange, onBlur }: FieldInput
         max={field.kind === 'number' ? field.max : undefined}
         step={field.kind === 'number' && field.integer ? 1 : 'any'}
         value={value}
+        readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
-        className={inputClass}
+        className={cn(inputClass, readOnly && 'tl:bg-muted')}
       />
     );
   }

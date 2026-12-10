@@ -8,6 +8,7 @@ import {
 } from '@tileloom/core';
 import { useDashboardContext } from './dashboard-context';
 import { isDev } from './dev';
+import { sourceKey } from './query-keys';
 
 export interface QueryFailure {
   slot: string;
@@ -63,7 +64,7 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
 
   const results = useQueries({
     queries: plans.map(({ query, source, resolved }, index) => ({
-      queryKey: ['tileloom', query.dataSourceId, resolved.ok ? resolved.params : null] as const,
+      queryKey: [...sourceKey(query.dataSourceId), resolved.ok ? resolved.params : null] as const,
       queryFn:
         source && resolved.ok
           ? ({ signal }: { signal: AbortSignal }) =>

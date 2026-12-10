@@ -86,11 +86,17 @@ Worked through top to bottom. Each finished item ships in its own release.
       `ActionOutcome`'s shared `invalid`/`rejected` member in two so an if/else chain narrows,
       move `runAction`'s destructuring of its options inside the `try` so a missing argument
       resolves to `error`, return a copy of `invalidates` on success, and reflow the README's
-      Actions paragraph (decision 73)
+      Actions paragraph (decision 73). The form tile reached main first, in v0.7.0, on a run
+      that started before this item was added, so this patch also updates `FormTile.tsx`
 - [ ] The table in the Storybook data sources guide shows as raw pipe text. Rewrite it as a
       list, as the actions guide does, without adding remark-gfm (decision 73)
-- [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
+- [x] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
 - [ ] Host-supplied input components for generated forms (decision 42)
+- [ ] Form tile loose ends found in review: a run that finishes after edit mode starts leaves
+      the form filled in and "Working…" in the live region; an `ActionError` with no message
+      and no field messages shows nothing at all; two identical form-level messages share a
+      React key; and in the wizard a saved `$ctx` binding to a key that is no longer bindable
+      shows as "Viewers fill it in" but is written back on save (data params have the same gap)
 - [x] Set the dashboard title and refresh interval from edit mode
 - [ ] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
       starter's `#root { text-align: center }` centers tile titles, values and the wizard's

@@ -1,12 +1,15 @@
 import { createContext, useContext } from 'react';
 import type * as z4 from 'zod/v4/core';
 import type { DashboardVariable, DataSourceRegistry, WidgetTypeRegistry } from '@tileloom/core';
+import type { ActionRegistry } from '@tileloom/core/actions';
 import type { Labels } from './labels';
 import type { ReactWidgetType } from './widget-type';
 
 export interface DashboardContextValue {
   widgetTypes: WidgetTypeRegistry<ReactWidgetType>;
   dataSources: DataSourceRegistry;
+  /** The actions form tiles can run. */
+  actions: ActionRegistry;
   context: Readonly<Record<string, unknown>>;
   /** The dashboard's variables, for their labels. */
   variableDefinitions?: readonly DashboardVariable[];
@@ -17,6 +20,10 @@ export interface DashboardContextValue {
   labels: Labels;
   /** The dashboard's refresh interval in seconds, for widgets that don't set their own. */
   refreshInterval?: number;
+  /** True in edit mode, where actions never run. */
+  editing: boolean;
+  /** Speaks a message through the dashboard's live region. The same one twice is spoken twice. */
+  announce: (message: string) => void;
 }
 
 export const DashboardContext = createContext<DashboardContextValue | null>(null);

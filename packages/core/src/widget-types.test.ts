@@ -36,10 +36,10 @@ describe('createWidgetTypeRegistry', () => {
     expect(() => createWidgetTypeRegistry([kpi, kpi])).toThrow('Duplicate widget type id "kpi"');
   });
 
-  it('rejects a widget type without input slots', () => {
-    expect(() => createWidgetTypeRegistry([{ ...kpi, inputs: {} }])).toThrow(
-      'needs at least one input slot',
-    );
+  it('accepts a widget type without input slots, such as a form tile', () => {
+    const registry = createWidgetTypeRegistry([{ ...kpi, inputs: {} }]);
+    expect(registry.get('kpi')?.inputs).toEqual({});
+    expect(acceptedShapes(registry.get('kpi')!)).toEqual([]);
   });
 
   it('rejects a slot without shapes or with an unknown shape', () => {

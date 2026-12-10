@@ -543,3 +543,57 @@ Decided on 2026-12-10, while building the actions registry (decisions 37, 39, 40
     resolves to `error` when called without options, and the success outcome carries a copy
     of `invalidates`. Guides in Storybook use lists where a Markdown table would go, because
     this Storybook doesn't render tables in MDX and one table isn't worth a new dependency.
+
+## The form tile
+
+Decided on 2026-12-10, while building decision 38.
+
+74. The form tile is `formWidget` in `@tileloom/react`, not a widget in `@tileloom/widgets`. It
+    needs things only `<Dashboard>` has: the action registry, the mode, the live region, the
+    query cache, the wizard's field renderer and the labels. Decision 42 will also give the
+    wizard and the form tile one map of input components. `@tileloom/react` now re-exports
+    `@tileloom/core/actions`, so an app that uses actions still installs one package
+    (decision 6). Hosts pass actions as `<Dashboard actions>`, and the registry is built on
+    mount like the data source registry, so a duplicate id or a missing `run` throws there.
+    A host that never uses actions downloads at most 1 kB of `@tileloom/core/actions` for this.
+75. A widget type may have no input slots. `createWidgetTypeRegistry` used to throw for one, and
+    the form type reads no data. Each slot that is declared is still checked. A tile without
+    queries has no refresh button, whatever its type.
+76. A form tile saves `options.action` (the action's id) and `options.inputs`, a map of params
+    like a query's. There is no new field on the widget and no schema version: a release that
+    doesn't know the `form` type shows its unknown-widget placeholder and keeps the tile.
+    `inputs` goes through `resolveParams`, so `$ctx` and `$var` stay apart as they do for
+    queries, and a tile whose bound value is missing waits like a data tile does. Only keys of
+    the action's schema are read from `inputs`. The bound values are added to the input last,
+    so nothing a viewer typed can stand in for one. The wizard writes bindings only. A plain
+    value written in code is a fixed value, and the wizard keeps it (decision 16).
+    The wizard recognises the form type by its component, not its `type` id, so a host can
+    spread `formWidget` and rename it.
+77. The tile is a `role="group"` and not a `<form>`, for the reason in decision 59: the host
+    may already wrap the dashboard in one. Its inputs have no `name`, Enter in an input submits
+    the tile and nothing else, and the button is `type="button"`. Results are announced through
+    the dashboard's live region (decision 60), so the tile has no `role="alert"` of its own and
+    nothing is spoken twice.
+78. `confirm` asks inline: the question, Cancel and Confirm take the place of the button row.
+    A modal would pull the dialog code into every dashboard with a form, and an inline panel
+    works at any tile size. Focus goes to the panel itself, not to a button, so a key held
+    down from the submit can't confirm, and Cancel sits where the submit button was, so a
+    double click lands on it. Try again after an unexpected error doesn't ask a second time.
+79. Actions don't run in edit mode (decision 40), and this is where that is enforced. The form
+    sits in a disabled `fieldset` as a preview, and the submit handler returns early as well.
+    A run that was already in flight when editing started is not aborted, because the write may
+    have happened. Its data sources are still refetched and its result is not shown. Only
+    unmounting the tile aborts a run.
+80. The tile is its own lazy chunk with its own 4 kB budget, as the actions entry got its own
+    in decision 65. A dashboard without a form tile downloads neither it nor TanStack Form.
+    It measures 3.13 kB. The wizard chunk is 6.29 kB of 8 kB with the action step.
+    The "initial load" figure went from 11.23 kB to 13.81 kB of 14 kB, and part of that is an
+    over-count. The entry sums `index.js` and every `chunk-*.js`, and the field renderer and
+    its value helpers, which the wizard and the form tile share, now sit in one of those
+    chunks (about 1.3 kB). A view-only dashboard without a form tile never requests that file.
+    The budget and its glob were left alone. What is new in the initial load is the 21
+    labels, the `actions` prop and the form type's definition.
+81. A `$var` in `options.inputs` that names a variable the dashboard doesn't declare gets no
+    warning when the dashboard loads, unlike one in a query's params (decision 47). The check
+    lives in core's main entry, which has no room for it. At run time the tile waits and names
+    the variable.

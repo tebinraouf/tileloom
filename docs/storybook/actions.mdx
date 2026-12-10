@@ -8,9 +8,99 @@ A data source reads. An action writes: it is an object with a `run` function tha
 API to create an order, add a note or change a record. tileloom never writes anything itself,
 and it only runs an action with input that passed the action's schema.
 
-This release has the core half: defining actions, looking them up and running them. Nothing in
-`<Dashboard>` runs an action yet. The form tile that does is on the
-[roadmap](https://github.com/tebinraouf/tileloom/blob/main/ROADMAP.md).
+A dashboard runs actions from a form tile. You pass your actions to `<Dashboard actions>`, add
+`formWidget` to the widget types, and a tile shows a form generated from the action's schema.
+The first half of this guide covers that. The second half covers the functions underneath,
+for running an action outside a dashboard.
+
+## In a dashboard
+
+```tsx
+import { Dashboard, defineAction, formWidget } from '@tileloom/react';
+import { kpi, table } from '@tileloom/widgets';
+import * as z from 'zod';
+
+const createOrder = defineAction({
+  id: 'create-order',
+  name: 'Create order', // the tile's button says this
+  description: 'Adds an order to the current store.',
+  inputSchema: z.object({
+    storeId: z.string(),
+    product: z.string().min(1).meta({ title: 'Product' }),
+    quantity: z.number().int().min(1).default(1).meta({ title: 'Quantity' }),
+  }),
+  invalidates: ['orders', 'revenue'],
+  async run(input, { signal }) {
+    /* call your API */
+  },
+});
+
+const actions = [createOrder]; // outside the component, so the array stays the same
+
+<Dashboard
+  dashboard={dashboard}
+  widgetTypes={[kpi, table, formWidget]}
+  dataSources={[orders, revenue]}
+  actions={actions}
+  context={{ storeId }}
+  contextSchema={z.object({ storeId: z.string().meta({ title: 'store' }) })}
+/>;
+```
+
+Pass both. Without actions the wizard doesn't offer Form. Without `formWidget`, a saved form
+tile shows the placeholder for an unknown widget type.
+
+### What viewers get
+
+- One control per input, in schema order: a text field, a number field, a checkbox or a
+  select. Labels and help text come from the schema's `title` and `description`. An input
+  that can be left empty is marked "(optional)".
+- An array or a nested object gets no control. The action has to work without it, or take it
+  from a binding.
+- Submitting with the button or with Enter in a field checks the fields, asks first if the
+  action has `confirm`, and runs it. While it runs the button shows a spinner and a second
+  submit does nothing.
+- After a success the form resets, the tile says Done, and every tile that reads a data
+  source in `invalidates` fetches again, keeping its old data on screen meanwhile.
+- An `ActionError` shows its message above the button and its field messages under the
+  fields, and focus goes to the first field with a message. Anything else shows a generic
+  message with Try again. What was typed stays in both cases.
+- Each result is also announced to screen readers.
+
+### Bound inputs
+
+A form tile's saved options name the action and, optionally, where some inputs come from:
+
+```json
+{
+  "id": "form-1",
+  "type": "form",
+  "title": "Create order",
+  "queries": [],
+  "options": {
+    "action": "create-order",
+    "inputs": { "storeId": { "$ctx": "storeId" }, "region": { "$var": "region" } }
+  }
+}
+```
+
+`inputs` takes the bindings query params take: `$ctx` reads the `context` prop and `$var` reads
+a filter. A bound input is shown read-only with its current value, and what is sent for it is
+always the bound value. A plain value is a fixed value and behaves the same way. If a bound
+value is missing, the tile waits and says what for, as a data tile does. Keys the action's
+schema doesn't have are ignored.
+
+In the wizard, step 2 for a form picks the action. Each input that the page or a filter can
+fill gets a "Where … comes from" picker, which starts on "Viewers fill it in".
+
+### Editing
+
+Actions never run while a dashboard is being edited. The tile shows a disabled preview of its
+form. A run that was already going when editing started is left to finish.
+
+The [form tile stories](?path=/story/dashboard-form-tile--default) show every state.
+
+## Defining an action
 
 ```ts
 import { ActionError, createActionRegistry, defineAction } from '@tileloom/core/actions';
@@ -43,8 +133,9 @@ export const createOrder = defineAction({
 export const actions = createActionRegistry([createOrder]);
 ```
 
-Actions are imported from `@tileloom/core/actions`. They are not in `@tileloom/core` or
-`@tileloom/react`.
+`@tileloom/react` re-exports everything here. In core, actions are at `@tileloom/core/actions`
+and not in the main `@tileloom/core` entry. `<Dashboard actions>` builds this registry for
+you, so you only call `createActionRegistry` yourself when running actions outside one.
 
 ## Registering
 
@@ -135,7 +226,7 @@ Render all of this as text. tileloom never treats an action's messages or result
 
 `confirm: true` asks before running, and a string is the question to ask. `runAction` doesn't
 read it: whoever calls `runAction` asks first. It also has no idea whether a dashboard is being
-edited. The form tile will not run actions in edit mode.
+edited. The form tile is what asks, and what refuses to run in edit mode.
 
 Registering an action is not access control. You can register only the actions a user may run,
 and that keeps the others out of the wizard, but `run` ends in a request anyone can send by

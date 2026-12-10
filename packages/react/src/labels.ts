@@ -114,6 +114,45 @@ export interface Labels {
   boundToVariableWaits: string;
   /** The sentence under the picker for a saved binding to a filter that's gone or doesn't fit. */
   boundToUnavailableVariable: (param: string, ref: string) => string;
+  /** The wizard's second step for a form tile. */
+  chooseAction: string;
+  /** Label of the picker for the action a form tile runs. */
+  action: string;
+  /** Shown in a form tile whose action the host hasn't registered. */
+  unknownAction: (id: string) => string;
+  /** The first option of a form input's picker: nothing is bound, so viewers type the value. */
+  formViewerFills: string;
+  /** Added to the sentence under the picker of a bound form input. */
+  formInputLocked: string;
+  /** The wizard's summary of the inputs left for viewers, by label. */
+  formViewerFields: (fields: string[]) => string;
+  formNoInputs: string;
+  /** Names the inputs of an action that a form has no control for. */
+  formUnsupported: (fields: string[]) => string;
+  /** The label of a form input that can be left empty. */
+  formOptional: (label: string) => string;
+  /** Help text under a form input bound to the page's context. */
+  formFromContext: string;
+  /** Help text under a form input bound to a filter, with the filter's label. */
+  formFromFilter: (filter: string) => string;
+  /** How a bound checkbox value reads in a form tile. */
+  formYes: string;
+  formNo: string;
+  /** The question asked before an action marked `confirm: true` runs. */
+  confirmAction: (action: string) => string;
+  confirm: string;
+  /** Announced while an action runs. */
+  formWorking: string;
+  /** Shown beside the submit button after an action succeeds. */
+  actionDone: string;
+  /** Announced after an action succeeds, with its name. */
+  actionSucceeded: (action: string) => string;
+  /** Shown and announced when an action throws anything but an ActionError. */
+  actionFailed: string;
+  /** Announced when a form has errors, with how many inputs have one. */
+  formFixFields: (count: number) => string;
+  /** Shown in a form tile while the dashboard is being edited. */
+  formEditing: string;
 }
 
 /** "Every minute", "Every 5 minutes": `count` of a unit, with the count left out for one. */
@@ -207,4 +246,26 @@ export const defaultLabels: Labels = {
     'The widget waits until a viewer sets the filter. Give the filter a default to show data right away.',
   boundToUnavailableVariable: (param, ref) =>
     `${param} reads a filter named "${ref}", which this dashboard doesn't have or which no longer fits. The widget keeps this until you choose something else.`,
+  chooseAction: 'Choose its action',
+  action: 'Action',
+  unknownAction: (id) => `The action "${id}" isn't registered.`,
+  formViewerFills: 'Viewers fill it in',
+  formInputLocked: "Viewers see the value but can't change it.",
+  formViewerFields: (fields) => `Viewers fill in ${fields.join(', ')}.`,
+  formNoInputs: 'This action needs nothing filled in. The tile shows one button.',
+  formUnsupported: (fields) =>
+    `A form can't ask for ${fields.join(', ')}. The action must work without ${fields.length === 1 ? 'it' : 'them'}.`,
+  formOptional: (label) => `${label} (optional)`,
+  formFromContext: 'Filled in by this page.',
+  formFromFilter: (filter) => `Follows the ${filter} filter.`,
+  formYes: 'Yes',
+  formNo: 'No',
+  confirmAction: (action) => `Go ahead with "${action}"?`,
+  confirm: 'Confirm',
+  formWorking: 'Working…',
+  actionDone: 'Done',
+  actionSucceeded: (action) => `${action}: done`,
+  actionFailed: "Couldn't finish this. What you entered is still here, so you can try again.",
+  formFixFields: (count) => `Fix ${count === 1 ? '1 field' : `${count} fields`} to continue.`,
+  formEditing: "Forms don't run while you're editing.",
 };

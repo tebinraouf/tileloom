@@ -50,11 +50,8 @@ export type WidgetTypeRegistry<T extends AnyWidgetType = AnyWidgetType> = Regist
 
 /** Checks the slots up front, so a bad definition fails at registration, not in the wizard. */
 function assertValidInputs(definition: AnyWidgetType): void {
-  const slots = Object.entries(definition.inputs ?? {});
-  if (slots.length === 0) {
-    throw new TypeError(`Widget type "${definition.type}" needs at least one input slot.`);
-  }
-  for (const [key, slot] of slots) {
+  // A type may have no slots at all: a form tile reads no data (decision 75).
+  for (const [key, slot] of Object.entries(definition.inputs ?? {})) {
     const where = `Widget type "${definition.type}", slot "${key}"`;
     if (!Array.isArray(slot.shapes) || slot.shapes.length === 0) {
       throw new TypeError(`${where}: shapes must list at least one result shape.`);

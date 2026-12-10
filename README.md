@@ -258,25 +258,29 @@ export function Report() {
 
 ## Actions
 
-For widgets that change data, a host registers
-actions next to its data sources. This release has the core half: defining an action and
-running it. The form tile that runs one from a dashboard is on the [roadmap](ROADMAP.md).
+For widgets that change data, a host registers actions next to its data sources and adds the
+form tile to its widget types. An action is a function plus a schema. tileloom generates the
+form from the schema, checks what the viewer typed, calls `run`, and refetches the tiles that
+read the data sources the action changed. It never writes anything itself.
 
-```ts
-import { ActionError, createActionRegistry, defineAction, runAction } from '@tileloom/core/actions';
+```tsx
+import { ActionError, Dashboard, defineAction, formWidget } from '@tileloom/react';
+import { kpi, table } from '@tileloom/widgets';
 import * as z from 'zod';
 
 const createOrder = defineAction({
   id: 'create-order',
   name: 'Create order',
+  description: 'Adds an order to the current store.',
   inputSchema: z.object({
+    storeId: z.string(),
     product: z.string().min(1).meta({ title: 'Product' }),
-    quantity: z.number().int().min(1).default(1),
+    quantity: z.number().int().min(1).default(1).meta({ title: 'Quantity' }),
   }),
   invalidates: ['orders', 'revenue'],
   confirm: 'Place this order?',
-  async run(input, { signal, context }) {
-    const response = await fetch(`/api/stores/${context.storeId}/orders`, {
+  async run(input, { signal }) {
+    const response = await fetch(`/api/stores/${input.storeId}/orders`, {
       method: 'POST',
       body: JSON.stringify(input),
       signal,
@@ -290,40 +294,66 @@ const createOrder = defineAction({
   },
 });
 
-const actions = createActionRegistry([createOrder]);
+// Defined once, outside the component, like dataSources.
+const actions = [createOrder];
 
-const action = actions.get('create-order'); // undefined when not registered
-if (action) {
-  const outcome = await runAction({ action, input: formValues, context: { storeId: 's1' } });
-  switch (outcome.status) {
-    case 'success':
-      refetch(outcome.invalidates); // ['orders', 'revenue']
-      break;
-    case 'invalid': // run was not called
-    case 'rejected':
-      show(outcome.formErrors, outcome.fieldErrors);
-      break;
-    case 'error':
-      report(outcome.error);
-      showGenericRetry();
-      break;
-    case 'aborted':
-      break;
+<Dashboard
+  dashboard={dashboard}
+  widgetTypes={[kpi, table, formWidget]}
+  dataSources={[orders, revenue]}
+  actions={actions}
+  context={{ storeId }}
+  contextSchema={z.object({ storeId: z.string().meta({ title: 'store' }) })}
+/>;
+```
+
+In edit mode the wizard lists Form next to the other widget types. Its second step picks the
+action and, for each input, whether viewers fill it in or it follows the page or a filter. A
+saved form tile looks like this:
+
+```json
+{
+  "id": "form-1",
+  "type": "form",
+  "title": "Create order",
+  "queries": [],
+  "options": {
+    "action": "create-order",
+    "inputs": { "storeId": { "$ctx": "storeId" }, "region": { "$var": "region" } }
   }
 }
 ```
 
+- `inputs` uses the same bindings as query params. A bound input is shown read-only with its
+  current value, and the viewer can't change what is sent for it. A plain value written here in
+  code is a fixed value and behaves the same way. Keys the action's schema doesn't have are
+  ignored. A widget's `options` are typed as plain JSON, so in TypeScript write a binding
+  out as `{ $ctx: 'storeId' }` there. What `bind('storeId')` returns has the same shape but
+  not that type.
+- The form has a text field, a number field, a checkbox or a select for each input. An array
+  or a nested object gets no control, so the action has to work without it, or take it from a
+  binding.
 - Input is checked against `inputSchema` before `run`, and `run` gets the parsed result. An
-  action without a schema gets `{}`.
-- `runAction` never rejects. `invalid` means the schema refused the input, `rejected` means
-  `run` threw an `ActionError`, and both carry messages by field. `error` carries anything else
-  that was thrown: log it and show a generic message, not `error.message`.
-- `invalidates` lists the data sources to refetch after a success. `confirm` says to ask first.
-  Core carries both and the caller acts on them.
-- Registering an action is not access control. `run` must still check permission on the server.
+  action without a schema gets `{}` and its tile is a single button.
+- Throw an `ActionError` to refuse an input. Its message shows above the button and its
+  per-field messages under the fields. Anything else that is thrown shows a generic message
+  with Try again, and the thrown error's text is never shown.
+- After a success the form resets and every tile that reads a data source in `invalidates`
+  fetches again. `confirm` asks first, inline in the tile.
+- Actions never run in edit mode. The tile shows a disabled preview there.
+- Pass both `formWidget` and `actions`. With no actions the wizard doesn't offer Form, and a
+  saved form tile whose action isn't registered says so instead of showing a form.
+- Registering an action is not access control. You can register only the actions a user may
+  run, but `run` must still check permission on the server.
+
+`defineAction`, `ActionError`, `createActionRegistry` and `runAction` also come from
+`@tileloom/core/actions`, for running an action outside a dashboard. `runAction` never rejects:
+it resolves to `success`, `invalid`, `rejected`, `error` or `aborted`.
 
 The [Actions guide](https://tebinraouf.github.io/tileloom/storybook/?path=/docs/guides-actions--docs)
-in Storybook has the details.
+in Storybook has the details, and the
+[form tile stories](https://tebinraouf.github.io/tileloom/storybook/?path=/story/dashboard-form-tile--default)
+show each state.
 
 ## Documentation
 
