@@ -1,5 +1,12 @@
 # @tileloom/widgets
 
+## 0.2.0
+
+### Patch Changes
+
+- Updated dependencies [eaed3cd]
+  - @tileloom/react@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
