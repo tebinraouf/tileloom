@@ -193,7 +193,9 @@ export function CustomerDashboard({ customerId }: { customerId: string }) {
 <!-- quickstart:end -->
 
 Press Edit on the dashboard to move, resize, change and remove widgets, or add one through the
-wizard, then Save. Try it on the [playground](https://tebinraouf.github.io/tileloom/playground).
+wizard. Dashboard settings in the same toolbar sets the dashboard's title and how often its
+widgets refresh. Save passes the result, `title` and `refreshInterval` included, to `onSave`. Try
+it on the [playground](https://tebinraouf.github.io/tileloom/playground).
 
 ## Documentation
 

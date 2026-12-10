@@ -91,6 +91,19 @@ describe('validateDashboard: structure', () => {
     }
   });
 
+  it('accepts a dashboard refresh interval of 5 seconds or more', () => {
+    for (const refreshInterval of [5, 60, 3600]) {
+      const result = validateDashboard(dashboard({ refreshInterval }));
+      expect(result.ok && result.dashboard.refreshInterval).toBe(refreshInterval);
+    }
+  });
+
+  it.each([4, '60', Number.NaN, null])('rejects a dashboard refresh interval of %j', (value) => {
+    const result = validateDashboard({ ...dashboard(), refreshInterval: value });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.map((e) => e.path)).toEqual(['refreshInterval']);
+  });
+
   it.each([null, [], 'x', { version: 2, layout: { lg: [] }, widgets: [] }])(
     'rejects %j',
     (input) => {

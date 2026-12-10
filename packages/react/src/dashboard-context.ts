@@ -11,6 +11,8 @@ export interface DashboardContextValue {
   /** Declares the context keys the wizard offers for binding. */
   contextSchema?: z4.$ZodType;
   labels: Labels;
+  /** The dashboard's refresh interval in seconds, for widgets that don't set their own. */
+  refreshInterval?: number;
 }
 
 export const DashboardContext = createContext<DashboardContextValue | null>(null);

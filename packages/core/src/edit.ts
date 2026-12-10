@@ -69,3 +69,29 @@ export function replaceWidget(
     ),
   };
 }
+
+/** The dashboard-wide settings an editor can change. */
+export type DashboardSettings = Pick<Dashboard, 'title' | 'refreshInterval'>;
+
+/**
+ * Sets the dashboard's title and refresh interval. A key that is present replaces the field;
+ * `undefined`, or a title that is empty after trimming, removes it. A key that is absent leaves
+ * the field alone. Everything else, including fields tileloom doesn't know, is kept.
+ */
+export function updateDashboardSettings(
+  dashboard: Dashboard,
+  settings: DashboardSettings,
+): Dashboard {
+  const next = { ...dashboard };
+  if (Object.hasOwn(settings, 'title')) {
+    const title = settings.title?.trim();
+    // Deleted, so the key doesn't linger as `title: undefined`.
+    if (title) next.title = title;
+    else delete next.title;
+  }
+  if (Object.hasOwn(settings, 'refreshInterval')) {
+    if (settings.refreshInterval === undefined) delete next.refreshInterval;
+    else next.refreshInterval = settings.refreshInterval;
+  }
+  return next;
+}

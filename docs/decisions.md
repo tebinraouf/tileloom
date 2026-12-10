@@ -149,6 +149,13 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
   unknown widget type or data source, a slot mismatch or options that fail their schema, is a
   warning, so one broken tile never blanks a dashboard.
 - `refreshInterval` is in seconds with a minimum of 5, to keep a typo from hammering a backend.
+  It can be set on a widget and at the top level of the dashboard. The dashboard's value is the
+  default for widgets without one, and a widget's own value always wins. The top-level field is
+  optional and was added without a version bump: older dashboards load unchanged, and an older
+  tileloom keeps the field as an unknown one.
+  There is no maximum in the schema, but the refresh timer is capped at 2,147,483,647 ms (about
+  24.8 days), the longest delay a browser timer takes. A longer one would overflow and refetch
+  in a loop.
 - `migrateDashboard` runs migrations one version at a time on a copy and refuses a dashboard
   newer than the running tileloom. `loadDashboard` migrates and validates in one call and
   reports a version problem as an error instead of throwing.
@@ -226,6 +233,15 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
   can't express (a regex, a refinement) still show their message. A new widget goes into the
   first free spot at its type's `defaultSize`, focus moves to its move handle so it can be
   placed with the arrow keys, and the addition is announced.
+- The toolbar's Dashboard settings button opens a second `<dialog>` for the dashboard's title
+  and refresh interval. It shares the wizard's dialog shell and lazy chunk. Saving it is one
+  undo step, fires `onChange` once and reaches the host through the toolbar's Save like any
+  other edit, so there are no new props. Saving with nothing changed is treated as a cancel.
+  The interval is a list of presets from 10 seconds to an hour, not a number field: nothing
+  typed there can be invalid, and nobody picks one second by accident. An interval set in code
+  that isn't a preset shows as its own option and is kept. A cleared title or "Off" removes the
+  key from the JSON. The new interval applies to the tiles as soon as the dialog is saved,
+  before the dashboard is.
 - react-grid-layout's stylesheet is folded into tileloom's, scoped to `.tl-root`, so apps import
   one stylesheet. The drop placeholder is a dashed outline in the inherited text color.
 - A widget's component renders only once all of its queries have loaded. tileloom's tile shows

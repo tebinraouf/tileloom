@@ -8,7 +8,13 @@ import {
   type LayoutItem,
   type WidgetInstance,
 } from './dashboard';
-import { addWidget, removeWidget, replaceWidget, updateLayout } from './edit';
+import {
+  addWidget,
+  removeWidget,
+  replaceWidget,
+  updateDashboardSettings,
+  updateLayout,
+} from './edit';
 import {
   addToLayout,
   deriveLayout,
@@ -79,6 +85,7 @@ const dashboard: fc.Arbitrary<Dashboard> = items(GRID_COLUMNS.lg).chain((lg) =>
     {
       version: fc.constant(1 as const),
       title: fc.string(),
+      refreshInterval: fc.integer({ min: 5, max: 3600 }),
       layout: fc.record(
         { lg: fc.constant(lg), sm: fc.constant(deriveLayout(lg, GRID_COLUMNS.sm)) },
         { requiredKeys: ['lg'], noNullPrototype: true },
@@ -253,6 +260,57 @@ describe('editing a dashboard', () => {
         expect(removed.widgets).toEqual(input.widgets);
         expect(removed.layout).toEqual(input.layout);
       }),
+    );
+  });
+});
+
+describe('dashboard settings', () => {
+  it('changes only the title and refresh interval, and the result still validates', () => {
+    fc.assert(
+      fc.property(
+        dashboard,
+        json,
+        fc.record(
+          {
+            title: fc.option(fc.string(), { nil: undefined }),
+            refreshInterval: fc.option(fc.integer({ min: 5 }), { nil: undefined }),
+          },
+          { requiredKeys: [] },
+        ),
+        (input, extra, settings) => {
+          const custom = { ...input, appMeta: extra };
+          const before = structuredClone(custom);
+          const next = updateDashboardSettings(custom, settings);
+          expect(custom).toEqual(before);
+          expect(validateDashboard(next).ok).toBe(true);
+
+          const { title, refreshInterval, ...rest } = next;
+          const { title: oldTitle, refreshInterval: oldInterval, ...oldRest } = custom;
+          expect(rest).toEqual(oldRest);
+          const hasTitle = Object.hasOwn(settings, 'title');
+          expect(title).toBe(hasTitle ? settings.title?.trim() || undefined : oldTitle);
+          expect(refreshInterval).toBe(
+            Object.hasOwn(settings, 'refreshInterval') ? settings.refreshInterval : oldInterval,
+          );
+          // A removed setting leaves no key behind, so it's gone from the JSON as well.
+          expect(Object.hasOwn(next, 'title')).toBe(title !== undefined);
+          expect(Object.hasOwn(next, 'refreshInterval')).toBe(refreshInterval !== undefined);
+        },
+      ),
+    );
+  });
+
+  it('removes the title when it is only whitespace', () => {
+    fc.assert(
+      fc.property(
+        dashboard,
+        fc.string({ unit: fc.constantFrom(' ', '\t', '\n', '\u00a0') }),
+        (input, blank) => {
+          expect(Object.hasOwn(updateDashboardSettings(input, { title: blank }), 'title')).toBe(
+            false,
+          );
+        },
+      ),
     );
   });
 });

@@ -64,8 +64,9 @@ Queries run through TanStack Query:
 - The `signal` is aborted when a query is no longer needed. Pass it to `fetch`.
 - A thrown error shows in the tile with the error's message and a **Try again** button. Failed
   queries are retried three times first.
-- A widget's `refreshInterval` (in seconds, at least 5) refetches in the background while the
-  previous data stays on screen.
+- A `refreshInterval` (in seconds, at least 5) refetches in the background while the previous
+  data stays on screen. Set it on the dashboard for every widget, or on one widget to override
+  the dashboard's. In edit mode, Dashboard settings changes the dashboard's.
 
 To share a cache with the rest of your app, pass your own client: `<Dashboard queryClient={client} … />`.
 

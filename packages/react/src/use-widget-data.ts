@@ -25,6 +25,9 @@ export type WidgetData = WidgetDataState & {
   refetch: () => void;
 };
 
+/** The longest delay a browser timer takes. A longer one overflows and fires straight away. */
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
 export class UnknownDataSourceError extends Error {
   constructor(readonly dataSourceId: string) {
     super(`The data source "${dataSourceId}" isn't registered.`);
@@ -38,7 +41,9 @@ export class UnknownDataSourceError extends Error {
  * request, and a context change only refetches the queries that depend on it.
  */
 export function useWidgetData(widget: WidgetInstance): WidgetData {
-  const { dataSources, context } = useDashboardContext();
+  const { dataSources, context, refreshInterval } = useDashboardContext();
+  // The widget's own interval wins over the dashboard's.
+  const interval = widget.refreshInterval ?? refreshInterval;
 
   const plans = widget.queries.map((query) => {
     const source = dataSources.get(query.dataSourceId);
@@ -54,7 +59,7 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
           ? ({ signal }: { signal: AbortSignal }) =>
               executeQuery({ source, params: query.params, context, signal, validate: isDev })
           : skipToken,
-      refetchInterval: widget.refreshInterval ? widget.refreshInterval * 1000 : false,
+      refetchInterval: interval ? Math.min(interval * 1000, MAX_TIMER_DELAY_MS) : false,
     })),
   });
 

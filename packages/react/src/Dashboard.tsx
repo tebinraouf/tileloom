@@ -30,15 +30,17 @@ import {
   loadDashboard,
   removeWidget,
   replaceWidget,
+  updateDashboardSettings,
   updateLayout,
   type AnyDataSource,
   type Breakpoint,
   type Dashboard as DashboardJson,
   type DashboardLayout,
+  type DashboardSettings,
   type WidgetInstance,
   type WidgetSize,
 } from '@tileloom/core';
-import { AlertTriangle, Plus, Redo2, Undo2 } from 'lucide-react';
+import { AlertTriangle, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { nudgeLayout, type Nudge } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
@@ -51,6 +53,9 @@ import type { NewWidget } from './wizard/AddWidgetDialog';
 const loadWizard = () => import('./wizard/AddWidgetDialog');
 const AddWidgetDialog = lazy(() =>
   loadWizard().then((module) => ({ default: module.AddWidgetDialog })),
+);
+const DashboardSettingsDialog = lazy(() =>
+  loadWizard().then((module) => ({ default: module.DashboardSettingsDialog })),
 );
 
 /** react-grid-layout's default breakpoint widths, in pixels. */
@@ -160,6 +165,8 @@ export function Dashboard({
   const [wizardWidget, setWizardWidget] = useState<WidgetInstance>();
   // Stays true after the first opening, so the dialog isn't unmounted while it's open.
   const [wizardUsed, setWizardUsed] = useState(false);
+  // Undefined until the settings dialog is first opened; it's mounted from then on.
+  const [settingsOpen, setSettingsOpen] = useState<boolean>();
   // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
   const focusTile = useRef<string | null>(null);
 
@@ -180,9 +187,18 @@ export function Dashboard({
   // While editing, the draft is what's on screen; it starts as the saved dashboard.
   const current = loaded.ok ? (editing && draft ? draft : loaded.dashboard) : null;
 
+  // Read from the draft too, so a new interval applies to the tiles while still editing.
+  const refreshInterval = current?.refreshInterval;
   const value = useMemo<DashboardContextValue>(
-    () => ({ widgetTypes: types, dataSources: sources, context, contextSchema, labels: allLabels }),
-    [types, sources, context, contextSchema, allLabels],
+    () => ({
+      widgetTypes: types,
+      dataSources: sources,
+      context,
+      contextSchema,
+      labels: allLabels,
+      refreshInterval,
+    }),
+    [types, sources, context, contextSchema, allLabels, refreshInterval],
   );
 
   const layout = useMemo(() => {
@@ -278,6 +294,7 @@ export function Dashboard({
 
   const stopEditing = () => {
     setWizardOpen(false);
+    setSettingsOpen((open) => (open ? false : open));
     editor.setState(() => IDLE);
     setMode('view');
   };
@@ -362,6 +379,12 @@ export function Dashboard({
     setAnnouncement(
       allLabels.widgetAdded(added.title ?? types.get(added.type)?.name ?? added.type),
     );
+  };
+
+  // One undo step for the whole dialog. Focus goes back to the settings button by itself.
+  const saveSettings = (changed: DashboardSettings) => {
+    edit((base) => updateDashboardSettings(base, changed));
+    setAnnouncement(allLabels.dashboardSettingsUpdated);
   };
 
   // react-grid-layout renders a new tile a frame or two after the dashboard does, so look for
@@ -461,7 +484,13 @@ export function Dashboard({
         >
           {showToolbar && (
             <div className="tl:flex tl:flex-wrap tl:items-center tl:gap-2">
-              <h2 className="tl:min-w-0 tl:flex-1 tl:truncate tl:text-lg tl:font-semibold">
+              <h2
+                className={cn(
+                  'tl:min-w-0 tl:flex-1 tl:truncate tl:text-lg tl:font-semibold',
+                  // Keeps a title readable in a narrow toolbar: it wraps onto its own line.
+                  title && 'tl:basis-40',
+                )}
+              >
                 {title}
               </h2>
               {editing ? (
@@ -509,6 +538,19 @@ export function Dashboard({
                   )}
                   <button
                     type="button"
+                    onClick={() => setSettingsOpen(true)}
+                    disabled={saving}
+                    aria-label={allLabels.dashboardSettings}
+                    title={allLabels.dashboardSettings}
+                    className={cn(
+                      buttonClass,
+                      'tl:self-stretch tl:border tl:border-border tl:px-2.5',
+                    )}
+                  >
+                    <Settings aria-hidden size={14} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={stopEditing}
                     disabled={saving}
                     className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
@@ -553,6 +595,16 @@ export function Dashboard({
                 widget={wizardWidget}
                 onClose={() => setWizardOpen(false)}
                 onSave={saveWidget}
+              />
+            </Suspense>
+          )}
+          {editing && settingsOpen !== undefined && (
+            <Suspense fallback={null}>
+              <DashboardSettingsDialog
+                open={settingsOpen}
+                settings={{ title, refreshInterval }}
+                onClose={() => setSettingsOpen(false)}
+                onSave={saveSettings}
               />
             </Suspense>
           )}

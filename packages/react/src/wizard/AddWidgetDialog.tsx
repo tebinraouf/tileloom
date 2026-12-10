@@ -16,6 +16,10 @@ import { buttonClass, cn } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
 import { FieldInput, inputClass } from './FieldInput';
 import { checkValue, collect, initialValue, rawValue } from './form-values';
+import { ModalDialog } from './ModalDialog';
+
+// The settings dialog rides in the wizard's lazy chunk, so it also loads only when editing.
+export { DashboardSettingsDialog } from './DashboardSettingsDialog';
 
 export type NewWidget = Omit<WidgetInstance, 'id'>;
 
@@ -29,43 +33,25 @@ interface AddWidgetDialogProps {
 }
 
 /**
- * The widget wizard in a modal `<dialog>`: the browser traps focus, closes it on Escape and
- * makes the page behind it inert. The form is mounted only while it's open, so each opening
- * starts fresh, filled in from `widget` when there is one.
+ * The widget wizard in a modal dialog. Each opening starts fresh, filled in from `widget` when
+ * there is one.
  */
 export function AddWidgetDialog({ open, widget, onClose, onSave }: AddWidgetDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={headingId}
-      onClose={onClose}
-      className="tl:m-auto tl:max-h-[calc(100dvh-2rem)] tl:w-[min(36rem,calc(100vw-2rem))] tl:overflow-auto tl:rounded-[var(--tl-radius,0.75rem)] tl:border tl:border-border tl:bg-popover tl:p-0 tl:text-popover-foreground tl:shadow-xl tl:backdrop:bg-black/40"
-    >
-      {open && (
-        <Wizard
-          key={widget?.id}
-          headingId={headingId}
-          initial={widget}
-          onCancel={onClose}
-          onSave={(result, size) => {
-            // Close first: the browser then puts focus back on the opener right away, and the
-            // dashboard can move it to the new tile afterwards.
-            ref.current?.close();
-            onSave(result, size);
-          }}
-        />
-      )}
-    </dialog>
+    <ModalDialog dialogRef={ref} open={open} onClose={onClose} labelledBy={headingId}>
+      <Wizard
+        key={widget?.id}
+        headingId={headingId}
+        initial={widget}
+        onCancel={onClose}
+        onSave={(result, size) => {
+          ref.current?.close();
+          onSave(result, size);
+        }}
+      />
+    </ModalDialog>
   );
 }
 

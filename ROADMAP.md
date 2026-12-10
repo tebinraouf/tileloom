@@ -81,7 +81,7 @@ Worked through top to bottom. Each finished item ships in its own release.
       `confirm` and `ActionError`
 - [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
 - [ ] Host-supplied input components for generated forms (decision 42)
-- [ ] Set the dashboard title and refresh interval from edit mode
+- [x] Set the dashboard title and refresh interval from edit mode
 - [ ] Duplicate a widget in edit mode
 - [ ] Tile minimum and maximum sizes per widget type
 - [ ] Pie and donut chart widget

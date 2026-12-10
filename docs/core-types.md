@@ -136,6 +136,7 @@ bind('days', 30); // { $ctx: 'days', default: 30 }
 interface Dashboard {
   version: 1;
   title?: string;
+  refreshInterval?: number; // seconds, at least 5; the default for widgets without their own
   layout: {
     lg: LayoutItem[];
     md?: LayoutItem[];
@@ -222,6 +223,24 @@ It resolves bindings, validates params against `paramsSchema` (schema defaults a
 - `addToLayout(layout, id, size?)` and `removeFromLayout(layout, id)` update every stored
   breakpoint and return a new object.
 
+## Editing (`edit.ts`)
+
+Pure functions that return a new dashboard and leave the one passed in alone. They don't
+validate; run `validateDashboard` on the result if the input came from outside.
+
+- `updateLayout(dashboard, breakpoint, items)`: stores a breakpoint's layout after a move or
+  resize.
+- `addWidget(dashboard, widget, size?)`, `replaceWidget(dashboard, id, widget)` and
+  `removeWidget(dashboard, id)`.
+- `nextWidgetId(dashboard, type)`: an id no widget in the dashboard uses yet.
+- `updateDashboardSettings(dashboard, settings)`: sets `title` and `refreshInterval`
+  (`DashboardSettings`). A key that is present replaces the field; `undefined`, or a title that
+  is empty after trimming, removes the key. A key that is absent leaves the field alone.
+
+```ts
+const next = updateDashboardSettings(saved, { title: 'Q3 review', refreshInterval: undefined });
+```
+
 ## Open questions
 
 1. **Options are JSON only.** `options` is `Record<string, JsonValue>` so the dashboard stays
@@ -233,4 +252,4 @@ It resolves bindings, validates params against `paramsSchema` (schema defaults a
    than failing the dashboard. Apps that want strictness can treat `warnings.length > 0` as a
    failure.
 4. **`refreshInterval` minimum is 5 seconds.** Lower values are rejected as an error, not
-   clamped.
+   clamped, on a widget and on the dashboard.

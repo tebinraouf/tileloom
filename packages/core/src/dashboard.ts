@@ -44,6 +44,11 @@ export interface WidgetInstance {
 export interface Dashboard {
   version: typeof CURRENT_DASHBOARD_VERSION;
   title?: string;
+  /**
+   * Seconds between automatic refreshes for widgets that don't set their own `refreshInterval`.
+   * At least 5. Omit for no automatic refresh.
+   */
+  refreshInterval?: number;
   layout: DashboardLayout;
   widgets: WidgetInstance[];
 }
@@ -63,6 +68,7 @@ const layoutItems = z.array(layoutItemSchema);
 export const dashboardSchema = z.looseObject({
   version: z.literal(CURRENT_DASHBOARD_VERSION),
   title: z.optional(z.string()),
+  refreshInterval: z.optional(z.number().check(z.gte(5))),
   layout: z.object({
     lg: layoutItems,
     md: z.optional(layoutItems),

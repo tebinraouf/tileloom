@@ -64,7 +64,25 @@ export interface Labels {
   /** A context key offered as a param's value. */
   contextValue: (key: string) => string;
   boundToContext: (param: string, key: string) => string;
+  /** Names the toolbar button that opens the settings dialog, and heads the dialog. */
+  dashboardSettings: string;
+  /** Label of the dashboard's title field. */
+  dashboardTitle: string;
+  /** Label of the picker for how often widgets refetch. */
+  autoRefresh: string;
+  /** Help text under the auto-refresh picker. */
+  autoRefreshHelp: string;
+  /** The auto-refresh option for no automatic refresh. */
+  autoRefreshOff: string;
+  /** An auto-refresh option, from its interval in seconds. */
+  autoRefreshEvery: (seconds: number) => string;
+  /** Announced after the title or refresh interval changes. */
+  dashboardSettingsUpdated: string;
 }
+
+/** "Every minute", "Every 5 minutes": `count` of a unit, with the count left out for one. */
+const every = (count: number, unit: string) =>
+  count === 1 ? `Every ${unit}` : `Every ${count} ${unit}s`;
 
 export const defaultLabels: Labels = {
   loading: 'Loading',
@@ -121,4 +139,16 @@ export const defaultLabels: Labels = {
   fixedValue: 'A value set here',
   contextValue: (key) => `The page's ${key}`,
   boundToContext: (param, key) => `${param} follows the page's ${key}.`,
+  dashboardSettings: 'Dashboard settings',
+  dashboardTitle: 'Title',
+  autoRefresh: 'Auto-refresh',
+  autoRefreshHelp:
+    'How often widgets fetch fresh data. A widget that sets its own interval keeps it.',
+  autoRefreshOff: 'Off',
+  autoRefreshEvery: (seconds) => {
+    if (seconds % 3600 === 0) return every(seconds / 3600, 'hour');
+    if (seconds % 60 === 0) return every(seconds / 60, 'minute');
+    return `Every ${seconds} seconds`;
+  },
+  dashboardSettingsUpdated: 'Dashboard settings updated',
 };

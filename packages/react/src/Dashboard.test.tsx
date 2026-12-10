@@ -299,6 +299,13 @@ describe('<Dashboard> in view mode', () => {
       fixedValue: 'L-fixed',
       contextValue: (key) => `L-context ${key}`,
       boundToContext: (param, key) => `L-bound ${param} ${key}`,
+      dashboardSettings: 'L-dashboard-settings',
+      dashboardTitle: 'L-dashboard-title',
+      autoRefresh: 'L-auto-refresh',
+      autoRefreshHelp: 'L-auto-refresh-help',
+      autoRefreshOff: 'L-off',
+      autoRefreshEvery: (seconds) => `L-every ${seconds}`,
+      dashboardSettingsUpdated: 'L-settings-updated',
     };
     const nothing = defineDataSource({
       id: 'nothing',

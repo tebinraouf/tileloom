@@ -14,13 +14,18 @@ import { DashboardContext } from './dashboard-context';
 import { defaultLabels } from './labels';
 import { UnknownDataSourceError, useWidgetData } from './use-widget-data';
 
-function setup(sources: AnyDataSource[], context: Record<string, unknown> = {}) {
+function setup(
+  sources: AnyDataSource[],
+  context: Record<string, unknown> = {},
+  refreshInterval?: number,
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const value = {
     widgetTypes: createWidgetTypeRegistry([]),
     dataSources: createDataSourceRegistry(sources),
     context,
     labels: defaultLabels,
+    refreshInterval,
   };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -181,6 +186,73 @@ describe('useWidgetData', () => {
       expect(query).toHaveBeenCalledTimes(1);
       await act(() => vi.advanceTimersByTimeAsync(5_000));
       await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { name: "the dashboard's interval when the widget has none", own: undefined, every: 10_000 },
+    { name: "its own interval over the dashboard's", own: 30, every: 30_000 },
+  ])('refreshes on $name', async ({ own, every }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const query = vi.fn(async () => ({ value: 1 }));
+      const source = defineDataSource({ id: 's', name: 'S', returns: 'scalar', query });
+      const { wrapper } = setup([source], {}, 10);
+      const { result } = renderHook(
+        () =>
+          useWidgetData({ ...widget([{ slot: 'm', dataSourceId: 's' }]), refreshInterval: own }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      await act(() => vi.advanceTimersByTimeAsync(every - 1_000));
+      expect(query).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    { name: 'widget', own: 2_592_000, shared: undefined },
+    { name: 'dashboard', own: undefined, shared: 2_592_000 },
+  ])(
+    'does not refetch early when the $name interval is longer than a timer can wait',
+    async ({ own, shared }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const query = vi.fn(async () => ({ value: 1 }));
+        const source = defineDataSource({ id: 's', name: 'S', returns: 'scalar', query });
+        const { wrapper } = setup([source], {}, shared);
+        const { result } = renderHook(
+          () =>
+            useWidgetData({ ...widget([{ slot: 'm', dataSourceId: 's' }]), refreshInterval: own }),
+          { wrapper },
+        );
+        await waitFor(() => expect(result.current.status).toBe('success'));
+        await act(() => vi.advanceTimersByTimeAsync(60_000));
+        expect(query).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('does not refresh by itself when neither sets an interval', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const query = vi.fn(async () => ({ value: 1 }));
+      const source = defineDataSource({ id: 's', name: 'S', returns: 'scalar', query });
+      const { wrapper } = setup([source]);
+      const { result } = renderHook(
+        () => useWidgetData(widget([{ slot: 'm', dataSourceId: 's' }])),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      await act(() => vi.advanceTimersByTimeAsync(3_600_000));
+      expect(query).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

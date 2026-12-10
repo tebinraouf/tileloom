@@ -251,9 +251,18 @@ export const TileStates = meta.story({
   },
 });
 
-/** Press Edit, drag tiles by their handle, resize from the corner, remove, undo with Ctrl+Z, then Save or Cancel. */
+/**
+ * Press Edit, drag tiles by their handle, resize from the corner, remove, undo with Ctrl+Z, then
+ * Save or Cancel. The gear button opens Dashboard settings, for the title and the auto-refresh
+ * interval; this dashboard starts on one minute.
+ */
 export const Editable = meta.story({
-  args: { onSave: fn(), onChange: fn(), onModeChange: fn() },
+  args: {
+    dashboard: { ...dashboard, refreshInterval: 60 },
+    onSave: fn(),
+    onChange: fn(),
+    onModeChange: fn(),
+  },
   render: function EditableStory(args) {
     // Stands in for the host app: it stores what onSave receives and passes it back in.
     const [saved, setSaved] = useState(args.dashboard);
