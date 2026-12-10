@@ -1,6 +1,6 @@
 {
   "name": "@tileloom/core",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Framework-free core for tileloom: types, registries, schemas, migrations and context binding resolver.",
   "license": "MIT",
   "type": "module",
