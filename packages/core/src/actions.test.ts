@@ -150,6 +150,54 @@ describe('runAction', () => {
     expect(context.signal.aborted).toBe(false);
   });
 
+  it.each([[undefined], [null], [42], [{}]])(
+    'resolves to an error when called with %j for options',
+    async (options) => {
+      const outcome = await runAction(options as never);
+      expect(outcome).toEqual({
+        status: 'error',
+        error: new TypeError(
+          'runAction needs an options object with an action, for example runAction({ action, input }).',
+        ),
+      });
+      expect((outcome as { error: unknown }).error).toBeInstanceOf(TypeError);
+    },
+  );
+
+  it('gives each success its own copy of invalidates', async () => {
+    const action = orderAction(() => 'ok');
+    const first = await runAction({ action, input: { product: 'Tea' } });
+    if (first.status !== 'success') throw new Error(`Expected success, got ${first.status}`);
+    expect(first.invalidates).toEqual(action.invalidates);
+    expect(first.invalidates).not.toBe(action.invalidates);
+    (first.invalidates as string[]).push('stock');
+    (first.invalidates as string[]).sort();
+    expect(action.invalidates).toEqual(['orders', 'revenue']);
+    expect(await runAction({ action, input: { product: 'Tea' } })).toMatchObject({
+      invalidates: ['orders', 'revenue'],
+    });
+
+    const [a, b] = await Promise.all([runAction({ action: ping }), runAction({ action: ping })]);
+    expect(a).toMatchObject({ status: 'success', invalidates: [] });
+    expect((a as { invalidates: unknown }).invalidates).not.toBe(
+      (b as { invalidates: unknown }).invalidates,
+    );
+  });
+
+  it.each([['orders'], [{ 0: 'orders', length: 1 }], [7], [null]])(
+    'reports no invalidations when an unregistered action has invalidates %j',
+    async (invalidates) => {
+      const run = vi.fn(async () => 'written');
+      const action = { id: 'a', name: 'A', invalidates, run } as unknown as AnyAction;
+      expect(await runAction({ action })).toEqual({
+        status: 'success',
+        data: 'written',
+        invalidates: [],
+      });
+      expect(run).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('works with a Zod Mini schema', async () => {
     const action = defineAction({
       id: 'rename',
@@ -426,6 +474,28 @@ describe('runAction', () => {
       },
     });
   });
+
+  it('narrows the outcome in an if/else chain, one status at a time', () => {
+    // Type-checked by `pnpm typecheck`: with `invalid` and `rejected` in one member, the last
+    // branch is not `never` and this doesn't compile.
+    const describeOutcome = (outcome: ActionOutcome<number>): string => {
+      if (outcome.status === 'success') return String(outcome.data);
+      else if (outcome.status === 'invalid') return outcome.formErrors.join(' ');
+      else if (outcome.status === 'rejected') return Object.keys(outcome.fieldErrors).join(' ');
+      else if (outcome.status === 'error') return String(outcome.error);
+      else if (outcome.status === 'aborted') return '';
+      else return outcome satisfies never;
+    };
+    expect(describeOutcome({ status: 'success', data: 7, invalidates: [] })).toBe('7');
+    expect(describeOutcome({ status: 'invalid', formErrors: ['No.'], fieldErrors: {} })).toBe(
+      'No.',
+    );
+    expect(describeOutcome({ status: 'rejected', formErrors: [], fieldErrors: { a: ['b'] } })).toBe(
+      'a',
+    );
+    expect(describeOutcome({ status: 'error', error: 'boom' })).toBe('boom');
+    expect(describeOutcome({ status: 'aborted' })).toBe('');
+  });
 });
 
 // Property-based tests, in the style of properties.test.ts: the input to an action comes from
@@ -465,6 +535,16 @@ describe('running actions with untrusted input', () => {
           expect(z.strictObject(orderSchema.shape).safeParse(parsed).success).toBe(true);
         }
         if (outcome.status === 'success') expect(outcome.invalidates).toEqual(['orders']);
+        expectUnpolluted();
+      }),
+    );
+  });
+
+  it('always resolves, whatever it is called with', async () => {
+    await fc.assert(
+      fc.asyncProperty(untrusted, async (options) => {
+        const outcome = await runAction(options as never);
+        expect(statuses).toContain(outcome.status);
         expectUnpolluted();
       }),
     );

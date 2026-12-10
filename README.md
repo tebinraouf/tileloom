@@ -360,8 +360,14 @@ saved form tile looks like this:
   run, but `run` must still check permission on the server.
 
 `defineAction`, `ActionError`, `createActionRegistry` and `runAction` also come from
-`@tileloom/core/actions`, for running an action outside a dashboard. `runAction` never rejects:
-it resolves to `success`, `invalid`, `rejected`, `error` or `aborted`.
+`@tileloom/core/actions`, for running an action outside a dashboard. `runAction` never rejects.
+It resolves to an outcome, and `outcome.status` says how the run ended:
+
+- `success`: `run` resolved. The outcome has `data` and a copy of `invalidates`.
+- `invalid`: the input failed `inputSchema`, and `run` was not called.
+- `rejected`: `run` threw an `ActionError`.
+- `error`: anything else was thrown, or `runAction` was called without an action.
+- `aborted`: the signal aborted.
 
 The [Actions guide](https://tebinraouf.github.io/tileloom/storybook/?path=/docs/guides-actions--docs)
 in Storybook has the details, and the

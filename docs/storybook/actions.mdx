@@ -187,14 +187,17 @@ if (action) {
 }
 ```
 
-- `success`: `run` resolved. Carries `data`, which is what `run` returned, and `invalidates`.
+- `success`: `run` resolved. Carries `data`, which is what `run` returned, and a copy of
+  `invalidates`.
 - `invalid`: the input failed `inputSchema` and `run` wasn't called. Carries `formErrors` and
   `fieldErrors`.
 - `rejected`: `run` threw an `ActionError`. Carries `formErrors` and `fieldErrors`.
-- `error`: `run` threw anything else, or the schema threw. Carries `error`, the thrown value.
+- `error`: `run` threw anything else, the schema threw, or `runAction` was called without an
+  action. Carries `error`, the thrown value.
 - `aborted`: the signal aborted before `run`, or `run` threw after it aborted. Carries nothing.
 
-`invalid` and `rejected` have one shape, so a form shows both with the same code.
+`invalid` and `rejected` have one shape, so a form shows both with the same code. They are
+separate members of the union, so an if/else chain narrows as well as a `switch` does.
 `fieldErrors` maps a field to its messages, and a nested field's key is a dot path such as
 `address.city`. `formErrors` holds the messages that belong to no field. For `invalid` the
 messages are Zod's. For `rejected` they are the ones you threw.

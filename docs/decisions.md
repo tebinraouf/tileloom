@@ -541,8 +541,11 @@ Decided on 2026-12-10, while building the actions registry (decisions 37, 39, 40
 73. Three things the review of the actions registry noted are fixed in a patch release before
     the form tile depends on them: `ActionOutcome` narrows in an if/else chain, `runAction`
     resolves to `error` when called without options, and the success outcome carries a copy
-    of `invalidates`. Guides in Storybook use lists where a Markdown table would go, because
-    this Storybook doesn't render tables in MDX and one table isn't worth a new dependency.
+    of `invalidates`. The split is source-compatible, since the old and new unions are
+    assignable to each other, and a non-array `invalidates` on an action that skipped the
+    registry gives `[]`, because throwing after `run` had written would invite a second write.
+    Guides in Storybook use lists where a Markdown table would go, because this Storybook
+    doesn't render tables in MDX and one table isn't worth a new dependency.
 
 ## The form tile
 

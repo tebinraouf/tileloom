@@ -82,7 +82,7 @@ Worked through top to bottom. Each finished item ships in its own release.
       chunk keeps its 8 kB budget (decision 72)
 - [x] Actions registry in core (decisions 37, 39, 40, 41): `inputSchema`, `run`, `invalidates`,
       `confirm` and `ActionError`
-- [ ] Patch release for the actions registry before the form tile builds on it: split
+- [x] Patch release for the actions registry before the form tile builds on it: split
       `ActionOutcome`'s shared `invalid`/`rejected` member in two so an if/else chain narrows,
       move `runAction`'s destructuring of its options inside the `try` so a missing argument
       resolves to `error`, return a copy of `invalidates` on success, and reflow the README's
@@ -96,7 +96,10 @@ Worked through top to bottom. Each finished item ships in its own release.
       the form filled in and "Working…" in the live region; an `ActionError` with no message
       and no field messages shows nothing at all; two identical form-level messages share a
       React key; and in the wizard a saved `$ctx` binding to a key that is no longer bindable
-      shows as "Viewers fill it in" but is written back on save (data params have the same gap)
+      shows as "Viewers fill it in" but is written back on save (data params have the same gap);
+      and after a failed validation, fixing the field and clicking the submit button with the
+      mouse does nothing the first time, because the message disappears on blur and the button
+      moves up from under the pointer before the click lands
 - [x] Set the dashboard title and refresh interval from edit mode
 - [ ] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
       starter's `#root { text-align: center }` centers tile titles, values and the wizard's

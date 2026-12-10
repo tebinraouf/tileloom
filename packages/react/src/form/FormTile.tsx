@@ -138,6 +138,7 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
       setResult({ messages: [labels.actionFailed], retry: true });
       announce(labels.actionFailed);
     } else {
+      // invalid or rejected: one shape, shown the same way.
       const entries = Object.entries(outcome.fieldErrors).map(
         ([key, messages]) => [key, messages.join(' ')] as const,
       );

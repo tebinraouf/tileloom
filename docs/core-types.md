@@ -285,7 +285,8 @@ interface ActionDefinition<I extends z4.$ZodType, R> {
 
 type ActionOutcome<R> =
   | { status: 'success'; data: R; invalidates: readonly string[] }
-  | { status: 'invalid' | 'rejected'; formErrors: string[]; fieldErrors: Record<string, string[]> }
+  | { status: 'invalid'; formErrors: string[]; fieldErrors: Record<string, string[]> }
+  | { status: 'rejected'; formErrors: string[]; fieldErrors: Record<string, string[]> }
   | { status: 'error'; error: unknown }
   | { status: 'aborted' };
 ```
@@ -298,7 +299,8 @@ type ActionOutcome<R> =
 - `runAction({ action, input?, context?, signal? })` resolves to an `ActionOutcome` and never
   rejects. Input is parsed with `inputSchema` first: a failure is `invalid` and `run` isn't
   called. Without a schema `run` gets `{}`. If the signal is already aborted, `run` isn't called
-  either.
+  either. Called without options or without an action it resolves to `error`. `success` carries
+  a copy of `invalidates`.
 - `ActionError(message, fieldErrors?)`: thrown from `run`, it becomes `rejected`. `fieldErrors`
   maps a field to a message or a list of them. It is matched by `name`, not `instanceof`.
 - `fieldErrors` keys are dot paths (`address.city`). Issues with no path go to `formErrors`.

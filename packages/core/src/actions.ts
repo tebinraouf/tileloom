@@ -104,7 +104,8 @@ export interface RunActionOptions<I extends z4.$ZodType = z4.$ZodType, R = unkno
 
 export type ActionOutcome<R = unknown> =
   | { status: 'success'; data: R; invalidates: readonly string[] }
-  | { status: 'invalid' | 'rejected'; formErrors: string[]; fieldErrors: ActionFieldErrors }
+  | { status: 'invalid'; formErrors: string[]; fieldErrors: ActionFieldErrors }
+  | { status: 'rejected'; formErrors: string[]; fieldErrors: ActionFieldErrors }
   | { status: 'error'; error: unknown }
   | { status: 'aborted' };
 
@@ -131,7 +132,8 @@ function failure(error: unknown, signal: AbortSignal): ActionOutcome<never> {
  * Runs one action: validates the input (applying the schema's defaults), calls `run` and
  * reports how it ended. It never rejects, because every ending is a state a form has to show:
  * `invalid` (the schema refused the input and `run` was not called), `rejected` (`run` threw an
- * ActionError), `error` (anything else was thrown), `aborted` or `success`.
+ * ActionError), `error` (anything else was thrown), `aborted` or `success`. Called without
+ * options, or without an action, it resolves to `error` too.
  *
  * It doesn't look at `confirm`, and it knows nothing about edit mode. Asking first, and not
  * running actions while a dashboard is being edited, are the caller's job.
@@ -139,9 +141,16 @@ function failure(error: unknown, signal: AbortSignal): ActionOutcome<never> {
 export async function runAction<I extends z4.$ZodType, R>(
   options: RunActionOptions<I, R>,
 ): Promise<ActionOutcome<R>> {
-  const { action, context = {} } = options;
-  const signal = options.signal ?? new AbortController().signal;
+  // Stays this signal if `options` can't be read, so that ending is `error` and not `aborted`.
+  let signal = new AbortController().signal;
   try {
+    if (!options?.action) {
+      throw new TypeError(
+        'runAction needs an options object with an action, for example runAction({ action, input }).',
+      );
+    }
+    const { action, context = {} } = options;
+    signal = options.signal ?? signal;
     // Without a schema nothing was validated, so nothing the caller passed reaches `run`.
     let input: unknown = {};
     if (action.inputSchema) {
@@ -161,7 +170,9 @@ export async function runAction<I extends z4.$ZodType, R>(
     if (signal.aborted) return { status: 'aborted' };
     const data = await action.run(input as z4.output<I>, { signal, context });
     // Reported even if the signal aborted meanwhile: the write happened, so the caller refetches.
-    return { status: 'success', data, invalidates: action.invalidates ?? [] };
+    // A copy, so a caller that changes the list can't change what the next run refetches.
+    const invalidates = Array.isArray(action.invalidates) ? [...action.invalidates] : [];
+    return { status: 'success', data, invalidates };
   } catch (error) {
     try {
       return failure(error, signal);
