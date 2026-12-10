@@ -218,21 +218,22 @@ describe('the filter bar', () => {
     expect(reset()).toHaveAttribute('type', 'button');
   });
 
-  it('stacks into one column in a narrow dashboard and wraps in a wide one', () => {
+  // The one-column layout of a narrow dashboard is a container query on these classes, so a
+  // server can send it: styles.test.ts checks the rules.
+  it('carries the classes the stylesheet lays it out by, whatever the width', () => {
     const spy = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
     try {
       const narrow = setup();
-      expect(bar()).toHaveClass('tl:flex-col');
-      expect(field('Search').parentElement).not.toHaveClass('tl:w-48');
-      expect(reset().previousElementSibling).toBeNull();
+      const classes = bar().className;
+      expect(bar()).toHaveClass('tl-filters', 'tl:flex-wrap', 'tl:items-start');
+      expect(field('Search').parentElement).toHaveClass('tl:w-48');
+      expect(screen.getByRole('group', { name: 'Period' })).toHaveClass('tl:w-80');
+      expect(reset()).toHaveClass('tl-reset');
+      expect(reset().parentElement).toBe(bar());
       narrow.unmount();
       spy.mockReturnValue(1024);
       setup();
-      expect(bar()).toHaveClass('tl:flex-wrap', 'tl:items-start');
-      expect(field('Search').parentElement).toHaveClass('tl:w-48');
-      expect(screen.getByRole('group', { name: 'Period' })).toHaveClass('tl:w-80');
-      // A spacer the height of a label lines Reset up with the controls.
-      expect(reset().previousElementSibling).toHaveAttribute('aria-hidden', 'true');
+      expect(bar().className).toBe(classes);
     } finally {
       spy.mockRestore();
     }

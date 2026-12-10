@@ -78,7 +78,7 @@ Adoption comes first (decisions 87 to 98):
       takes the initial load from 13.96 kB to about 14.23 kB, over the 14 kB budget. Either
       raise that budget to 14.5 kB, or leave it and have the Next.js guide say to use Turbopack
       or a `'use client'` wrapper (decision 99)
-- [ ] Render a dashboard on the server without an error, a warning or a hydration mismatch, on
+- [x] Render a dashboard on the server without an error, a warning or a hydration mismatch, on
       React 18 and 19: tile frames and loading states from the server, data in the browser. A
       test renders `<Dashboard>` with `renderToString` and hydrates it (decision 89)
 - [ ] `examples/vite`: the shared example dashboard as a Vite single-page app with a small

@@ -150,6 +150,8 @@
   }
 
   :where(.tl-root) .react-grid-item {
+    /* Tiles are placed from the left edge, in a right-to-left page too. */
+    left: 0;
     transition: all 200ms ease;
     transition-property: left, top, width, height;
   }
@@ -184,10 +186,105 @@
     transition: none;
   }
 
+  /*
+   * The grid until the dashboard has measured its width, which is also the grid a server sends.
+   * It needs no JavaScript: each tile carries its cell for every breakpoint in --lg to --xxs,
+   * and a container query on the dashboard picks one. The widths, column counts and 12px gap
+   * are react-grid-layout's, so the tiles are already where it will put them.
+   */
+  :where(.tl-root) {
+    container-type: inline-size;
+  }
+
+  :where(.tl-root) .tl-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Columns run left to right in a right-to-left page too, as the measured grid's do. */
+    direction: ltr;
+  }
+
+  :where(.tl-root) .tl-grid > * {
+    grid-area: var(--xxs);
+    min-width: 0;
+  }
+
+  :where(.tl-root) .tl-grid:dir(rtl) > * {
+    direction: rtl;
+  }
+
+  @container (width > 480px) {
+    :where(.tl-root) .tl-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    :where(.tl-root) .tl-grid > * {
+      grid-area: var(--xs);
+    }
+  }
+
+  @container (width > 768px) {
+    :where(.tl-root) .tl-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    :where(.tl-root) .tl-grid > * {
+      grid-area: var(--sm);
+    }
+  }
+
+  @container (width > 996px) {
+    :where(.tl-root) .tl-grid {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+
+    :where(.tl-root) .tl-grid > * {
+      grid-area: var(--md);
+    }
+  }
+
+  @container (width > 1200px) {
+    :where(.tl-root) .tl-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+
+    :where(.tl-root) .tl-grid > * {
+      grid-area: var(--lg);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where(.tl-root) .react-grid-layout,
     :where(.tl-root) .react-grid-item {
       transition: none;
+    }
+  }
+}
+
+/*
+ * The filter bar in a dashboard narrower than the grid's `xs` breakpoint: one column, with the
+ * controls as wide as the dashboard. In the utilities layer and after Tailwind's own, so that
+ * `width` here wins over the `tl:w-48` on a control.
+ */
+@layer utilities {
+  /* Lines the Reset button up with the controls beside it, not with their labels. */
+  :where(.tl-root) .tl-reset {
+    margin-top: calc(1lh + 0.375rem);
+  }
+
+  @container (width < 480px) {
+    :where(.tl-root) .tl-filters {
+      flex-flow: column;
+      align-items: stretch;
+    }
+
+    :where(.tl-root) .tl-filters > * {
+      width: auto;
+    }
+
+    :where(.tl-root) .tl-reset {
+      align-self: flex-start;
+      margin-top: 0;
     }
   }
 }

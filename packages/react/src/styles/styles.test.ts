@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postcss, { type Rule } from 'postcss';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GRID_COLUMNS } from '@tileloom/core';
+import { BREAKPOINT_WIDTHS } from '../grid-cells';
 import { THEME_TOKENS } from './tokens';
 
 // Host apps load styles.css globally, so every rule in it must be scoped to tileloom markup.
@@ -112,6 +114,70 @@ describe('styles.css', () => {
       // Tailwind wraps color-mix() in @supports, with a plain fallback before it.
       /\.tl\\:text-muted-foreground\s*\{[^}]*var\(\s*--tl-muted-foreground,\s*var\(\s*--tl-preset-muted-foreground,\s*color-mix\(in oklab, currentColor 78%, transparent\)/,
     );
+  });
+
+  // The layout before the dashboard has measured itself, and so the one a server sends.
+  describe('the grid and filter bar before the width is known', () => {
+    /** Declarations by selector inside `@container <query>`, or outside any when it's omitted. */
+    function declarations(query?: string): Record<string, string> {
+      const found: Record<string, string> = {};
+      for (const rule of rules()) {
+        const parent = rule.parent as { type: string; name?: string; params?: string };
+        const inQuery = parent.type === 'atrule' && parent.name === 'container';
+        if (query ? !inQuery || parent.params !== query : inQuery) continue;
+        if (!/\.tl-(grid|filters|reset)|^:where\(\.tl-root\)$/.test(rule.selector)) continue;
+        found[rule.selector] =
+          (found[rule.selector] ?? '') +
+          rule.nodes
+            .map((node) => (node.type === 'decl' ? `${node.prop}:${node.value};` : ''))
+            .join('');
+      }
+      return found;
+    }
+
+    it('makes the dashboard a size container and starts with the two-column grid', () => {
+      const base = declarations();
+      expect(base[':where(.tl-root)']).toContain('container-type:inline-size;');
+      expect(base[':where(.tl-root) .tl-grid']).toBe(
+        'display:grid;gap:12px;grid-template-columns:repeat(2, minmax(0, 1fr));direction:ltr;',
+      );
+      expect(base[':where(.tl-root) .tl-grid > *']).toBe('grid-area:var(--xxs);min-width:0;');
+      expect(base[':where(.tl-root) .tl-grid:dir(rtl) > *']).toBe('direction:rtl;');
+    });
+
+    // Same widths and column counts as the measured grid (BREAKPOINT_WIDTHS in Dashboard.tsx).
+    it.each([
+      ['xs', BREAKPOINT_WIDTHS.xs],
+      ['sm', BREAKPOINT_WIDTHS.sm],
+      ['md', BREAKPOINT_WIDTHS.md],
+      ['lg', BREAKPOINT_WIDTHS.lg],
+    ] as const)('switches to the %s columns and cells above %dpx', (bp, width) => {
+      expect(declarations(`(width > ${width}px)`)).toEqual({
+        ':where(.tl-root) .tl-grid': `grid-template-columns:repeat(${GRID_COLUMNS[bp]}, minmax(0, 1fr));`,
+        ':where(.tl-root) .tl-grid > *': `grid-area:var(--${bp});`,
+      });
+    });
+
+    it('stacks the filter bar into one column below the xs breakpoint', () => {
+      expect(declarations()[':where(.tl-root) .tl-reset']).toBe('margin-top:calc(1lh + 0.375rem);');
+      expect(declarations(`(width < ${BREAKPOINT_WIDTHS.xs}px)`)).toEqual({
+        ':where(.tl-root) .tl-filters': 'flex-flow:column;align-items:stretch;',
+        ':where(.tl-root) .tl-filters > *': 'width:auto;',
+        ':where(.tl-root) .tl-reset': 'align-self:flex-start;margin-top:0;',
+      });
+    });
+
+    it("puts the filter bar's rules after Tailwind's utilities, so they win over tl:w-48", () => {
+      expect(css.lastIndexOf('.tl-filters > *')).toBeGreaterThan(css.lastIndexOf('.tl\\:flex'));
+      const rule = rules().find((found) => found.selector.endsWith('.tl-filters > *'))!;
+      const layer = rule.parent!.parent as { name: string; params: string };
+      expect(`${layer.name} ${layer.params}`).toBe('layer utilities');
+    });
+
+    it('places react-grid-layout tiles from the left edge, in a right-to-left page too', () => {
+      const item = rules().find((rule) => rule.selector === ':where(.tl-root) .react-grid-item')!;
+      expect(item.toString()).toMatch(/left:\s*0/);
+    });
   });
 
   it("follows the host's dark-mode class or attribute", () => {

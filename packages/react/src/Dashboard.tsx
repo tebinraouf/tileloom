@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,7 +46,8 @@ import { createActionRegistry, type AnyAction } from '@tileloom/core/actions';
 import { AlertTriangle, ListFilter, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
 import { FilterBar } from './FilterBar';
-import { nudgeLayout, type Nudge } from './keyboard-layout';
+import { BREAKPOINT_WIDTHS, gridCells, placeLayout } from './grid-cells';
+import type { Nudge, nudgeLayout as nudgeMaths } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
@@ -56,7 +56,8 @@ import { WidgetTile } from './WidgetTile';
 import type { NewWidget } from './wizard/AddWidgetDialog';
 import type EditFiltersDialog from './wizard/EditFiltersDialog';
 
-// The wizard, its forms and TanStack Form only load once someone edits (decision 14).
+// The wizard, its forms, TanStack Form and the keyboard's move and resize maths only load once
+// someone edits (decision 14).
 const loadWizard = () => import('./wizard/AddWidgetDialog');
 const AddWidgetDialog = lazy(() =>
   loadWizard().then((module) => ({ default: module.AddWidgetDialog })),
@@ -65,8 +66,6 @@ const DashboardSettingsDialog = lazy(() =>
   loadWizard().then((module) => ({ default: module.DashboardSettingsDialog })),
 );
 
-/** react-grid-layout's default breakpoint widths, in pixels. */
-const BREAKPOINT_WIDTHS = { lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 };
 const STATIC = { enabled: false } as const;
 const DRAG = { enabled: true, handle: '.tl-drag-handle' } as const;
 
@@ -184,7 +183,7 @@ export function Dashboard({
   const [uncontrolledMode, setUncontrolledMode] = useState(defaultMode);
   const currentMode = mode ?? uncontrolledMode;
   const editing = currentMode === 'edit';
-  const { width, containerRef, mounted } = useContainerWidth();
+  const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
   const keyboardHintId = useId();
   const [announcement, setAnnouncement] = useState('');
   // Goes up with each filter or form message, so the same message twice in a row is spoken twice.
@@ -201,6 +200,10 @@ export function Dashboard({
   const [FilterEditor, setFilterEditor] = useState<typeof EditFiltersDialog | 0 | false>();
   // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
   const focusTile = useRef<string | null>(null);
+  // The keyboard's move and resize maths, once it has arrived with the wizard (decision 14), and
+  // the keys pressed before that.
+  const [nudgeLayout, setNudgeLayout] = useState<typeof nudgeMaths>();
+  const waiting = useRef<[WidgetInstance, Nudge][]>([]);
 
   const editor = useCreateStore<EditorState>(IDLE);
   const draft = useSelector(editor, (state) => state.draft);
@@ -252,6 +255,7 @@ export function Dashboard({
       labels: allLabels,
       refreshInterval,
       editing,
+      live: mounted,
       announce,
     }),
     [
@@ -265,6 +269,7 @@ export function Dashboard({
       allLabels,
       refreshInterval,
       editing,
+      mounted,
       announce,
     ],
   );
@@ -284,9 +289,21 @@ export function Dashboard({
   const layouts = useMemo(
     () =>
       layout
-        ? Object.fromEntries(BREAKPOINTS.map((bp) => [bp, layoutForBreakpoint(layout, bp)]))
+        ? Object.fromEntries(
+            BREAKPOINTS.map((bp) => [
+              bp,
+              // react-grid-layout packs only the tiles it draws, so an entry whose widget is gone
+              // is left out here too.
+              placeLayout(
+                layoutForBreakpoint(layout, bp).filter((item) =>
+                  current!.widgets.some((widget) => widget.id === item.i),
+                ),
+                GRID_COLUMNS[bp],
+              ),
+            ]),
+          )
         : {},
-    [layout],
+    [layout, current],
   );
 
   const setMode = (next: DashboardMode) => {
@@ -328,7 +345,7 @@ export function Dashboard({
   // Listened for on the document while editing: removing a tile leaves focus on <body>, and
   // Ctrl+Z should still undo that. Key presses in the rest of the host page are left alone.
   const stepRef = useRef(step);
-  useLayoutEffect(() => {
+  useEffect(() => {
     stepRef.current = step;
   });
   useEffect(() => {
@@ -411,17 +428,17 @@ export function Dashboard({
     if (changed) edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, items));
   };
 
-  const nudge = (widget: DashboardJson['widgets'][number], change: Nudge) => {
+  /** Moves or resizes a tile by grid cells. True when that changed the layout. */
+  const applyNudge = (widget: WidgetInstance, change: Nudge) => {
     const breakpoint = currentBreakpoint();
-    const minSize = types.get(widget.type)?.minSize;
-    const next = nudgeLayout(
+    const next = nudgeLayout!(
       layouts[breakpoint] ?? [],
       widget.id,
       change,
       GRID_COLUMNS[breakpoint],
-      minSize,
+      types.get(widget.type)?.minSize,
     );
-    if (!next) return;
+    if (!next) return false;
     edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, next));
     const item = next.find((entry) => entry.i === widget.id)!;
     const title = widget.title ?? types.get(widget.type)?.name ?? widget.type;
@@ -430,7 +447,22 @@ export function Dashboard({
         ? allLabels.widgetResized(title, item.w, item.h)
         : allLabels.widgetMoved(title, item.x + 1, item.y + 1),
     );
+    return true;
   };
+
+  // A key pressed before the maths has arrived, or behind one that is still waiting, waits its
+  // turn. If the maths can't be loaded the key does nothing.
+  const nudge = (widget: WidgetInstance, change: Nudge) => {
+    if (nudgeLayout && !waiting.current.length) applyNudge(widget, change);
+    else waiting.current.push([widget, change]);
+  };
+
+  // The keys that waited apply here, one per render, so each starts from where the one before
+  // left the tile. Leaving edit mode drops them.
+  useEffect(() => {
+    if (!editing) waiting.current = [];
+    while (nudgeLayout && waiting.current.length && !applyNudge(...waiting.current.shift()!));
+  });
 
   const openWizard = (widget?: WidgetInstance) => {
     setWizardWidget(widget);
@@ -494,7 +526,11 @@ export function Dashboard({
 
   // Start loading the wizard as soon as editing starts, so Add widget opens without a wait.
   useEffect(() => {
-    if (editing) void loadWizard();
+    if (editing)
+      loadWizard().then(
+        (module) => setNudgeLayout(() => module.nudgeLayout),
+        () => {},
+      );
     // Leaving edit mode drops a filter editor that is open, still loading or failed to load.
     return () => setFilterEditor(undefined);
   }, [editing]);
@@ -537,8 +573,27 @@ export function Dashboard({
         {allLabels.emptyDashboard}
       </p>
     );
-  } else if (mounted) {
-    content = (
+  } else {
+    // The same tiles before and after the width is known. Before, and so in the HTML a server
+    // sends, they sit in a CSS grid with nothing to press in them; then react-grid-layout takes
+    // over in the same places (decision 100).
+    const tiles = current!.widgets.map((widget) => (
+      <div
+        key={widget.id}
+        data-tl-widget={widget.id}
+        style={mounted ? undefined : gridCells(layouts, widget.id)}
+      >
+        <WidgetTile
+          widget={widget}
+          editing={editing && mounted}
+          onRemove={() => edit((base) => removeWidget(base, widget.id))}
+          onEdit={() => openWizard(widget)}
+          onNudge={(change) => nudge(widget, change)}
+          keyboardHintId={keyboardHintId}
+        />
+      </div>
+    ));
+    content = mounted ? (
       <Responsive
         width={width}
         layouts={layouts}
@@ -552,19 +607,12 @@ export function Dashboard({
         onDragStop={onLayoutEdited}
         onResizeStop={onLayoutEdited}
       >
-        {current!.widgets.map((widget) => (
-          <div key={widget.id} data-tl-widget={widget.id}>
-            <WidgetTile
-              widget={widget}
-              editing={editing}
-              onRemove={() => edit((base) => removeWidget(base, widget.id))}
-              onEdit={() => openWizard(widget)}
-              onNudge={(change) => nudge(widget, change)}
-              keyboardHintId={keyboardHintId}
-            />
-          </div>
-        ))}
+        {tiles}
       </Responsive>
+    ) : (
+      <div className="tl-grid" style={{ gridAutoRows: rowHeight }}>
+        {tiles}
+      </div>
     );
   }
 
@@ -691,7 +739,6 @@ export function Dashboard({
           )}
           {loaded.ok && variableDefinitions && variableDefinitions.length > 0 && (
             <FilterBar
-              narrow={width < BREAKPOINT_WIDTHS.xs}
               onCommit={commitVariable}
               onReset={() => setFilters({}, allLabels.filtersReset)}
               announce={announce}

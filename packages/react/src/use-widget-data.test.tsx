@@ -19,13 +19,22 @@ import { defaultLabels } from './labels';
 import { UnknownDataSourceError, useWidgetData } from './use-widget-data';
 
 // What the context carries for form tiles, which these tests don't render.
-const FORMS = { actions: createActionRegistry([]), editing: false, announce: () => {} };
+const FORMS = {
+  actions: createActionRegistry([]),
+  editing: false,
+  live: true,
+  announce: () => {},
+};
+
+// What `setup` builds, for tests that change one of its values between renders.
+let shared: { live: boolean };
 
 function setup(
   sources: AnyDataSource[],
   context: Record<string, unknown> = {},
   refreshInterval?: number,
   variableDefinitions: DashboardVariable[] = [],
+  live = true,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const value = {
@@ -38,9 +47,12 @@ function setup(
     refreshInterval,
     ...FORMS,
   };
+  shared = { live };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
-      <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>
+      <DashboardContext.Provider value={{ ...value, live: shared.live }}>
+        {children}
+      </DashboardContext.Provider>
     </QueryClientProvider>
   );
   return { wrapper, client };
@@ -147,6 +159,44 @@ describe('useWidgetData', () => {
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith({ region: 'north' }, expect.anything());
     expect(result.current[1]).toMatchObject({ status: 'waiting', missing: ['b', 'Limit'] });
+  });
+
+  it('fetches nothing and says "loading" until the dashboard has measured its width', async () => {
+    const query = vi.fn(async () => ({ value: 1 }));
+    const source = defineDataSource({ id: 's', name: 'S', returns: 'scalar', query });
+    const { wrapper } = setup([source], {}, 30, [{ name: 'limit', type: 'number' }], false);
+    const { result, rerender } = renderHook(
+      () => [
+        useWidgetData(widget([{ slot: 'm', dataSourceId: 's' }])),
+        // An unregistered data source is an error, but not yet: the tile has no button to offer.
+        useWidgetData(widget([{ slot: 'm', dataSourceId: 'nope' }])),
+        useWidgetData(widget([])),
+        // What a query waits for needs no fetch, so it's known from the start.
+        useWidgetData(
+          widget([{ slot: 'm', dataSourceId: 's', params: { a: bindVariable('limit') } }]),
+        ),
+      ],
+      { wrapper },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(result.current.map((state) => state.status)).toEqual([
+      'loading',
+      'loading',
+      'loading',
+      'waiting',
+    ]);
+    expect(query).not.toHaveBeenCalled();
+
+    shared.live = true;
+    rerender();
+    await waitFor(() => expect(result.current[0]!.status).toBe('success'));
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(result.current.map((state) => state.status)).toEqual([
+      'success',
+      'error',
+      'success',
+      'waiting',
+    ]);
   });
 
   it('collects failures, including unknown data sources', async () => {

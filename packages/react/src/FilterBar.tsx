@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-} from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { isVariableValue, type DashboardVariable, type VariableValue } from '@tileloom/core';
 import { useDashboardContext } from './dashboard-context';
 import type { Labels } from './labels';
@@ -75,8 +67,6 @@ const NO_DRAFTS: ReadonlyMap<string, Draft> = new Map();
 const NO_ERRORS: ReadonlyMap<string, string> = new Map();
 
 interface FilterBarProps {
-  /** One column, for a dashboard narrower than the grid's `xs` breakpoint. */
-  narrow: boolean;
   /** Applies a value, or no value for `undefined`. Does nothing when it's the current one. */
   onCommit: (variable: DashboardVariable, value: VariableValue | undefined) => void;
   /** Puts every variable back to its declared default. */
@@ -90,7 +80,7 @@ interface FilterBarProps {
  * Enter and on blur; a select is applied at once. A draft that doesn't fit its variable stays
  * in the field with an error while widgets keep the last value that did.
  */
-export function FilterBar({ narrow, onCommit, onReset, announce }: FilterBarProps) {
+export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
   const { variableDefinitions = [], variables, labels } = useDashboardContext();
   const values = variables as Readonly<Record<string, VariableValue>>;
   const id = useId();
@@ -120,7 +110,7 @@ export function FilterBar({ narrow, onCommit, onReset, announce }: FilterBarProp
 
   // Timers and event handlers read the newest state and props through this.
   const latest = useRef({ variableDefinitions, drafts, errors, labels, onCommit, announce });
-  useLayoutEffect(() => {
+  useEffect(() => {
     latest.current = { variableDefinitions, drafts, errors, labels, onCommit, announce };
   });
 
@@ -220,10 +210,8 @@ export function FilterBar({ narrow, onCommit, onReset, announce }: FilterBarProp
     <div
       role="group"
       aria-label={labels.filters}
-      className={cn(
-        'tl:flex tl:gap-x-3 tl:gap-y-2',
-        narrow ? 'tl:flex-col' : 'tl:flex-wrap tl:items-start',
-      )}
+      // One column in a dashboard narrower than the grid's `xs` breakpoint: see `.tl-filters`.
+      className="tl-filters tl:flex tl:flex-wrap tl:items-start tl:gap-x-3 tl:gap-y-2"
     >
       {variableDefinitions.map((variable) => {
         const { name } = variable;
@@ -234,7 +222,7 @@ export function FilterBar({ narrow, onCommit, onReset, announce }: FilterBarProp
         const fieldId = `${id}-${name}`;
         const fieldClass = cn(
           'tl:flex tl:max-w-full tl:min-w-0 tl:flex-col tl:gap-1.5 tl:text-sm',
-          !narrow && (variable.type === 'dateRange' ? 'tl:w-80' : 'tl:w-48'),
+          variable.type === 'dateRange' ? 'tl:w-80' : 'tl:w-48',
         );
         const message = error && (
           <p id={`${fieldId}-error`} className="tl:text-xs tl:text-destructive">
@@ -336,27 +324,19 @@ export function FilterBar({ narrow, onCommit, onReset, announce }: FilterBarProp
           </div>
         );
       })}
-      <div className="tl:flex tl:flex-col tl:items-start tl:gap-1.5 tl:text-sm">
-        {/* Lines the button up with the controls beside it, not with their labels. */}
-        {!narrow && (
-          <span aria-hidden className="tl:font-medium">
-            {' '}
-          </span>
+      <button
+        type="button"
+        // Not `disabled`: the button keeps focus after it's pressed.
+        aria-disabled={!canReset}
+        onClick={reset}
+        className={cn(
+          buttonClass,
+          'tl-reset tl:border tl:border-border tl:px-3 tl:py-1.5 tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50',
+          !canReset && 'tl:hover:bg-transparent tl:hover:text-inherit',
         )}
-        <button
-          type="button"
-          // Not `disabled`: the button keeps focus after it's pressed.
-          aria-disabled={!canReset}
-          onClick={reset}
-          className={cn(
-            buttonClass,
-            'tl:border tl:border-border tl:px-3 tl:py-1.5 tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50',
-            !canReset && 'tl:hover:bg-transparent tl:hover:text-inherit',
-          )}
-        >
-          {labels.resetFilters}
-        </button>
-      </div>
+      >
+        {labels.resetFilters}
+      </button>
     </div>
   );
 }

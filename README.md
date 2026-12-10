@@ -310,6 +310,31 @@ way. webpack in Next.js is one: it stops with "unsupported to use "export \*" in
 boundary". There, keep rendering `<Dashboard>` from your own `'use client'` file, which works as
 it did before.
 
+### Server rendering
+
+`<Dashboard>` renders on the server, on React 18 and 19, with `renderToString`,
+`renderToPipeableStream` or whatever your framework uses:
+
+```tsx
+// On the server
+const html = renderToString(
+  <Dashboard dashboard={saved} widgetTypes={widgetTypes} dataSources={dataSources} />,
+);
+
+// In the browser: the same element
+hydrateRoot(
+  container,
+  <Dashboard dashboard={saved} widgetTypes={widgetTypes} dataSources={dataSources} />,
+);
+```
+
+The HTML has the title, the filter bar and every tile in its place showing "Loading". Data
+sources are called in the browser, after hydration. Widget components and actions don't run on
+the server either. There is nothing to configure and no width to pass: until the dashboard has
+measured itself, CSS places the tiles, at the same spots the grid then uses, so nothing jumps
+when the scripts arrive. The dashboard needs a parent that gives it a width; it doesn't size its
+parent.
+
 ## Actions
 
 For widgets that change data, a host registers actions next to its data sources and adds the

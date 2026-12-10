@@ -43,7 +43,7 @@ export class UnknownDataSourceError extends Error {
  * thing share one request, and a context change only refetches the queries that depend on it.
  */
 export function useWidgetData(widget: WidgetInstance): WidgetData {
-  const { dataSources, context, variables, variableDefinitions, refreshInterval } =
+  const { dataSources, context, variables, variableDefinitions, refreshInterval, live } =
     useDashboardContext();
   // The widget's own interval wins over the dashboard's.
   const interval = widget.refreshInterval ?? refreshInterval;
@@ -66,7 +66,7 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
     queries: plans.map(({ query, source, resolved }, index) => ({
       queryKey: [...sourceKey(query.dataSourceId), resolved.ok ? resolved.params : null] as const,
       queryFn:
-        source && resolved.ok
+        live && source && resolved.ok
           ? ({ signal }: { signal: AbortSignal }) =>
               executeQuery({
                 source,
@@ -106,6 +106,8 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
     ]),
   ];
   if (missing.length > 0) return { status: 'waiting', missing, refetch };
+  // Until the dashboard has measured its width, and so on a server, nothing is fetched.
+  if (!live) return { status: 'loading', refetch };
 
   const failures: QueryFailure[] = [];
   plans.forEach(({ query, source }, index) => {

@@ -802,3 +802,6 @@ function BindingSelect({
     </div>
   );
 }
+
+// Moving and resizing a tile with the keyboard only happens while editing, so it loads here.
+export { nudgeLayout } from '../keyboard-layout';

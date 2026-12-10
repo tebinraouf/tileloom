@@ -22,6 +22,8 @@ export interface DashboardContextValue {
   refreshInterval?: number;
   /** True in edit mode, where actions never run. */
   editing: boolean;
+  /** False until the dashboard has measured its width: nothing is fetched and no widget renders. */
+  live: boolean;
   /** Speaks a message through the dashboard's live region. The same one twice is spoken twice. */
   announce: (message: string) => void;
 }

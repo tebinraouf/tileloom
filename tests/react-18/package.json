@@ -1,0 +1,11 @@
+{
+  "name": "react-18-for-tests",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Holds React 18 for tests/ssr.test.ts, beside the React 19 the rest of the workspace uses.",
+  "type": "module",
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

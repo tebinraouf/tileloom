@@ -59,8 +59,13 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
 - The add-widget wizard (with TanStack Form and `@tileloom/core/forms`) is a separate chunk,
   loaded with `React.lazy` when edit mode starts, so it's usually ready by the time someone
-  presses Add widget. Drag handles and keyboard moving stay in the main bundle: they're small
-  and use react-grid-layout, which view mode needs anyway. Only the ESM build is split; the
+  presses Add widget. Drag handles stay in the main bundle: they're small and use
+  react-grid-layout, which view mode needs anyway. The maths behind moving and resizing a tile
+  with the keyboard moved into the wizard chunk with decision 100, to pay for server rendering
+  within the 14 kB budget. Once the chunk is there a key press applies at once, as it did
+  before. Keys pressed earlier wait and then apply in order, one cell each; they are dropped if
+  editing ends first, and do nothing if the chunk can't be downloaded. Only the ESM build is
+  split; the
   CommonJS build (for Node and older tools) stays one file, because tsup's CommonJS splitting
   is experimental. size-limit tracks the initial load and the wizard chunk separately.
 - `@tileloom/widgets` exports its light widgets (KPI, and later the table and list) from the
@@ -719,3 +724,72 @@ component, there were no example apps, and ten versions had gone out in one day.
     without the directive came to 14.16 kB when the designer tried it. Both are over the 14 kB
     budget, so the choice is the owner's and the roadmap lists it. Until then an app's own
     `'use client'` wrapper works on webpack as it did before.
+
+## Server rendering
+
+Decided on 2026-12-10, while building the first step of decision 89.
+
+100. Until a dashboard has measured its container, tileloom places the tiles itself with a CSS
+     grid. That covers the server, hydration, and the first commit of an app that only renders
+     in the browser. react-grid-layout mounts after the first measurement, into the same
+     places. It can't be the one to render on the server: its grid calls `useLayoutEffect`,
+     which React 18 warns about there, it needs a width in pixels that a server doesn't have,
+     and its own advice for servers (`measureBeforeMount`) is to render no grid at all.
+     Guessing a width (it defaults to 1280px) made narrow pages overflow until the scripts ran
+     and then slide into place.
+
+- Each tile wrapper carries its cell for all five breakpoints as custom properties (`--lg` to
+  `--xxs`, each a `grid-area`), and container queries on `.tl-root` pick one. The widths,
+  column counts and 12px gap repeat react-grid-layout's. Measured in Chromium at eleven widths
+  from 390px to 1600px, on both sides of every breakpoint, left-to-right and right-to-left: no
+  tile moves by more than 1px at the hand-over, and the page never scrolls sideways.
+- The cells are built from numbers that `loadDashboard` has checked to be whole, and set through
+  React's `style` prop. No `<style>` element is generated, and nothing else from the dashboard
+  JSON reaches a style.
+- `.tl-root` is now a size container (`container-type: inline-size`), so it no longer has a
+  width of its own to give a shrink-to-fit parent. That was already unreliable, because the
+  measured grid is absolutely positioned. A widget's own unnamed container query now finds the
+  dashboard if nothing nearer is a container.
+- Before the hand-over a layout is put through the same steps react-grid-layout applies when it
+  draws: tiles that stick out of the columns are brought inside, then everything is packed
+  upward. Derived `md` and `sm` layouts and hand-written `lg` layouts are often not packed, and
+  without this tiles jumped by a row or more at hydration. The grid gets the packed layout too.
+  A layout entry whose widget isn't in `widgets` (a host that filters widgets by permission
+  can leave one) is dropped first, because react-grid-layout packs only the tiles it draws.
+  The saved layout keeps the entry until someone moves or resizes a tile at that breakpoint.
+  A breakpoint override that leaves a widget out can still only come from hand-written JSON;
+  CSS places that tile automatically and it moves when the grid takes over.
+- Nothing runs before the measurement: no data source, no action and no widget component.
+  `useWidgetData` answers "loading" (or "waiting", which needs no request) and passes TanStack
+  Query a `skipToken`. A form tile, whose component is `React.lazy`, shows "Loading" as well;
+  rendering it at once made `renderToString` hand a Suspense boundary to the browser, which
+  React reports as a recoverable error. A tile whose data source isn't registered shows
+  "Loading" first and its error after, and edit mode's tile controls arrive with the grid, so
+  the pre-measure grid has nothing that takes focus. The toolbar and the filter bar are the
+  same DOM nodes before and after, so focus and typed text in them stay.
+- The filter bar's one-column layout is a container query too (`.tl-filters`), where it used to
+  depend on the measured width. Those rules sit in the `utilities` layer after Tailwind's, to
+  win over `tl:w-48`. The Reset button lines up with the controls through a top margin of one
+  line plus the label gap, which replaced a spacer element.
+- Two `useLayoutEffect` calls of tileloom's own became `useEffect`. Each only refreshed a ref
+  that later events and a 400 ms timer read.
+- Right-to-left: the grid's columns run left to right in both directions, before and after the
+  measurement, and tile content keeps the page's direction. `left: 0` on `.react-grid-item`
+  fixes a bug that was there without server rendering: in a right-to-left page the measured
+  tiles started from the right edge and were pushed off screen. Mirroring the grid is left for
+  later. The pre-measure rule uses `:dir(rtl)`, which Chrome has from version 120. On Chrome
+  111 to 119 tile text in a right-to-left page reads left to right until the measurement. An
+  attribute selector would cover those versions but gets a left-to-right island inside a
+  right-to-left page wrong in every browser, so it was not used.
+- Tests. In `packages/react/src`, a file that runs without a DOM renders every state with
+  `renderToString` and `renderToPipeableStream` and fails on any `console.error`,
+  `console.warn`, Suspense marker or data source call; another hydrates the same HTML in jsdom
+  and fails on a recoverable error or changed markup. Both check that their detector trips on a
+  deliberate mistake. `tests/ssr.test.ts` does the same against the built package in plain
+  Node, on React 19 and on React 18. React 18.3.1 lives in a private workspace package
+  (`tests/react-18`), and a `module.registerHooks` resolve hook sends every `react` and
+  `react-dom` import and require to it, including those of tileloom's dependencies, so only
+  one React is loaded. That hook needs Node 22.15.
+- Left for the second step of decision 89: data fetched on the server. Until then a tile shows
+  "Loading" for the pre-measure commit even when the `queryClient` passed in already has its
+  data.

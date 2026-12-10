@@ -1,3 +1,5 @@
 packages:
   - packages/*
   - apps/*
+  # React 18, for the server-rendering test of the built packages (tests/ssr.test.ts).
+  - tests/react-18
