@@ -20,7 +20,7 @@ const contextSchema = z.object({
 });
 
 const starter: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Store overview',
   layout: {
     lg: [

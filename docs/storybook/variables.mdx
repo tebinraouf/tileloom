@@ -1,0 +1,144 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Dashboard variables" />
+
+# Dashboard variables
+
+A variable is an input that several widgets share: a region, a search term, a date range. The
+dashboard declares it once in its JSON, and any data source param can read it. Context bindings
+cover what the page knows; variables cover what the dashboard asks its viewers.
+
+This release adds the data model. A variable always has its declared default for now. The filter
+bar that lets a viewer change it comes in a later release.
+
+```tsx
+import { bind, bindVariable, type DashboardJson } from '@tileloom/react';
+
+const dashboard: DashboardJson = {
+  version: 2,
+  title: 'Store overview',
+  variables: [
+    { name: 'search', type: 'text', label: 'Search' },
+    { name: 'minOrders', type: 'number', label: 'Minimum orders', default: 10 },
+    {
+      name: 'region',
+      type: 'select',
+      label: 'Region',
+      default: 'north',
+      options: [
+        { value: 'north', label: 'North' },
+        { value: 'south', label: 'South' },
+      ],
+    },
+    {
+      name: 'period',
+      type: 'dateRange',
+      label: 'Period',
+      default: { from: '2026-11-01', to: '2026-11-30' },
+    },
+  ],
+  layout: { lg: [{ i: 'orders', x: 0, y: 0, w: 8, h: 6 }] },
+  widgets: [
+    {
+      id: 'orders',
+      type: 'line',
+      queries: [
+        {
+          slot: 'primary',
+          dataSourceId: 'daily-orders',
+          params: {
+            storeId: bind('storeId'), // from the page
+            region: bindVariable('region'), // { "$var": "region" }
+            from: bindVariable('period.from'),
+            to: bindVariable('period.to'),
+            minOrders: bindVariable('minOrders', 0), // 0 when the variable has no value
+          },
+        },
+      ],
+    },
+  ],
+};
+```
+
+## Declaring variables
+
+`variables` is an optional list at the top level of the dashboard, 50 at most. Its order is the
+order the filter bar will show them in.
+
+| Field     | Notes                                                                                   |
+| --------- | --------------------------------------------------------------------------------------- |
+| `name`    | Starts with a letter, then letters, digits or underscores, up to 64 characters. Unique. |
+| `type`    | `'text'`, `'number'`, `'select'` or `'dateRange'`.                                      |
+| `label`   | Optional. What viewers see; the name is used without it.                                |
+| `default` | Optional. The starting value, of the type's shape.                                      |
+
+| Type        | Value                                      | Without a default |
+| ----------- | ------------------------------------------ | ----------------- |
+| `text`      | a string                                   | starts as `''`    |
+| `number`    | a finite number                            | has no value      |
+| `select`    | the `value` of one of its options          | has no value      |
+| `dateRange` | `{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }` | has no value      |
+
+A select also needs `options`: 1 to 200 of `{ value, label? }` with unique, non-empty values.
+
+A date range holds two calendar dates with no time and no time zone. Both ends are included,
+both must be real dates, and `from` can't be after `to`. Your data source decides what a day
+means in its own time zone.
+
+A wrong declaration is an error and the dashboard doesn't load. The error's `path` points at
+the field, for example `variables[2].default`.
+
+## Reading a variable
+
+`bindVariable(name)` saves `{ "$var": "region" }`. `bindVariable(name, fallback)` adds a
+`default` to use when the variable has no value. Pass `null` as the fallback for a param that
+means "no filter" when nothing is picked.
+
+- For a date range, `bindVariable('period')` gives the `{ from, to }` object, and
+  `bindVariable('period.from')` or `'period.to'` gives one end as a string, for a data source
+  with separate `from` and `to` params.
+- A tile whose variable has no value, with no fallback on the binding, waits and names the
+  variable by its label, the same way it waits for missing context.
+- A `$var` that names a variable the dashboard doesn't declare is a warning, not an error. The
+  dashboard loads and that one tile waits.
+- Bindings work on top-level params only. A `$var` object nested inside an array or object, or
+  one with other keys beside `$var` and `default`, is a plain value and is sent as it is.
+
+## Variables and context stay apart
+
+`$var` reads variables and `$ctx` reads the `context` prop. Neither can see the other, even
+when a variable and a context key have the same name. A dashboard that someone edits or imports
+can't use a variable to replace the tenant or customer id your page passes in.
+
+Variable names, labels, option values and defaults are data. tileloom renders them as text and
+never runs them as code, HTML or CSS.
+
+## Without React
+
+```ts
+import { bind, bindVariable, loadDashboard, resolveParams, variableDefaults } from '@tileloom/core';
+
+const result = loadDashboard(saved); // version 1 or 2
+if (result.ok) {
+  const values = variableDefaults(result.dashboard.variables);
+  const params = {
+    storeId: bind('storeId'),
+    from: bindVariable('period.from'),
+    region: bindVariable('region', null),
+  };
+  resolveParams(params, { storeId: 's1' }, values);
+  // { ok: true, params: { storeId: 's1', from: '2026-11-01', region: 'north' } }
+}
+```
+
+`variableDefaults` returns the starting value of each variable by name. `resolveParams` takes
+those values as its third argument, and `executeQuery` takes them as `variables`. When something
+is missing, `resolveParams` returns `{ ok: false, missing, missingVariables }`: context paths in
+the first list, variable names in the second.
+
+## Not yet
+
+A filter bar for viewers, `initialVariables` and `onVariablesChange`, declaring variables in
+edit mode and binding to them in the wizard are the next items on the roadmap. Until the wizard
+can bind to variables, it leaves a param that is bound to one out of its form and saves it back
+unchanged.

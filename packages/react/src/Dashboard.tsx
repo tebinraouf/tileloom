@@ -32,6 +32,7 @@ import {
   replaceWidget,
   updateDashboardSettings,
   updateLayout,
+  variableDefaults,
   type AnyDataSource,
   type Breakpoint,
   type Dashboard as DashboardJson,
@@ -189,16 +190,30 @@ export function Dashboard({
 
   // Read from the draft too, so a new interval applies to the tiles while still editing.
   const refreshInterval = current?.refreshInterval;
+  // Until there's a filter bar, every variable has its declared default.
+  const variableDefinitions = current?.variables;
+  const variables = useMemo(() => variableDefaults(variableDefinitions), [variableDefinitions]);
   const value = useMemo<DashboardContextValue>(
     () => ({
       widgetTypes: types,
       dataSources: sources,
       context,
+      variableDefinitions,
+      variables,
       contextSchema,
       labels: allLabels,
       refreshInterval,
     }),
-    [types, sources, context, contextSchema, allLabels, refreshInterval],
+    [
+      types,
+      sources,
+      context,
+      variableDefinitions,
+      variables,
+      contextSchema,
+      allLabels,
+      refreshInterval,
+    ],
   );
 
   const layout = useMemo(() => {

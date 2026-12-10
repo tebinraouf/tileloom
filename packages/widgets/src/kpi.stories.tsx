@@ -29,7 +29,7 @@ const conversion = defineDataSource({
 });
 
 const dashboard: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'KPI cards',
   layout: {
     lg: [

@@ -11,6 +11,14 @@ export class MissingContextError extends Error {
   }
 }
 
+/** A bound param's variable has no value and the binding has no default. */
+export class MissingVariableError extends Error {
+  constructor(readonly missing: string[]) {
+    super(`Waiting for variables: ${missing.join(', ')}.`);
+    this.name = 'MissingVariableError';
+  }
+}
+
 /** The resolved params don't match the data source's `paramsSchema`. */
 export class InvalidParamsError extends Error {
   constructor(
@@ -37,6 +45,8 @@ export interface ExecuteQueryOptions {
   source: AnyDataSource;
   params?: Params;
   context?: Readonly<Record<string, unknown>>;
+  /** Variable values by name, for `$var` params. Start from `variableDefaults`. */
+  variables?: Readonly<Record<string, unknown>>;
   signal?: AbortSignal;
   /**
    * Check the result against the declared shape. This walks every row, so the React layer
@@ -52,17 +62,21 @@ function formatIssues(issues: readonly z4.$ZodIssue[]): string[] {
 }
 
 /**
- * Runs one query: resolves context bindings, validates the params (applying the schema's
+ * Runs one query: resolves context and variable bindings, validates the params (applying the schema's
  * defaults), calls the data source and tags the result with its shape. Throws
- * MissingContextError, InvalidParamsError or InvalidResultError for problems tileloom can name;
- * errors from the data source itself pass through unchanged.
+ * MissingContextError, MissingVariableError, InvalidParamsError or InvalidResultError for
+ * problems tileloom can name; errors from the data source itself pass through unchanged.
  */
 export async function executeQuery(options: ExecuteQueryOptions): Promise<ShapedResult> {
   const { source, params = {}, context = {}, validate = false } = options;
   const signal = options.signal ?? new AbortController().signal;
 
-  const resolved = resolveParams(params, context);
-  if (!resolved.ok) throw new MissingContextError(resolved.missing);
+  const resolved = resolveParams(params, context, options.variables);
+  if (!resolved.ok) {
+    throw resolved.missing.length > 0
+      ? new MissingContextError(resolved.missing)
+      : new MissingVariableError(resolved.missingVariables);
+  }
 
   let queryParams: unknown = resolved.params;
   if (source.paramsSchema) {

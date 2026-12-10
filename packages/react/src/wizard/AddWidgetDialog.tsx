@@ -4,6 +4,7 @@ import * as z4 from 'zod/v4/core';
 import {
   bind,
   isContextBinding,
+  isVariableBinding,
   type AnyDataSource,
   type Params,
   type WidgetInstance,
@@ -71,6 +72,13 @@ interface Values {
 const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
   describeFields(source?.paramsSchema).fields;
 
+/**
+ * The params the wizard has an input for. One saved as a variable binding has no input yet, so
+ * it's left out of the form and `finish` writes it back as it was.
+ */
+const shownFields = (source: AnyDataSource | undefined, saved: Params): FormField[] =>
+  fieldsOf(source).filter((field) => !isVariableBinding(saved[field.key]));
+
 const EMPTY: Values = { type: '', title: '', sources: [], params: [], bindings: [], options: [] };
 
 /**
@@ -88,7 +96,7 @@ function valuesFrom(
     const found = query && dataSources.get(query.dataSourceId);
     const source = found && input.shapes.includes(found.returns) ? found : undefined;
     const saved = (source && query?.params) || {};
-    return { source, fields: fieldsOf(source), saved };
+    return { source, fields: shownFields(source, saved), saved };
   });
   const options = widget.options ?? {};
   return {
@@ -159,6 +167,16 @@ function Wizard({
   const optionFields = useMemo(() => describeFields(type?.optionsSchema), [type]);
   const matching = (shapes: readonly string[]) =>
     dataSources.list().filter((source) => shapes.includes(source.returns));
+  /** The saved params of a slot, while the widget type and the slot's data source stay the same. */
+  const keptParams = (slot: string, source: AnyDataSource | undefined, ofType = typeId): Params => {
+    const saved =
+      initial?.type === ofType ? initial.queries.find((query) => query.slot === slot) : undefined;
+    return (source && saved?.dataSourceId === source.id && saved.params) || {};
+  };
+  const fieldsFor = (slot: string, sourceId: string, ofType?: string): FormField[] => {
+    const source = dataSources.get(sourceId);
+    return shownFields(source, keptParams(slot, source, ofType));
+  };
 
   // Move focus to the new step's heading, so screen readers hear where they are.
   useEffect(() => {
@@ -178,7 +196,8 @@ function Wizard({
     );
     form.setFieldValue('type', id);
     form.setFieldValue('sources', sources);
-    const params = sources.map((sourceId) => fieldsOf(dataSources.get(sourceId)));
+    const keys = Object.keys(next.inputs);
+    const params = sources.map((sourceId, i) => fieldsFor(keys[i]!, sourceId, id));
     form.setFieldValue(
       'params',
       params.map((fields) => fields.map(initialValue)),
@@ -192,7 +211,7 @@ function Wizard({
 
   const chooseSource = (slot: number, sourceId: string) => {
     form.setFieldValue(`sources[${slot}]`, sourceId);
-    const params = fieldsOf(dataSources.get(sourceId));
+    const params = fieldsFor(slots[slot]![0], sourceId);
     form.setFieldValue(`params[${slot}]`, params.map(initialValue));
     form.setFieldValue(
       `bindings[${slot}]`,
@@ -208,9 +227,9 @@ function Wizard({
     }
     const names: string[] = [];
     if (step === 1) {
-      slots.forEach((_, i) => {
+      slots.forEach(([slot], i) => {
         names.push(`sources[${i}]`);
-        fieldsOf(dataSources.get(sourceIds[i] ?? '')).forEach((_, j) => {
+        fieldsFor(slot, sourceIds[i] ?? '').forEach((_, j) => {
           // A bound param gets its value from the context at runtime, so there's nothing to check.
           if (!bindingKeys[i]?.[j]) names.push(`params[${i}][${j}]`);
         });
@@ -243,7 +262,8 @@ function Wizard({
       if (saved) used.add(saved);
       const source = dataSources.get(value.sources[i] ?? '');
       if (!source) return;
-      const fields = fieldsOf(source);
+      const kept = keptParams(slot, source);
+      const fields = shownFields(source, kept);
       const raw = value.params[i] ?? [];
       const bound = new Map<string, string>();
       fields.forEach((field, j) => {
@@ -258,8 +278,11 @@ function Wizard({
         unbound.map((entry) => entry.raw),
       );
       // Bound params only have a value at runtime, so their problems are left to the query.
-      issues.push(...issuesOf(source.paramsSchema, literal, `${source.name}: `, [...bound.keys()]));
-      const kept = saved?.dataSourceId === source.id ? (saved.params ?? {}) : {};
+      const runtime = [
+        ...bound.keys(),
+        ...Object.keys(kept).filter((key) => isVariableBinding(kept[key])),
+      ];
+      issues.push(...issuesOf(source.paramsSchema, literal, `${source.name}: `, runtime));
       const params: Params = { ...omit(kept, fields), ...literal };
       for (const [param, key] of bound) {
         // Keep the binding as saved, with its default, when it still reads the same key.
@@ -358,7 +381,7 @@ function Wizard({
           const options = matching(slot.shapes);
           const required = slot.required !== false;
           const sourceId = sourceIds[i] ?? '';
-          const params = fieldsOf(dataSources.get(sourceId));
+          const params = fieldsFor(key, sourceId);
           const label = labels.dataFor(slot.label ?? key);
           return (
             <section key={key} className="tl:flex tl:flex-col tl:gap-3">

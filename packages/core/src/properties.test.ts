@@ -1,10 +1,19 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { bind, contextPaths, resolveParams, type JsonValue, type Params } from './bindings';
+import {
+  bind,
+  bindVariable,
+  contextPaths,
+  resolveParams,
+  type JsonValue,
+  type Params,
+} from './bindings';
 import {
   BREAKPOINTS,
   validateDashboard,
+  variableDefaults,
   type Dashboard,
+  type DashboardVariable,
   type LayoutItem,
   type WidgetInstance,
 } from './dashboard';
@@ -83,7 +92,7 @@ const widget = (widgetId: string): fc.Arbitrary<WidgetInstance> =>
 const dashboard: fc.Arbitrary<Dashboard> = items(GRID_COLUMNS.lg).chain((lg) =>
   fc.record(
     {
-      version: fc.constant(1 as const),
+      version: fc.constant(2 as const),
       title: fc.string(),
       refreshInterval: fc.integer({ min: 5, max: 3600 }),
       layout: fc.record(
@@ -95,6 +104,70 @@ const dashboard: fc.Arbitrary<Dashboard> = items(GRID_COLUMNS.lg).chain((lg) =>
     { requiredKeys: ['version', 'layout', 'widgets'], noNullPrototype: true },
   ),
 );
+
+// Calendar dates from year 1 to 9999, as YYYY-MM-DD.
+const day = fc
+  .integer({ min: -719162, max: 2932896 })
+  .map((days) => new Date(days * 86_400_000).toISOString().slice(0, 10));
+const variableName = fc.stringMatching(/^[A-Za-z][A-Za-z0-9_]{0,8}$/);
+const variable = (name: string): fc.Arbitrary<DashboardVariable> => {
+  const optional = { requiredKeys: ['name', 'type'] as ('name' | 'type')[], noNullPrototype: true };
+  const base = { name: fc.constant(name), label: fc.string() };
+  return fc.oneof(
+    fc.record({ ...base, type: fc.constant('text' as const), default: fc.string() }, optional),
+    fc.record(
+      {
+        ...base,
+        type: fc.constant('number' as const),
+        default: fc.double({ noNaN: true, noDefaultInfinity: true }).map((n) => n + 0),
+      },
+      optional,
+    ),
+    fc
+      .uniqueArray(fc.string({ minLength: 1, maxLength: 6 }), { minLength: 1, maxLength: 5 })
+      .chain((values) =>
+        fc.record(
+          {
+            ...base,
+            type: fc.constant('select' as const),
+            options: fc.constant(values.map((value) => ({ value }))),
+            default: fc.constantFrom(...values),
+          },
+          { requiredKeys: ['name', 'type', 'options'], noNullPrototype: true },
+        ),
+      ),
+    fc.record(
+      {
+        ...base,
+        type: fc.constant('dateRange' as const),
+        default: fc
+          .tuple(day, day)
+          .map(([a, b]) => (a <= b ? { from: a, to: b } : { from: b, to: a })),
+      },
+      optional,
+    ),
+  );
+};
+const variables: fc.Arbitrary<DashboardVariable[]> = fc
+  .uniqueArray(variableName, { maxLength: 6 })
+  .chain((names) => fc.tuple(...names.map(variable)));
+const variableBinding = fc.oneof(
+  path.map((key) => bindVariable(key)),
+  fc.tuple(path, literal).map(([key, fallback]) => bindVariable(key, fallback)),
+);
+const HOSTILE = [
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'hasOwnProperty',
+  '__proto__.polluted',
+  'constructor.prototype',
+  'constructor.prototype.polluted',
+  'period.__proto__',
+  'period.constructor.name',
+  'toString.name',
+];
 
 function overlapping(layout: readonly Omit<LayoutItem, 'i'>[]): boolean {
   return layout.some((a, index) =>
@@ -118,7 +191,7 @@ describe('loading untrusted dashboard JSON', () => {
   it('reports a problem for anything that claims a version but has the wrong shape', () => {
     fc.assert(
       fc.property(fc.dictionary(fc.string(), fc.anything()), (extra) => {
-        const result = loadDashboard({ ...extra, version: 1, widgets: 'nope' });
+        const result = loadDashboard({ ...extra, version: 2, widgets: 'nope' });
         expect(result.ok).toBe(false);
       }),
     );
@@ -157,7 +230,7 @@ describe('loading untrusted dashboard JSON', () => {
           `{"__proto__":${JSON.stringify(payload)},"nested":{"__proto__":{"polluted":true}}}`,
         ) as Record<string, JsonValue>;
         const loaded = loadDashboard({
-          version: 1,
+          version: 2,
           layout: { lg: [] },
           widgets: [
             {
@@ -185,6 +258,75 @@ describe('loading untrusted dashboard JSON', () => {
         const migrated = migrateDashboard(input);
         expect(migrated).toEqual(input);
         expect(migrated).not.toBe(input);
+      }),
+    );
+  });
+});
+
+describe('dashboard variables', () => {
+  const empty = { version: 2, layout: { lg: [] }, widgets: [] };
+
+  it('loads every well-formed list, keeps it through JSON and gives typed defaults', () => {
+    fc.assert(
+      fc.property(variables, (list) => {
+        const saved = JSON.parse(JSON.stringify({ ...empty, variables: list })) as Dashboard;
+        const loaded = loadDashboard(saved);
+        expect(loaded).toEqual({ ok: true, dashboard: saved, warnings: [] });
+
+        const values = variableDefaults(saved.variables);
+        const declared = new Map(list.map((entry) => [entry.name, entry]));
+        for (const [name, value] of Object.entries(values)) {
+          const type = declared.get(name)?.type;
+          if (type === 'number') expect(typeof value).toBe('number');
+          else if (type === 'dateRange') expect(Object.keys(value).sort()).toEqual(['from', 'to']);
+          else expect(typeof value).toBe('string');
+        }
+        expect(Object.keys(values).every((name) => declared.has(name))).toBe(true);
+        for (const entry of list) {
+          const expected = entry.default ?? (entry.type === 'text' ? '' : undefined);
+          expect(Object.hasOwn(values, entry.name)).toBe(expected !== undefined);
+          expect(values[entry.name]).toEqual(expected);
+        }
+      }),
+    );
+  });
+
+  it('never throws, whatever "variables" holds', () => {
+    const loose = fc.array(
+      fc.record(
+        {
+          name: fc.oneof(variableName, fc.anything()),
+          type: fc.oneof(fc.constantFrom('text', 'number', 'select', 'dateRange'), fc.anything()),
+          label: fc.anything(),
+          default: fc.anything(),
+          options: fc.oneof(
+            fc.anything(),
+            fc.array(fc.record({ value: fc.anything() }, { requiredKeys: [] })),
+          ),
+        },
+        { requiredKeys: [] },
+      ),
+      { maxLength: 4 },
+    );
+    fc.assert(
+      fc.property(fc.oneof(fc.anything(), loose), (input) => {
+        for (const check of [validateDashboard, loadDashboard]) {
+          const result = check({ ...empty, variables: input });
+          expect(result.ok ? result.warnings : result.errors).toBeInstanceOf(Array);
+          if (result.ok) expect(() => variableDefaults(result.dashboard.variables)).not.toThrow();
+        }
+      }),
+    );
+  });
+
+  it('loads any version 1 dashboard as the same document at version 2', () => {
+    fc.assert(
+      fc.property(dashboard, (input) => {
+        const saved = JSON.parse(JSON.stringify({ ...input, version: 1 })) as Dashboard;
+        const before = structuredClone(saved);
+        const loaded = loadDashboard(saved);
+        expect(loaded.ok && loaded.dashboard).toEqual({ ...before, version: 2 });
+        expect(saved).toEqual(before);
       }),
     );
   });
@@ -359,6 +501,137 @@ describe('context bindings', () => {
           expect(resolveParams({ p: bind(key) }, nested as Record<string, unknown>)).toEqual(
             expected,
           );
+        },
+      ),
+    );
+  });
+});
+
+describe('variable bindings', () => {
+  const mixed: fc.Arbitrary<Params> = fc.dictionary(
+    id,
+    fc.oneof(literal, binding, variableBinding),
+    { maxKeys: 6 },
+  );
+  const values = fc.dictionary(path, literal);
+
+  it('passes literal params through, whatever the variables are', () => {
+    fc.assert(
+      fc.property(
+        fc.dictionary(id, literal),
+        fc.dictionary(id, fc.anything()),
+        fc.dictionary(id, fc.anything()),
+        (params, context, vars) => {
+          expect(resolveParams(params, context, vars)).toEqual({ ok: true, params });
+        },
+      ),
+    );
+  });
+
+  it('gives each bound param its value, its default, or a place in the missing list', () => {
+    fc.assert(
+      fc.property(fc.dictionary(id, variableBinding, { maxKeys: 6 }), values, (params, vars) => {
+        const result = resolveParams(params, {}, vars);
+        const waiting = Object.values(params).flatMap((value) => {
+          const { $var, default: fallback } = value as { $var: string; default?: JsonValue };
+          const only = resolveParams({ p: value }, {}, vars);
+          if (only.ok) {
+            // A value wins over the default; the default is used only when there is no value.
+            const direct = resolveParams({ p: bindVariable($var) }, {}, vars);
+            expect(only.params.p).toEqual(direct.ok ? direct.params.p : fallback);
+            return [];
+          }
+          expect(fallback).toBeUndefined();
+          expect(only).toEqual({ ok: false, missing: [], missingVariables: [$var.split('.')[0]] });
+          return only.missingVariables;
+        });
+        if (result.ok) {
+          expect(waiting).toEqual([]);
+          expect(Object.keys(result.params).sort()).toEqual(Object.keys(params).sort());
+        } else {
+          expect(result.missing).toEqual([]);
+          expect(result.missingVariables).toEqual([...new Set(waiting)]);
+        }
+      }),
+    );
+  });
+
+  it('keeps context and variables apart', () => {
+    const pick = (params: Params, want: '$ctx' | '$var'): Params =>
+      Object.fromEntries(
+        Object.entries(params).filter(
+          ([, value]) => typeof value === 'object' && value !== null && want in value,
+        ),
+      );
+    fc.assert(
+      fc.property(mixed, values, values, values, values, (params, context, vars, more, other) => {
+        const base = resolveParams(params, context, vars);
+        // More context never changes a $var param, and more variables never change a $ctx param.
+        const moreContext = resolveParams(pick(params, '$var'), { ...context, ...more }, vars);
+        expect(moreContext).toEqual(resolveParams(pick(params, '$var'), {}, vars));
+        const moreVariables = resolveParams(pick(params, '$ctx'), context, { ...vars, ...other });
+        expect(moreVariables).toEqual(resolveParams(pick(params, '$ctx'), context));
+        if (!base.ok) {
+          expect(base.missing).toEqual(moreVariables.ok ? [] : moreVariables.missing);
+          expect(base.missingVariables).toEqual(moreContext.ok ? [] : moreContext.missingVariables);
+        }
+      }),
+    );
+  });
+
+  it('never reads inherited properties or changes Object.prototype for hostile names', () => {
+    const name = fc.constantFrom(...HOSTILE);
+    fc.assert(
+      fc.property(
+        fc.array(name, { minLength: 1, maxLength: 4 }),
+        fc.dictionary(fc.oneof(name, path), literal, { maxKeys: 4, noNullPrototype: true }),
+        (names, vars) => {
+          const before = Object.getOwnPropertyNames(Object.prototype);
+          const params = Object.fromEntries(
+            names.map((entry, i) => [`p${i}`, bindVariable(entry)]),
+          );
+          for (const entry of names) {
+            const result = resolveParams({ p: bindVariable(entry) }, {}, vars);
+            // Only an own key with that exact name has a value. The values here are literals,
+            // which have no own properties, so a dotted path can't reach into one.
+            if (Object.hasOwn(vars, entry)) {
+              expect(result).toEqual({ ok: true, params: { p: vars[entry] } });
+            } else {
+              expect(result).toMatchObject({ ok: false, missing: [] });
+            }
+          }
+          expect(resolveParams(params, {}, {}).ok).toBe(false);
+          expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
+          expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+
+          const loaded = loadDashboard({
+            version: 2,
+            variables: [{ name: 'period', type: 'dateRange' }],
+            layout: { lg: [{ i: 'a', x: 0, y: 0, w: 1, h: 1 }] },
+            widgets: [{ id: 'a', type: 't', queries: [{ slot: 's', dataSourceId: 'd', params }] }],
+          });
+          expect(loaded.ok && loaded.warnings).toHaveLength(names.length);
+          expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(before);
+        },
+      ),
+    );
+  });
+
+  it('a declared variable named like an Object.prototype member resolves to its own default', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('constructor', 'toString', 'valueOf', 'hasOwnProperty'),
+        (name) => {
+          const defaults = variableDefaults([{ name, type: 'text', default: 'mine' }]);
+          expect(resolveParams({ p: bindVariable(name) }, {}, defaults)).toEqual({
+            ok: true,
+            params: { p: 'mine' },
+          });
+          expect(resolveParams({ p: bindVariable(name) }, {}, variableDefaults([]))).toEqual({
+            ok: false,
+            missing: [],
+            missingVariables: [name],
+          });
         },
       ),
     );

@@ -138,7 +138,7 @@ const orders = defineDataSource({
 // 2. A starting dashboard. `bind('customerId')` reads the value from the page's context,
 //    so one saved dashboard works for every customer.
 const starter: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Customer overview',
   layout: {
     lg: [
@@ -196,6 +196,13 @@ Press Edit on the dashboard to move, resize, change and remove widgets, or add o
 wizard. Dashboard settings in the same toolbar sets the dashboard's title and how often its
 widgets refresh. Save passes the result, `title` and `refreshInterval` included, to `onSave`. Try
 it on the [playground](https://tebinraouf.github.io/tileloom/playground).
+
+A dashboard can also declare `variables` (text, number, select or date range), and a param reads
+one with `bindVariable('region')`, saved as `{ "$var": "region" }`. Variables are kept apart
+from `context`, so nothing in a dashboard can stand in for a value your page provides. In this
+release a variable always has its declared default; the filter bar that lets viewers change it
+is next on the [roadmap](ROADMAP.md). Dashboards are now saved as version 2, and `loadDashboard`
+and `<Dashboard>` upgrade version 1 on load.
 
 ## Documentation
 

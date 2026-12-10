@@ -118,6 +118,16 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 from the consumer (params, widget options, context) type it against `zod/v4/core`, so both Zod
 and Zod Mini schemas work, as Zod's guide for library authors recommends. With Zod Mini bundled, core is budgeted at 12 kB (minified and brotlied); most apps already ship Zod, so the real cost is lower.
 
+Core's schemas don't call `z.minLength()`, `z.gte()` or `z.int()`. Each pulls a class into the
+bundle (`z.int()` also brings a table of number formats), about 600 bytes together, and dashboard
+variables needed that room to fit the 12 kB budget. `packages/core/src/checks.ts` has `nonEmpty`
+and `atLeast` instead, written with `z.check()`. They accept and reject the same values and
+report the same kind of issue at the same path, and `checks.test.ts` compares them with zod's
+own. For the same reason a variable's name pattern, counts and defaults are checked by hand in
+`validateDashboard`, not with `z.regex()`, `z.maxLength()` or `z.refine()`. After variables,
+core is about 30 bytes under the budget, so the next core feature needs either more savings of
+this kind or a decision to raise it.
+
 15. Result shapes (see `packages/core/src/results.ts`):
     - `scalar = { value: number | string | null, label?, unit?, previous? }`. A widget derives
       the change and percent change from `previous`, so a data source can't send a delta that
@@ -161,8 +171,9 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
   reports a version problem as an error instead of throwing.
 - `executeQuery` is the one place a query runs. It resolves bindings, validates params with the
   source's schema (so schema defaults apply), checks the abort signal, and tags the result with
-  its shape. It throws `MissingContextError`, `InvalidParamsError` or `InvalidResultError` for
-  problems tileloom can name and lets a data source's own errors through unchanged.
+  its shape. It throws `MissingContextError`, `MissingVariableError`, `InvalidParamsError` or
+  `InvalidResultError` for problems tileloom can name and lets a data source's own errors
+  through unchanged.
 
 ## Context bindings
 
@@ -350,3 +361,46 @@ Decided on 2026-12-10.
 42. Hosts can pass a map of their own input components, by field type or named format, to
     generated forms (the wizard's and the form tile's). There is no render function for a whole
     form: tileloom keeps responsibility for labels, errors and keyboard behavior.
+
+## Dashboard variables in core
+
+Decided on 2026-12-10, while building decisions 32, 33 and 36.
+
+43. A date range is `{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }`: calendar dates with no time
+    or zone, both ends included. The data source decides what a day means in its time zone.
+    Validation wants real dates (`2026-02-30` is refused) and `from` on or before `to`.
+44. `$var` takes a variable name, or `name.from` / `name.to` for one end of a date range.
+    Bindings only work at the top level of params and most data sources take flat `from` and
+    `to` params, so without the parts a date range couldn't feed them.
+45. A `$var` binding can carry its own `default`, used when the variable has no value. A
+    `default` of `null` is how an author says "no filter when nothing is picked".
+46. A text variable without a default starts as `''`, because an empty search box is a value.
+    Number, select and date range variables without a default have no value, and a tile bound
+    to one waits, naming the variable by its label.
+47. A bad declaration (name, default, options, more than 50 variables) is an error and the
+    dashboard doesn't load. A `$var` that names an undeclared variable, or a part the variable
+    doesn't have, is a warning: it affects one tile, and at run time the tile waits. Resolving
+    never looks at the declarations, only at the values it is given.
+48. Variable names match `/^[A-Za-z][A-Za-z0-9_]{0,63}$/`. No dots, so a name can't be confused
+    with a part, and `__proto__` can't be a name. Values are only ever read with own-property
+    lookups, and `variableDefaults` builds its result with `Object.fromEntries`, so a variable
+    called `constructor` is an ordinary key.
+49. The migration from version 1 changes nothing, as decision 33 says, and that has two edge
+    cases. A version 1 param that was exactly `{ "$var": "name" }` (with or without `default`)
+    was a literal object and is now a binding to a variable that doesn't exist: the dashboard
+    loads with a warning and the tile waits or uses the default. And a version 1 dashboard on
+    which the host stored its own top-level `variables` field now has that field checked, and
+    fails to load if it doesn't fit, as happened to `refreshInterval` when it was added. Both
+    are unlikely, and there is no escape syntax for a literal `{ "$var": ... }` object.
+50. `Dashboard.version` is typed `1 | 2`. Everything tileloom returns is version 2, but host
+    code that writes `version: 1` in a literal keeps compiling, and the dashboard is upgraded
+    when it's loaded. `validateDashboard` checks the current version only and tells the caller
+    of an older one to use `loadDashboard`.
+51. `resolveParams` gained a third argument for variable values and its failure result gained
+    `missingVariables` next to `missing`, which still means context paths only. `executeQuery`
+    throws `MissingContextError` when context is missing and `MissingVariableError` only when
+    variables alone are. Data sources don't get the variables on `QueryContext`; they read them
+    through bound params.
+52. Until the filter bar exists, `<Dashboard>` gives every variable its default. The wizard
+    can't bind to variables yet, so when editing a widget it leaves a param bound to one out of
+    the form and writes it back unchanged (decision 16: what the wizard can't show is kept).

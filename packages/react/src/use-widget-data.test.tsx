@@ -4,10 +4,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import {
   bind,
+  bindVariable,
   createDataSourceRegistry,
   createWidgetTypeRegistry,
   defineDataSource,
+  variableDefaults,
   type AnyDataSource,
+  type DashboardVariable,
   type WidgetInstance,
 } from '@tileloom/core';
 import { DashboardContext } from './dashboard-context';
@@ -18,12 +21,15 @@ function setup(
   sources: AnyDataSource[],
   context: Record<string, unknown> = {},
   refreshInterval?: number,
+  variableDefinitions: DashboardVariable[] = [],
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const value = {
     widgetTypes: createWidgetTypeRegistry([]),
     dataSources: createDataSourceRegistry(sources),
     context,
+    variableDefinitions,
+    variables: variableDefaults(variableDefinitions),
     labels: defaultLabels,
     refreshInterval,
   };
@@ -110,6 +116,32 @@ describe('useWidgetData', () => {
     );
     expect(result.current).toMatchObject({ status: 'waiting', missing: ['a', 'b'] });
     expect(query).not.toHaveBeenCalled();
+  });
+
+  it('resolves $var params from the variables and waits for the ones without a value', async () => {
+    const query = vi.fn(async () => ({ value: 1 }));
+    const source = defineDataSource({ id: 's', name: 'S', returns: 'scalar', query });
+    const { wrapper } = setup([source], { region: 'context' }, undefined, [
+      { name: 'region', type: 'text', label: 'Region', default: 'north' },
+      { name: 'limit', type: 'number', label: 'Limit' },
+    ]);
+    const params = { region: bindVariable('region') };
+    const { result } = renderHook(
+      () => [
+        useWidgetData(widget([{ slot: 'm', dataSourceId: 's', params }])),
+        useWidgetData(
+          widget([
+            { slot: 'm', dataSourceId: 's', params: { a: bindVariable('limit'), b: bind('b') } },
+            { slot: 'n', dataSourceId: 's', params: { a: bindVariable('limit') } },
+          ]),
+        ),
+      ],
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current[0]!.status).toBe('success'));
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith({ region: 'north' }, expect.anything());
+    expect(result.current[1]).toMatchObject({ status: 'waiting', missing: ['b', 'Limit'] });
   });
 
   it('collects failures, including unknown data sources', async () => {

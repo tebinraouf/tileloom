@@ -3,7 +3,12 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import * as z from 'zod';
-import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import {
+  bind,
+  bindVariable,
+  defineDataSource,
+  type Dashboard as DashboardJson,
+} from '@tileloom/core';
 import { Dashboard, type DashboardProps } from '../Dashboard';
 import { defineWidgetType } from '../widget-type';
 
@@ -323,7 +328,40 @@ describe('editing a widget', () => {
     expect(screen.getByText('Updated Store B')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(onChange.mock.lastCall![0]).toEqual(saved);
+    // The saved dashboard was version 1; the editor hands back the upgraded document.
+    expect(onChange.mock.lastCall![0]).toEqual({ ...saved, version: 2 });
+  });
+
+  it('keeps a param bound to a variable, which the wizard has no input for yet', async () => {
+    const query = {
+      slot: 'primary',
+      dataSourceId: 'revenue',
+      params: { storeId: bindVariable('store', 'a'), region: 'us' },
+    };
+    const bound: DashboardJson = {
+      version: 2,
+      variables: [{ name: 'store', type: 'text', label: 'Store', default: 'b' }],
+      layout: saved.layout,
+      widgets: [{ id: 'sales', type: 'kpi', title: 'Store A', queries: [query] }],
+    };
+    const { onChange, user } = renderEditor({ dashboard: bound, contextSchema });
+    await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    // storeId is required, but it is bound, so it has no input and nothing to check.
+    expect(within(dialog).queryByRole('combobox', { name: /Where Store comes from/ })).toBeNull();
+    expect(within(dialog).queryByRole('textbox', { name: /Store/ })).toBeNull();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'region' }), 'eu');
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const next = onChange.mock.lastCall![0] as DashboardJson;
+    expect(next.widgets[0]!.queries).toEqual([
+      { ...query, params: { storeId: bindVariable('store', 'a'), region: 'eu' } },
+    ]);
+    expect(next.variables).toEqual(bound.variables);
   });
 
   it('drops settings of the old type when the type changes', async () => {

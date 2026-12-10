@@ -112,30 +112,44 @@ interface InputSlot {
 
 `core` leaves `TComponent` and `TIcon` open; `@tileloom/react` fixes them to React types.
 
-## Context bindings (`bindings.ts`)
+## Bindings (`bindings.ts`)
 
-A param is a JSON value or a binding to a key of the host's `context`:
+A param is a JSON value, a binding to a key of the host's `context`, or a binding to a dashboard
+variable:
 
 ```ts
-type ParamValue = JsonValue | { $ctx: string; default?: JsonValue };
+type ParamValue =
+  | JsonValue
+  | { $ctx: string; default?: JsonValue } // ContextBinding
+  | { $var: string; default?: JsonValue }; // VariableBinding
 
 bind('customer.id'); // { $ctx: 'customer.id' }
 bind('days', 30); // { $ctx: 'days', default: 30 }
+bindVariable('region'); // { $var: 'region' }
+bindVariable('period.from', null); // { $var: 'period.from', default: null }
 ```
 
-- `resolveParams(params, context)` returns `{ ok: true, params }` or
-  `{ ok: false, missing: string[] }` with every missing path.
+- `resolveParams(params, context, variables?)` returns `{ ok: true, params }` or
+  `{ ok: false, missing: string[], missingVariables: string[] }`: every missing context path,
+  and the name of every variable without a value. `variables` is an object of values by name
+  and defaults to `{}`.
+- `$ctx` reads `context` only and `$var` reads `variables` only, also when a name is in both.
+- `$var` is a variable name, or `name.from` / `name.to` for one end of a date range. A missing
+  `period.from` is reported as `period`.
 - Paths are keys or dot paths. An exact key wins over a path, and only own properties are read.
 - `null` is a value; `undefined` or an absent key is missing.
-- Only top-level params are bindings. A `$ctx` object nested in an array stays a literal.
-- `contextPaths(params)` lists the paths a widget depends on.
+- Only top-level params are bindings. A `$ctx` or `$var` object nested in an array stays a
+  literal, and so does an object with both keys or with any other key.
+- `isContextBinding(value)` and `isVariableBinding(value)` tell them apart.
+- `contextPaths(params)` lists the context paths a widget depends on. It ignores `$var`.
 
 ## Dashboard JSON (`dashboard.ts`)
 
 ```ts
 interface Dashboard {
-  version: 1;
+  version: 1 | 2; // 2 is current; 1 is in the type so existing code compiles, and is upgraded on load
   title?: string;
+  variables?: DashboardVariable[]; // 50 at most
   refreshInterval?: number; // seconds, at least 5; the default for widgets without their own
   layout: {
     lg: LayoutItem[];
@@ -165,22 +179,51 @@ interface WidgetInstance {
 }
 ```
 
-Unknown fields are kept, at the top level and on widgets.
+Unknown fields are kept, at the top level, on widgets, on variables and on select options.
+
+```ts
+type DashboardVariable = { name: string; label?: string } & (
+  | { type: 'text'; default?: string }
+  | { type: 'number'; default?: number }
+  | { type: 'select'; options: { value: string; label?: string }[]; default?: string }
+  | { type: 'dateRange'; default?: DateRange }
+);
+
+interface DateRange {
+  from: string; // 'YYYY-MM-DD', inclusive
+  to: string; // 'YYYY-MM-DD', inclusive, not before `from`
+}
+
+type VariableValue = string | number | DateRange;
+```
+
+- `name` starts with a letter, then letters, digits or underscores, 64 characters at most, and
+  is unique in the dashboard.
+- A select takes 1 to 200 options with unique, non-empty values, and its default is one of them.
+- `variableDefaults(variables?)` returns the starting values by name: each default, `''` for a
+  text variable without one, and nothing for the others.
 
 `validateDashboard(input, { widgetTypes?, dataSources? })` returns
 `{ ok: true, dashboard, warnings }` or `{ ok: false, errors, warnings }`. Each issue is
 `{ path, message }`, with paths like `widgets[2].queries[0].slot`.
 
-| Errors (dashboard can't render)     | Warnings (one tile is affected)                   |
-| ----------------------------------- | ------------------------------------------------- |
-| JSON doesn't match the schema       | Unknown widget type or data source                |
-| Two widgets share an id             | Query for a slot the type doesn't have            |
-| One breakpoint lists a widget twice | Data source shape the slot doesn't accept         |
-|                                     | Required slot empty, or more queries than `max`   |
-|                                     | `options` fail the type's `optionsSchema`         |
-|                                     | Widget missing from `lg`, or layout for no widget |
+| Errors (dashboard can't render)     | Warnings (one tile is affected)                        |
+| ----------------------------------- | ------------------------------------------------------ |
+| JSON doesn't match the schema       | Unknown widget type or data source                     |
+| Two widgets share an id             | Query for a slot the type doesn't have                 |
+| One breakpoint lists a widget twice | Data source shape the slot doesn't accept              |
+| A variable is declared wrongly      | Required slot empty, or more queries than `max`        |
+| A version older than the current    | `options` fail the type's `optionsSchema`              |
+|                                     | Widget missing from `lg`, or layout for no widget      |
+|                                     | `$var` names an undeclared variable or a part it lacks |
 
-`createDashboard(title?)` returns an empty v1 dashboard.
+A wrong variable declaration is a bad or repeated name, a default of the wrong type, a select
+without valid options, or more than 50 variables. The `$var` warnings need no registries.
+`validateDashboard` checks the current version only: given a version 1 dashboard, its error says
+to use `loadDashboard`, which upgrades first.
+
+`createDashboard(title?)` returns an empty dashboard of the current version, with no
+`variables` key.
 
 ## Migrations (`migrations.ts`)
 
@@ -196,18 +239,21 @@ interface Migration {
   a dashboard newer than this tileloom.
 - `loadDashboard(input, options)` migrates and validates in one call and reports version
   problems as errors. This is what most apps call on load.
-- `MIGRATIONS` is empty while the format is at version 1.
+- `MIGRATIONS` has one step, from version 1 to 2. Version 2 added `variables` and `$var` and
+  changed nothing else, so the step returns the dashboard as it is and only the version changes.
 
 ## Running a query (`query.ts`)
 
 ```ts
-executeQuery({ source, params?, context?, signal?, validate? }): Promise<ShapedResult>
+executeQuery({ source, params?, context?, variables?, signal?, validate? }): Promise<ShapedResult>
 ```
 
-It resolves bindings, validates params against `paramsSchema` (schema defaults apply), calls
+It resolves context and variable bindings, validates params against `paramsSchema` (schema defaults apply), calls
 `query` with the signal and context, and tags the result with its shape. Errors:
 
-- `MissingContextError` (`missing: string[]`): a binding has no value and no default.
+- `MissingContextError` (`missing: string[]`): a context binding has no value and no default.
+- `MissingVariableError` (`missing: string[]`): the same for a variable binding. When both
+  kinds are missing, `MissingContextError` is the one thrown.
 - `InvalidParamsError` (`dataSourceId`, `issues`): params fail the schema.
 - `InvalidResultError` (`dataSourceId`, `issues`): only with `validate: true`.
 - Anything the data source throws passes through unchanged.

@@ -70,7 +70,7 @@ Worked through top to bottom. Each finished item ships in its own release.
       layout placement, context bindings (OpenSSF Scorecard counts these as fuzzing)
 - [x] Attach the packed tarballs to each GitHub Release with SLSA build provenance
       (`actions/attest-build-provenance`), so Scorecard's Signed-Releases check passes
-- [ ] Dashboard variables in core ([decisions 32, 33, 36](docs/decisions.md)): a `variables`
+- [x] Dashboard variables in core ([decisions 32, 33, 36](docs/decisions.md)): a `variables`
       list in the dashboard JSON (text, number, select, date range), the `{ "$var": name }`
       binding resolved apart from `$ctx`, and schema version 2 with a migration from 1
 - [ ] Filter bar above the grid that sets variables, with `initialVariables` and

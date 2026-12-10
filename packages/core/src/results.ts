@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { nonEmpty } from './checks';
 
 /**
  * The three shapes a data source can return. Widgets declare which shapes each of their input
@@ -73,7 +74,7 @@ const scalarSchema = z.object({
 });
 
 const columnSchema = z.object({
-  key: z.string().check(z.minLength(1)),
+  key: nonEmpty,
   label: z.optional(z.string()),
   type: z.enum(['string', 'number', 'date', 'boolean']),
 });
@@ -92,7 +93,7 @@ const seriesSchema = z.object({
   }),
   series: z.array(
     z.object({
-      key: z.string().check(z.minLength(1)),
+      key: nonEmpty,
       label: z.optional(z.string()),
       points: z.array(
         z.tuple([z.union([z.number(), z.string(), z.date()]), z.nullable(z.number())]),

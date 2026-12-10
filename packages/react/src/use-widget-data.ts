@@ -37,17 +37,18 @@ export class UnknownDataSourceError extends Error {
 
 /**
  * Runs a widget's queries on TanStack Query. Each query is cached under its data source id and
- * its params after context bindings resolve, so two widgets asking for the same thing share one
- * request, and a context change only refetches the queries that depend on it.
+ * its params after context and variable bindings resolve, so two widgets asking for the same
+ * thing share one request, and a context change only refetches the queries that depend on it.
  */
 export function useWidgetData(widget: WidgetInstance): WidgetData {
-  const { dataSources, context, refreshInterval } = useDashboardContext();
+  const { dataSources, context, variables, variableDefinitions, refreshInterval } =
+    useDashboardContext();
   // The widget's own interval wins over the dashboard's.
   const interval = widget.refreshInterval ?? refreshInterval;
 
   const plans = widget.queries.map((query) => {
     const source = dataSources.get(query.dataSourceId);
-    const resolved = resolveParams(query.params ?? {}, context);
+    const resolved = resolveParams(query.params ?? {}, context, variables);
     return { query, source, resolved };
   });
 
@@ -57,7 +58,14 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
       queryFn:
         source && resolved.ok
           ? ({ signal }: { signal: AbortSignal }) =>
-              executeQuery({ source, params: query.params, context, signal, validate: isDev })
+              executeQuery({
+                source,
+                params: query.params,
+                context,
+                variables,
+                signal,
+                validate: isDev,
+              })
           : skipToken,
       refetchInterval: interval ? Math.min(interval * 1000, MAX_TIMER_DELAY_MS) : false,
     })),
@@ -67,8 +75,15 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
     for (const result of results) void result.refetch();
   };
 
+  // Context paths first, then each variable by the label a viewer knows it by.
+  const labelOf = (name: string) =>
+    variableDefinitions?.find((variable) => variable.name === name)?.label ?? name;
+  const waiting = plans.flatMap(({ resolved }) => (resolved.ok ? [] : [resolved]));
   const missing = [
-    ...new Set(plans.flatMap(({ resolved }) => (resolved.ok ? [] : resolved.missing))),
+    ...new Set([
+      ...waiting.flatMap((result) => result.missing),
+      ...waiting.flatMap((result) => result.missingVariables.map(labelOf)),
+    ]),
   ];
   if (missing.length > 0) return { status: 'waiting', missing, refetch };
 

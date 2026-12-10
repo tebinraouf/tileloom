@@ -55,7 +55,7 @@ const topPages = defineDataSource({
 });
 
 const dashboard: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Bar charts',
   layout: {
     lg: [

@@ -14,7 +14,7 @@ const kpi = defineWidgetType({
   component: () => <p>kpi</p>,
 });
 
-const sales: DashboardJson = { version: 1, title: 'Sales', layout: { lg: [] }, widgets: [] };
+const sales: DashboardJson = { version: 2, title: 'Sales', layout: { lg: [] }, widgets: [] };
 
 function renderEditor(dashboard: DashboardJson = sales, props: Partial<DashboardProps> = {}) {
   const onChange = vi.fn();
@@ -50,7 +50,7 @@ describe('the dashboard settings dialog', () => {
 
   it('is there without widget types or a title', async () => {
     const { user } = renderEditor(
-      { version: 1, layout: { lg: [] }, widgets: [] },
+      { version: 2, layout: { lg: [] }, widgets: [] },
       { widgetTypes: [] },
     );
     expect(screen.queryByRole('button', { name: 'Add widget' })).not.toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('the dashboard settings dialog', () => {
     await user.selectOptions(dialog.getByLabelText('Auto-refresh'), 'Off');
     await user.click(dialog.getByRole('button', { name: 'Save' }));
     const draft = onChange.mock.lastCall![0] as DashboardJson;
-    expect(draft).toEqual({ version: 1, layout: { lg: [] }, widgets: [], appMeta: 1 });
+    expect(draft).toEqual({ version: 2, layout: { lg: [] }, widgets: [], appMeta: 1 });
     expect(Object.keys(draft)).not.toContain('title');
     expect(Object.keys(draft)).not.toContain('refreshInterval');
   });

@@ -12,10 +12,11 @@ export interface Migration {
 }
 
 /**
- * Built-in migrations, one per version step. Version 1 is the first schema, so this is empty.
- * When the schema changes, bump CURRENT_DASHBOARD_VERSION and add `{ from: 1, migrate }` here.
+ * Built-in migrations, one per version step. Version 2 added `variables` and the `$var` binding
+ * and changed nothing that version 1 already had, so its step returns the dashboard as it is.
+ * When the schema changes, bump CURRENT_DASHBOARD_VERSION and add `{ from: 2, migrate }` here.
  */
-export const MIGRATIONS: readonly Migration[] = [];
+export const MIGRATIONS: readonly Migration[] = [{ from: 1, migrate: (dashboard) => dashboard }];
 
 export class DashboardVersionError extends Error {
   constructor(message: string) {

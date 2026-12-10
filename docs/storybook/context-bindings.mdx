@@ -51,6 +51,15 @@ value to use when the page doesn't provide one.
 - Bindings work on top-level params. A `$ctx` object nested inside an array or object is saved as
   it is.
 
+## Context or a variable?
+
+Context is what your page knows: the tenant, the customer being viewed, the signed-in user. A
+[dashboard variable](?path=/docs/guides-dashboard-variables--docs) is an input the dashboard
+declares for its viewers, such as a region or a date range, and a param reads it with `$var`.
+The two are looked up in separate places. `$ctx` never reads a variable and `$var` never reads
+context, even when they share a name, so a saved dashboard can't replace a value your page
+passes in.
+
 ## Binding in the wizard
 
 Pass `contextSchema` to let people choose bindings in the add-widget wizard. For each param, the

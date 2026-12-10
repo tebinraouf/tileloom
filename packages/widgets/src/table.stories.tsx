@@ -45,7 +45,7 @@ const team = defineDataSource({
 });
 
 const dashboard: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Tables',
   layout: {
     lg: [

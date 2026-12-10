@@ -38,7 +38,7 @@ const events = defineDataSource({
 });
 
 const dashboard: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Lists',
   layout: {
     lg: [

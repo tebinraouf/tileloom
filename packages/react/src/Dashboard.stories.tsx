@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import * as z from 'zod';
-import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import {
+  bind,
+  bindVariable,
+  defineDataSource,
+  type Dashboard as DashboardJson,
+} from '@tileloom/core';
 import preview from '../../../.storybook/preview';
 import { Dashboard } from './Dashboard';
 import { defineWidgetType, type WidgetProps } from './widget-type';
@@ -106,7 +111,7 @@ const rowsType = defineWidgetType({
 });
 
 const dashboard: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Sales overview',
   layout: {
     lg: [
@@ -168,7 +173,70 @@ export const MissingContext = meta.story({
 });
 
 export const Empty = meta.story({
-  args: { dashboard: { version: 1, layout: { lg: [] }, widgets: [] } },
+  args: { dashboard: { version: 2, layout: { lg: [] }, widgets: [] } },
+});
+
+/**
+ * Params bound to dashboard variables with `$var`. There is no filter bar yet, so each variable
+ * has its declared default: the first tile loads the EU figure, and the second waits because
+ * its variable has no default.
+ */
+export const Variables = meta.story({
+  args: {
+    context: {},
+    dashboard: {
+      version: 2,
+      title: 'Variables',
+      variables: [
+        {
+          name: 'region',
+          type: 'select',
+          label: 'Region',
+          default: 'eu',
+          options: [
+            { value: 'eu', label: 'Europe' },
+            { value: 'us', label: 'United States' },
+          ],
+        },
+        {
+          name: 'compareRegion',
+          type: 'select',
+          label: 'Region to compare',
+          options: [{ value: 'eu' }, { value: 'us' }],
+        },
+      ],
+      layout: {
+        lg: [
+          { i: 'revenue', x: 0, y: 0, w: 4, h: 3 },
+          { i: 'compare', x: 4, y: 0, w: 4, h: 3 },
+        ],
+      },
+      widgets: [
+        {
+          id: 'revenue',
+          type: 'number',
+          title: 'Revenue (Region variable)',
+          options: { prefix: '$' },
+          queries: [
+            { slot: 'value', dataSourceId: 'revenue', params: { region: bindVariable('region') } },
+          ],
+        },
+        {
+          id: 'compare',
+          type: 'number',
+          title: 'Revenue (no value yet)',
+          options: { prefix: '$' },
+          queries: [
+            {
+              slot: 'value',
+              dataSourceId: 'revenue',
+              params: { region: bindVariable('compareRegion') },
+            },
+          ],
+        },
+      ],
+    },
+  },
 });
 
 const pending = defineDataSource({
@@ -201,7 +269,7 @@ export const TileStates = meta.story({
     dataSources: [revenue, pending, failing, empty],
     context: {},
     dashboard: {
-      version: 1,
+      version: 2,
       title: 'Tile states',
       layout: {
         lg: [

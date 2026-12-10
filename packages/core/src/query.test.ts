@@ -1,8 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
-import { bind } from './bindings';
+import { bind, bindVariable } from './bindings';
 import { defineDataSource } from './data-sources';
-import { executeQuery, InvalidParamsError, InvalidResultError, MissingContextError } from './query';
+import {
+  executeQuery,
+  InvalidParamsError,
+  InvalidResultError,
+  MissingContextError,
+  MissingVariableError,
+} from './query';
 
 const orders = defineDataSource({
   id: 'orders',
@@ -51,6 +57,42 @@ describe('executeQuery', () => {
     });
     await expect(run).rejects.toThrow(MissingContextError);
     await expect(run).rejects.toMatchObject({ missing: ['customerId', 'range.days'] });
+  });
+
+  it('resolves variable bindings from the variables it is given', async () => {
+    const result = await executeQuery({
+      source: orders,
+      params: { customerId: bind('customerId'), days: bindVariable('days') },
+      context: { customerId: 'c-1', days: 1 },
+      variables: { days: 7, customerId: 'not this' },
+    });
+    expect(result).toEqual({ shape: 'scalar', data: { value: 7, label: 'c-1' } });
+  });
+
+  it('throws MissingVariableError naming each variable without a value', async () => {
+    const run = executeQuery({
+      source: orders,
+      params: { customerId: bindVariable('customer'), days: bindVariable('period.from') },
+      context: { customer: 'c-1' },
+    });
+    await expect(run).rejects.toThrow(MissingVariableError);
+    await expect(run).rejects.toMatchObject({
+      name: 'MissingVariableError',
+      message: 'Waiting for variables: customer, period.',
+      missing: ['customer', 'period'],
+    });
+  });
+
+  it('throws MissingContextError when context and variables are both missing', async () => {
+    const run = executeQuery({
+      source: orders,
+      params: { customerId: bind('customerId'), days: bindVariable('days') },
+    });
+    await expect(run).rejects.toThrow(MissingContextError);
+    await expect(run).rejects.toMatchObject({
+      message: 'Waiting for context: customerId.',
+      missing: ['customerId'],
+    });
   });
 
   it('throws InvalidParamsError with readable issues', async () => {

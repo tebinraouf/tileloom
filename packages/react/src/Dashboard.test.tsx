@@ -3,7 +3,12 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import * as z from 'zod';
-import { bind, defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import {
+  bind,
+  bindVariable,
+  defineDataSource,
+  type Dashboard as DashboardJson,
+} from '@tileloom/core';
 import { Dashboard } from './Dashboard';
 import { defaultLabels, type Labels } from './labels';
 import { defineWidgetType, type WidgetProps } from './widget-type';
@@ -156,6 +161,91 @@ describe('<Dashboard> in view mode', () => {
     );
     expect(screen.getByText(/settings aren't valid/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
+  });
+
+  it('fills a $var param from the default of the variable', async () => {
+    const query = vi.fn(async ({ storeId }: { storeId: string }) => ({ value: storeId }));
+    const store = defineDataSource({
+      id: 'store',
+      name: 'Store',
+      returns: 'scalar',
+      paramsSchema: z.object({ storeId: z.string(), from: z.string() }),
+      query,
+    });
+    renderDashboard(
+      {
+        ...dashboardWith([
+          {
+            id: 'w1',
+            type: 'kpi',
+            queries: [
+              {
+                slot: 'primary',
+                dataSourceId: 'store',
+                params: { storeId: bindVariable('store'), from: bindVariable('period.from') },
+              },
+            ],
+          },
+        ]),
+        version: 2,
+        variables: [
+          { name: 'store', type: 'select', options: [{ value: 'north' }], default: 'north' },
+          { name: 'period', type: 'dateRange', default: { from: '2026-11-01', to: '2026-11-30' } },
+        ],
+      },
+      // A context key with the same name is not what $var reads.
+      { dataSources: [store], context: { store: 'from context' } },
+    );
+    expect(await screen.findByText('$north')).toBeInTheDocument();
+    expect(query).toHaveBeenCalledWith(
+      { storeId: 'north', from: '2026-11-01' },
+      expect.objectContaining({ context: { store: 'from context' } }),
+    );
+  });
+
+  it('says which context keys and variables a tile is waiting for, by label', () => {
+    renderDashboard({
+      ...dashboardWith([
+        {
+          id: 'w1',
+          type: 'kpi',
+          queries: [
+            {
+              slot: 'primary',
+              dataSourceId: 'revenue',
+              params: {
+                storeId: bind('storeId'),
+                region: bindVariable('region'),
+                from: bindVariable('period.from'),
+                to: bindVariable('period.to'),
+                other: bindVariable('undeclared'),
+              },
+            },
+          ],
+        },
+      ]),
+      version: 2,
+      variables: [
+        { name: 'region', type: 'select', label: 'Region', options: [{ value: 'north' }] },
+        { name: 'period', type: 'dateRange' },
+      ],
+    });
+    expect(screen.getByText('Waiting for storeId, Region, period, undeclared')).toBeInTheDocument();
+  });
+
+  it('loads a version 1 dashboard whose param looks like a variable binding, and waits', () => {
+    renderDashboard(
+      dashboardWith([
+        {
+          id: 'w1',
+          type: 'kpi',
+          queries: [
+            { slot: 'primary', dataSourceId: 'revenue', params: { storeId: { $var: 'x' } } },
+          ],
+        },
+      ]),
+    );
+    expect(screen.getByText('Waiting for x')).toBeInTheDocument();
   });
 
   it('lists the errors of a dashboard that cannot render', () => {

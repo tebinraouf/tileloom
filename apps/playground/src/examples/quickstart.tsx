@@ -53,7 +53,7 @@ const orders = defineDataSource({
 // 2. A starting dashboard. `bind('customerId')` reads the value from the page's context,
 //    so one saved dashboard works for every customer.
 const starter: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Customer overview',
   layout: {
     lg: [

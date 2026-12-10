@@ -51,7 +51,7 @@ function dashboardFor(state: State): DashboardJson {
     return item;
   });
   return {
-    version: 1,
+    version: 2,
     title: `Every widget, ${state}`,
     layout: { lg: layout },
     widgets: widgets.map((widget) => ({

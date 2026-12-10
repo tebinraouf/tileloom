@@ -41,10 +41,10 @@ changes warning.
 It returns `{ ok: true, dashboard, warnings }` or `{ ok: false, errors, warnings }`, with each
 issue's `path` pointing at the problem.
 
-- **Errors** mean the dashboard can't render: the JSON doesn't match the format, or two widgets
-  share an id.
-- **Warnings** affect one tile: an unknown widget type or data source, a missing required input,
-  or options that no longer fit the widget's schema. The dashboard still renders, and that tile
+- **Errors** mean the dashboard can't render: the JSON doesn't match the format, two widgets
+  share an id, or a variable is declared wrongly.
+- **Warnings** affect one tile: an unknown widget type, data source or variable, a missing
+  required input, or options that no longer fit the widget's schema. The dashboard still renders, and that tile
   explains what's wrong. Treat `warnings.length > 0` as a failure if you want to be strict.
 
 Fields tileloom doesn't know are kept, at the top level and on widgets, so you can store your own
@@ -52,9 +52,27 @@ metadata alongside.
 
 ## Versions and migrations
 
-The format is at version 1. When a release changes it, the version goes up and tileloom adds a
+The format is at version 2. When a release changes it, the version goes up and tileloom adds a
 migration from the previous version, so `loadDashboard` keeps reading what you saved before. You
 don't need to write migrations for tileloom's own changes.
+
+Version 2 added [dashboard variables](?path=/docs/guides-dashboard-variables--docs) and the
+`$var` binding. Its migration changes nothing in a version 1 dashboard except the version
+number, so what you have stored loads and renders as before, and is saved back as version 2.
+Two things to know when upgrading:
+
+- A version 1 param that was exactly `{ "$var": "name" }` (with or without `default`) used to be
+  sent to the data source as that object. It is now a variable binding. The dashboard loads with
+  an "Unknown variable" warning and that tile waits, or uses the binding's `default`.
+- If your app stored its own top-level field called `variables`, it is now checked as a list of
+  variable declarations, and the dashboard fails to load when it doesn't fit.
+
+A release that only knows version 1 refuses a version 2 dashboard and asks for an upgrade, so
+it never reads `$var` as a literal. Upgrade every app that reads your stored dashboards before
+one of them starts saving.
+
+`validateDashboard` checks the current version only. Given a version 1 dashboard it returns an
+error that points to `loadDashboard`, which upgrades first.
 
 `migrateDashboard(input, { migrations, targetVersion })` runs migrations one version at a time on
 a copy. It throws `DashboardVersionError` for a missing or invalid version, a missing step, or a

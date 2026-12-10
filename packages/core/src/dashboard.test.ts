@@ -33,7 +33,7 @@ const dataSources = createDataSourceRegistry([orders, revenue]);
 
 function dashboard(overrides: Partial<Dashboard> = {}): Dashboard {
   return {
-    version: 1,
+    version: 2,
     title: 'Sales',
     layout: { lg: [{ i: 'w1', x: 0, y: 0, w: 6, h: 4 }] },
     widgets: [
@@ -60,7 +60,7 @@ describe('validateDashboard: structure', () => {
   it('accepts a minimal dashboard', () => {
     expect(validateDashboard(createDashboard()).ok).toBe(true);
     expect(createDashboard('Ops')).toEqual({
-      version: 1,
+      version: 2,
       title: 'Ops',
       layout: { lg: [] },
       widgets: [],
@@ -104,7 +104,7 @@ describe('validateDashboard: structure', () => {
     if (!result.ok) expect(result.errors.map((e) => e.path)).toEqual(['refreshInterval']);
   });
 
-  it.each([null, [], 'x', { version: 2, layout: { lg: [] }, widgets: [] }])(
+  it.each([null, [], 'x', { version: 3, layout: { lg: [] }, widgets: [] }])(
     'rejects %j',
     (input) => {
       expect(validateDashboard(input).ok).toBe(false);

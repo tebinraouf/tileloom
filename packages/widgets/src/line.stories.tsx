@@ -54,7 +54,7 @@ const revenue = defineDataSource({
 });
 
 const dashboard: DashboardJson = {
-  version: 1,
+  version: 2,
   title: 'Line charts',
   layout: {
     lg: [
