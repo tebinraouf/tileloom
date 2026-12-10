@@ -11,42 +11,68 @@ import { chromium } from 'playwright';
 const MONEY = /\$[\d,]+\.\d\d/;
 const DAMAGED = '{not json';
 
-/** Polls until `check` returns something truthy, and fails with `what` when it never does. */
+/**
+ * Polls until `check` returns something truthy, and fails with `what` when it never does. `what`
+ * can be a function, for text that is only known at the end.
+ */
 async function until(check, what, timeout = 15_000) {
   const end = Date.now() + timeout;
   for (;;) {
     const value = await check();
     if (value) return value;
-    if (Date.now() > end) assert.fail(`Waited ${timeout / 1000} s for this: ${what}`);
+    if (Date.now() > end) {
+      assert.fail(
+        `Waited ${timeout / 1000} s for this: ${typeof what === 'function' ? what() : what}`,
+      );
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }
 
+const sent = (request) => `${request.method()} ${request.url()}`;
+
 /**
  * Collects everything that counts as a problem on a page: console errors and warnings (React
  * reports a hydration mismatch this way), uncaught errors, requests that failed and responses
- * from 400 up.
+ * from 400 up. Each is recorded with the step it happened in, which `step()` returns. `open`
+ * holds the requests that have neither finished nor failed yet.
  */
-function watch(page) {
+function watch(page, step) {
   const problems = [];
   const responses = [];
+  const open = new Set();
+  const problem = (what) => problems.push(`${what} during "${step()}"`);
   page.on('console', (message) => {
     if (['error', 'warning'].includes(message.type())) {
-      problems.push(`console ${message.type()}: ${message.text()}`);
+      problem(`console ${message.type()}: ${message.text()}`);
     }
   });
-  page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
-  page.on('requestfailed', (request) =>
-    problems.push(`request failed: ${request.method()} ${request.url()}`),
-  );
+  page.on('pageerror', (error) => problem(`page error: ${error.message}`));
+  page.on('request', (request) => open.add(request));
+  page.on('requestfinished', (request) => open.delete(request));
+  page.on('requestfailed', (request) => {
+    open.delete(request);
+    problem(`request failed: ${sent(request)} (${request.failure()?.errorText})`);
+  });
   page.on('response', (response) => {
     responses.push(response);
-    if (response.status() >= 400) {
-      problems.push(`${response.status()}: ${response.request().method()} ${response.url()}`);
-    }
+    if (response.status() >= 400) problem(`${response.status()}: ${sent(response.request())}`);
   });
-  return { problems, responses };
+  return { problems, responses, open };
 }
+
+/**
+ * Waits until none of the page's requests is still open. Call it before every navigation the
+ * test makes: the browser cancels what is open when it navigates, and a cancelled request
+ * counts as a problem. `before` names the navigation, for the failure text.
+ */
+const quiet = (open, before) =>
+  until(
+    () => open.size === 0,
+    () =>
+      `the page's requests to finish before ${before}. Still open: ` +
+      [...open].map(sent).join(', '),
+  );
 
 const tile = (page, name) => page.getByRole('article', { name, exact: true });
 const text = (locator) => locator.innerText();
@@ -117,7 +143,7 @@ const getAsWritten = (url, pathname) =>
 
 const savedTitle = async (file) => JSON.parse(await readFile(file, 'utf8')).title;
 
-async function manager({ page, url, step, responses, dashboardFile }) {
+async function manager({ page, url, step, responses, open, dashboardFile }) {
   step('the starter dashboard opens');
   await dashboardShown(page, 'Store overview');
   await page.getByText('Signed in as Demo Manager').waitFor();
@@ -186,14 +212,24 @@ async function manager({ page, url, step, responses, dashboardFile }) {
   await dialog.getByLabel('Title').fill('Smoke test');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
-  await Promise.all([
+  const [saved] = await Promise.all([
     page.waitForResponse(
       (r) =>
         r.status() === 204 && r.request().method() === 'PUT' && r.url().endsWith('/api/dashboard'),
     ),
     save.click(),
   ]);
+  // An answer is not the end of a request: the browser reports that separately, a moment later.
+  // `saved.finished()` would say when, but it never settles for a request that fails.
+  await until(() => !open.has(saved.request()), 'the save request to finish');
+  const failure = saved.request().failure();
+  assert.equal(
+    failure,
+    null,
+    `The save was answered 204 but the request then failed: ${failure?.errorText}`,
+  );
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+  await quiet(open, 'the reload');
   await page.reload();
   await dashboardShown(page, 'Smoke test');
   await dataShown(page);
@@ -375,8 +411,10 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
       }
       const server = await start(pass.env);
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      const { problems, responses } = watch(page);
       let current = 'start';
+      const { problems, responses, open } = watch(page, () => current);
+      // Set when the failure text already lists `problems`, so they aren't printed twice.
+      let listed = false;
       try {
         // First prove the detector works: a warning made on purpose has to be caught.
         await page.goto('about:blank');
@@ -390,16 +428,24 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
           url: server.url,
           dashboardFile,
           responses,
+          open,
           step: (name) => (current = name),
         });
         current = 'the browser reported nothing';
-        assert.deepEqual(problems, []);
+        if (problems.length > 0) {
+          listed = true;
+          assert.fail(
+            `The page reported ${problems.length} ${problems.length === 1 ? 'problem' : 'problems'} ` +
+              '(a failed request, a console error or warning, an uncaught error, or a response ' +
+              `of 400 or more):\n${problems.join('\n')}`,
+          );
+        }
       } catch (error) {
         await page.screenshot({ path: screenshot, fullPage: true }).catch(() => {});
         throw new Error(
           [
             `Pass "${pass.name}", step "${current}": ${error.message}`,
-            `Browser messages:\n${problems.join('\n') || '(none)'}`,
+            ...(listed ? [] : [`Browser messages:\n${problems.join('\n') || '(none)'}`]),
             `Server output, last lines:\n${server.output() || '(none)'}`,
             `Screenshot: ${screenshot}`,
           ].join('\n\n'),
