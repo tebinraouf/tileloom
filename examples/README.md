@@ -1,0 +1,42 @@
+# Examples
+
+Each folder here is a complete app that uses tileloom the way a real one would: a server, a
+signed-in user and a saved dashboard. They are all the same dashboard, a made-up coffee-shop
+chain, so you can compare how each framework does it. An example installs tileloom from npm and
+isn't part of this repository's pnpm workspace, so you can copy one folder and run it by itself.
+
+- [`vite`](vite/): a Vite single-page app with a small Node server.
+  `npx degit tebinraouf/tileloom/examples/vite my-dashboard`
+
+Next.js, TanStack Start and React Router examples are on the [roadmap](../ROADMAP.md).
+
+## For contributors
+
+A folder under `examples/` is an example when it has a `package.json` and its name doesn't start
+with `.` or `_`. Every example keeps to this contract:
+
+1. It has a `README.md` and `"private": true`.
+2. It has a `build` script, which also type-checks, and a `start` script, which serves the built
+   app.
+3. `start` reads four environment variables: `PORT` and `HOST`, `DASHBOARD_FILE` (where the
+   dashboard is saved) and `DEMO_USER` (`manager` or `viewer`).
+4. It depends on each `@tileloom/*` package it uses with a range written `>=A.B.C <1`, the same
+   for each, where A.B.C is no newer than the version in `packages/`. Raise A.B.C in the change
+   that starts using a newer API. No `workspace:`, `file:` or `link:` dependencies, and no
+   committed lockfile.
+5. Its `shared/` folder is the same, byte for byte, as every other example's. Change a file
+   there and you copy the change to each example.
+6. It serves the shared dashboard, so `scripts/examples/smoke.mjs` passes.
+
+Two commands check this:
+
+```sh
+pnpm check:examples                  # points 1, 2, 4 and 5, by reading files; part of pnpm verify
+pnpm build && pnpm test:examples     # installs, builds and drives each example in a browser
+```
+
+`pnpm test:examples` packs the three packages from your working tree, copies each example to a
+temporary folder, installs the tarballs there with npm, runs `npm audit` and `npm run build`,
+then starts the app and runs the smoke test in Chromium. It needs a browser for Playwright:
+`pnpm exec playwright install chromium`. Pass names to test only some
+(`pnpm test:examples vite`), and `--keep` to keep the temporary folder. CI runs it on every push.

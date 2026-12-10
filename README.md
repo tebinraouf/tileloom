@@ -443,6 +443,9 @@ show each state.
 ## Documentation
 
 - [Website with live demos](https://tebinraouf.github.io/tileloom/)
+- [Example apps](examples/): `examples/vite` is a Vite single-page app with a small Node server.
+  Copy it with `npx degit tebinraouf/tileloom/examples/vite my-dashboard`. Next.js, TanStack
+  Start and React Router examples are on the [roadmap](ROADMAP.md).
 - [Storybook](https://tebinraouf.github.io/tileloom/storybook/)
 - [Roadmap](ROADMAP.md)
 - [Design decisions](docs/decisions.md)

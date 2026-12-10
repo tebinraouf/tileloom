@@ -19,6 +19,7 @@ CI runs these checks. `pnpm verify` runs all of them in order and stops at the f
 ```sh
 pnpm format:check
 pnpm check:readme
+pnpm check:examples
 pnpm lint
 pnpm build
 pnpm typecheck
@@ -29,6 +30,10 @@ pnpm size
 `pnpm check:readme` fails if the README's quickstart no longer matches
 `apps/playground/src/examples/quickstart.tsx`, which the typecheck compiles. Change the example,
 then run `pnpm check:readme --write` to copy it into the README.
+
+`pnpm check:examples` fails if an app under `examples/` breaks the contract in
+[examples/README.md](examples/README.md): for example, its `shared/` folder differs from
+another example's, or it has a lockfile.
 
 `pnpm size` fails if a package goes over its budget in `.size-limit.json`. If an increase is
 justified, raise the limit in the same PR and explain why in the description.
@@ -42,6 +47,21 @@ CI fails if coverage drops below the thresholds in `vitest.config.ts`.
 `packages/core/src/properties.test.ts` holds property-based tests: [fast-check](https://fast-check.dev)
 generates the inputs, including malformed dashboard JSON. When one fails it prints a seed and a
 shrunk counterexample; pass the seed to `fc.assert(..., { seed })` to replay it.
+
+## Examples
+
+The apps under `examples/` sit outside the pnpm workspace and use npm, so that a copy of one
+folder works by itself. Don't add them to `pnpm-workspace.yaml` or commit a lockfile for them.
+To build and test them against your working tree:
+
+```sh
+pnpm build
+pnpm test:examples
+```
+
+This needs a Chromium for Playwright (`pnpm exec playwright install chromium`) and access to the
+npm registry. It isn't part of `pnpm verify`, because it installs each example and drives it in
+a browser; CI runs it on every push. A change that touches only `examples/` needs no changeset.
 
 ## Changesets and the changelog
 

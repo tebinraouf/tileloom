@@ -793,3 +793,63 @@ Decided on 2026-12-10, while building the first step of decision 89.
 - Left for the second step of decision 89: data fetched on the server. Until then a tile shows
   "Loading" for the pre-measure commit even when the `queryClient` passed in already has its
   data.
+
+## Example apps
+
+Decided on 2026-12-10, while building `examples/vite`, the first of the four examples in
+decision 87. The next three reuse all of this.
+
+101. Everything in an example that isn't about its framework lives in a `shared/` folder: the
+     catalog and schemas, the starter dashboard, the made-up user, the sample data, the
+     JSON-file store, and what each endpoint does, as plain functions that take a user and
+     unchecked input and return a status and a body. The folder is a copy in every example,
+     identical byte for byte, not a package or a symlink, because decision 90 wants one folder
+     to be a working app after `degit`. `pnpm check:examples` compares the copies and fails on
+     a difference. A framework then writes only transport around those functions, so the input
+     checks people will copy are written once. The page, the browser-side data sources and the
+     action aren't shared yet; the Next.js example decides whether they should be.
+102. Examples use npm and have no lockfile. Each depends on tileloom with the range
+     `>=A.B.C <1`, which gives a fresh copy the newest 0.x. `^0.8.2` would keep a reader on
+     0.8.x after 0.9.0 ships, while the example on main has moved on. A.B.C is the oldest
+     version the example's code runs on and is raised in the change that needs a newer API.
+     A committed lockfile would pin readers to the tileloom of the day it was written. Other
+     direct dependencies are pinned exactly, and the weekly agent of decision 95 moves the pins.
+103. CI tests an example against the packages from the same commit without committing anything
+     that would break a copy. `scripts/examples/test.mjs` packs the three packages with
+     `pnpm pack`, copies the example to a temporary folder, and in the copy's `package.json`
+     points each `@tileloom/*` dependency at its tarball, with npm `overrides` so the
+     `@tileloom/core` that `@tileloom/react` depends on comes from the tarball too. After
+     `npm install` it checks that each package is installed once, at this commit's version,
+     then runs `npm audit` and `npm run build`. The folder in `examples/` is never changed.
+104. One browser smoke test covers every example, and it lives at the repo root
+     (`scripts/examples/smoke.mjs`), not in the examples. All four are the same dashboard, so
+     one test can't drift, a copied example carries no Playwright, and the next example needs
+     no test code. It runs the production build as a manager, as a viewer and with a damaged
+     saved file, fails on any console error or warning, page error, failed request or response
+     from 400 up, sends the server bad requests by hand, and runs two fast-check properties
+     against the endpoints. Playwright is pinned to 1.63.0 in the root devDependencies.
+105. An example is a folder under `examples/` with a `package.json`. Its contract: a
+     `README.md`, `"private": true`, a `build` script that also type-checks, and a `start`
+     script that serves the built app and reads `PORT`, `HOST`, `DASHBOARD_FILE` and
+     `DEMO_USER`. The smoke test needs nothing else from it, and a new folder is picked up
+     without a change to CI. `examples/README.md` has the full list.
+106. The Vite example's server is `node:http` with no framework, written in TypeScript that
+     Node runs itself (type stripping, on by default from Node 22.18). There is no server
+     dependency, no `tsx` and no server build step, and nothing stands between the reader and
+     the request handling they need to understand. The cost is `engines.node >=22.18` and
+     erasable syntax only, which the example's `tsconfig.json` enforces. Static files are
+     listed once at start and a request is a lookup in that list, so no file path is ever built
+     from a request.
+107. In development the example's API runs inside Vite's dev server, through a small plugin
+     that adds the handler as middleware. `npm run dev` is one process on one port, with no
+     proxy and no second command. `npm start` runs the real server on the built files, and that
+     is what CI tests.
+108. Who the user is comes from the server's environment: `DEMO_USER=viewer npm run dev`. The
+     page has no user switcher, because the thing the example has to show is that identity
+     never comes from the browser. The server works out what the user may do and checks it on
+     every request; the page only learns it from `GET /api/session` to decide what to show. On
+     a write, permission is checked before the body is read, so a viewer learns nothing about
+     the validation behind it.
+109. `pnpm verify` runs `pnpm check:examples`, which only reads files. It doesn't run
+     `pnpm test:examples`, which needs an `npm install` for each example and a browser. CI runs
+     that as its own `examples` job on every push, next to `check`.

@@ -1,0 +1,227 @@
+// Builds every app under examples/ against the packages built from this commit and drives it in
+// a browser (decisions 90 and 91). Run `pnpm build` first.
+//
+//   node scripts/examples/test.mjs           every example
+//   node scripts/examples/test.mjs vite      only the named ones
+//   node scripts/examples/test.mjs --keep    leave the temporary folder for a look afterwards
+//
+// The folder in examples/ is never changed: each example is copied to a temporary folder, and
+// only the copy's package.json is pointed at the packed tarballs.
+import { execFile, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { listExamples, workspaceVersions } from './check.mjs';
+import { smoke } from './smoke.mjs';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const args = process.argv.slice(2);
+const keep = args.includes('--keep');
+const named = args.filter((arg) => !arg.startsWith('--'));
+const NOT_COPIED = ['node_modules', 'dist', 'data', 'package-lock.json', '.env'];
+
+/** Runs a command and resolves to its output. A failure carries the output in its message. */
+async function run(command, commandArgs, cwd) {
+  try {
+    const { stdout } = await promisify(execFile)(command, commandArgs, {
+      cwd,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return stdout;
+  } catch (error) {
+    throw new Error(
+      `\`${command} ${commandArgs.join(' ')}\` failed in ${cwd}\n${error.stdout ?? ''}${error.stderr ?? ''}`,
+      { cause: error },
+    );
+  }
+}
+
+/** Packs the three packages and resolves to each tarball's path, by package name. */
+async function pack(tmp) {
+  const tarballs = path.join(tmp, 'tarballs');
+  await mkdir(tarballs);
+  const result = {};
+  for (const [name, version] of Object.entries(workspaceVersions())) {
+    const folder = path.join(root, 'packages', name.replace('@tileloom/', ''));
+    if (!existsSync(path.join(folder, 'dist'))) {
+      throw new Error('Build the packages first: pnpm build');
+    }
+    // pnpm writes real versions where package.json says `workspace:`.
+    await run('pnpm', ['pack', '--pack-destination', tarballs], folder);
+    // @tileloom/core 0.8.2 is packed as tileloom-core-0.8.2.tgz.
+    const file = path.join(tarballs, `${name.slice(1).replace('/', '-')}-${version}.tgz`);
+    if (!existsSync(file)) throw new Error(`pnpm pack didn't write ${file}`);
+    result[name] = { version, file };
+  }
+  return result;
+}
+
+/** Copies an example and points the copy at the tarballs, for every @tileloom package. */
+async function prepare(name, tmp, tarballs) {
+  const copy = path.join(tmp, name);
+  await cp(path.join(root, 'examples', name), copy, {
+    recursive: true,
+    filter: (source) => !NOT_COPIED.includes(path.basename(source)),
+  });
+  const file = path.join(copy, 'package.json');
+  const pkg = JSON.parse(await readFile(file, 'utf8'));
+  // `overrides` sends the @tileloom/core that @tileloom/react depends on to the tarball too.
+  pkg.overrides = { ...pkg.overrides };
+  for (const [dependency, tarball] of Object.entries(tarballs)) {
+    const spec = `file:${tarball.file}`;
+    if (pkg.dependencies?.[dependency]) pkg.dependencies[dependency] = spec;
+    pkg.overrides[dependency] = spec;
+  }
+  await writeFile(file, `${JSON.stringify(pkg, null, 2)}\n`);
+  return copy;
+}
+
+/** Fails unless the copy has exactly one copy of each @tileloom package, at this commit's version. */
+async function checkInstalled(copy, tarballs) {
+  const lock = JSON.parse(await readFile(path.join(copy, 'package-lock.json'), 'utf8'));
+  const installed = Object.keys(lock.packages).filter((key) =>
+    key.includes('node_modules/@tileloom/'),
+  );
+  for (const key of installed) {
+    const name = key.slice(key.lastIndexOf('@tileloom/'));
+    if (key !== `node_modules/${name}`) {
+      throw new Error(`A second copy of ${name} was installed at ${key}.`);
+    }
+  }
+  for (const [name, { version }] of Object.entries(tarballs)) {
+    const file = path.join(copy, 'node_modules', name, 'package.json');
+    const found = existsSync(file) ? JSON.parse(await readFile(file, 'utf8')).version : 'nothing';
+    if (found !== version) {
+      throw new Error(`${name} should be ${version} from this commit, but ${found} was installed.`);
+    }
+  }
+}
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.on('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+
+/** Starts the built example with `npm start` and resolves once it answers. */
+async function start(copy, dashboardFile, env) {
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  // Its own process group, so stopping it also stops the server npm started.
+  const child = spawn('npm', ['start'], {
+    cwd: copy,
+    env: {
+      ...process.env,
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      DASHBOARD_FILE: dashboardFile,
+      ...env,
+    },
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (chunk) => (output += chunk));
+  child.stderr.on('data', (chunk) => (output += chunk));
+  let running = true;
+  const exited = new Promise((resolve) =>
+    child.on('exit', () => {
+      running = false;
+      resolve();
+    }),
+  );
+  const signal = (name) => {
+    try {
+      process.kill(-child.pid, name);
+    } catch {
+      // Already gone.
+    }
+  };
+  const stop = async () => {
+    signal('SIGTERM');
+    const timer = setTimeout(() => signal('SIGKILL'), 5000);
+    await exited;
+    clearTimeout(timer);
+  };
+  const lastLines = () => output.trimEnd().split('\n').slice(-40).join('\n');
+
+  for (let waited = 0; waited < 30_000 && running; waited += 200) {
+    try {
+      if ((await fetch(`${url}/api/session`)).ok) return { url, stop, output: lastLines };
+    } catch {
+      // Not listening yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  await stop();
+  throw new Error(`\`npm start\` didn't answer on ${url}/api/session.\n${lastLines()}`);
+}
+
+async function testExample(name, tmp, tarballs) {
+  const log = (step) => console.log(`${name} › ${step}`);
+  let step = 'copy';
+  try {
+    const copy = await prepare(name, tmp, tarballs);
+    log((step = 'install'));
+    await run('npm', ['install', '--no-fund', '--no-audit'], copy);
+    await checkInstalled(copy, tarballs);
+    log((step = 'audit'));
+    await run('npm', ['audit'], copy);
+    log((step = 'build'));
+    await run('npm', ['run', 'build'], copy);
+    step = 'smoke';
+    const dashboardFile = path.join(tmp, `${name}-data`, 'dashboard.json');
+    await smoke({
+      start: (env) => start(copy, dashboardFile, env),
+      log: (pass) => log(`smoke: ${pass}`),
+      dashboardFile,
+      screenshot: path.join(tmp, `${name}-failure.png`),
+    });
+    return true;
+  } catch (error) {
+    console.error(`\n${name} › ${step} failed\n${error.stack ?? error}\n`);
+    return false;
+  }
+}
+
+async function main() {
+  const all = listExamples();
+  const unknown = named.filter((name) => !all.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(`No such example: ${unknown.join(', ')}. There are: ${all.join(', ')}`);
+  }
+  const examples = named.length > 0 ? named : all;
+  const tmp = await mkdtemp(path.join(tmpdir(), 'tileloom-examples-'));
+  const failed = [];
+  try {
+    console.log('packages › pack');
+    const tarballs = await pack(tmp);
+    for (const name of examples) {
+      if (!(await testExample(name, tmp, tarballs))) failed.push(name);
+    }
+  } finally {
+    // After a failure the folder stays, because it holds the screenshot.
+    if (keep || failed.length > 0) console.log(`Left for a look: ${tmp}`);
+    else await rm(tmp, { recursive: true, force: true });
+  }
+  if (failed.length > 0) {
+    console.error(
+      `examples: ${failed.length} failed (${failed.join(', ')}), ${examples.length - failed.length} passed`,
+    );
+    process.exit(1);
+  }
+  console.log(`examples: ${examples.length} passed`);
+}
+
+await main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

@@ -81,7 +81,7 @@ Adoption comes first (decisions 87 to 98):
 - [x] Render a dashboard on the server without an error, a warning or a hydration mismatch, on
       React 18 and 19: tile frames and loading states from the server, data in the browser. A
       test renders `<Dashboard>` with `renderToString` and hydrates it (decision 89)
-- [ ] `examples/vite`: the shared example dashboard as a Vite single-page app with a small
+- [x] `examples/vite`: the shared example dashboard as a Vite single-page app with a small
       server, plus the CI job that builds every folder under `examples/` against the packages
       from the same commit and runs its browser smoke test (decisions 90, 91)
 - [ ] `examples/next`: the same dashboard on the Next.js App Router. Data sources call route

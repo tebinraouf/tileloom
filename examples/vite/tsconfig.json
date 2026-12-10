@@ -1,0 +1,21 @@
+{
+  // One config for the page, the server and the shared files, to keep the example small. A
+  // larger app would split it, so server files can't see DOM types and the page can't see Node's.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    // Node runs server/ and shared/ by stripping the types, so only syntax that can be erased.
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src", "server", "shared", "vite.config.ts"]
+}

@@ -28,6 +28,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm check:readme
+      - run: pnpm check:examples
       - run: pnpm audit
       - run: pnpm lint
       - run: pnpm build
@@ -35,6 +36,24 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm check:package
       - run: pnpm size
+
+  examples:
+    # Builds every app under examples/ against the packages built from this commit, then drives
+    # it in a browser (decisions 90 and 91). A new folder under examples/ is picked up by the
+    # script, so adding an example needs no change here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:examples
 
   changeset:
     # A PR that changes a published package must include a changeset, so every release

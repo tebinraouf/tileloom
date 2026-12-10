@@ -1,0 +1,416 @@
+// The browser smoke test every example has to pass. All examples are the same dashboard, so
+// there is one test, kept here and not in the examples: a copy of an example carries no test
+// tooling. test.mjs calls it with a way to start the built example.
+import assert from 'node:assert/strict';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import path from 'node:path';
+import fc from 'fast-check';
+import { chromium } from 'playwright';
+
+const MONEY = /\$[\d,]+\.\d\d/;
+const DAMAGED = '{not json';
+
+/** Polls until `check` returns something truthy, and fails with `what` when it never does. */
+async function until(check, what, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > end) assert.fail(`Waited ${timeout / 1000} s for this: ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/**
+ * Collects everything that counts as a problem on a page: console errors and warnings (React
+ * reports a hydration mismatch this way), uncaught errors, requests that failed and responses
+ * from 400 up.
+ */
+function watch(page) {
+  const problems = [];
+  const responses = [];
+  page.on('console', (message) => {
+    if (['error', 'warning'].includes(message.type())) {
+      problems.push(`console ${message.type()}: ${message.text()}`);
+    }
+  });
+  page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+  page.on('requestfailed', (request) =>
+    problems.push(`request failed: ${request.method()} ${request.url()}`),
+  );
+  page.on('response', (response) => {
+    responses.push(response);
+    if (response.status() >= 400) {
+      problems.push(`${response.status()}: ${response.request().method()} ${response.url()}`);
+    }
+  });
+  return { problems, responses };
+}
+
+const tile = (page, name) => page.getByRole('article', { name, exact: true });
+const text = (locator) => locator.innerText();
+
+/** Waits until the dashboard called `title` shows its four tiles and none is still loading. */
+async function dashboardShown(page, title) {
+  await page.getByRole('heading', { level: 2, name: title, exact: true }).waitFor();
+  await until(async () => {
+    const tiles = await page.getByRole('article').allInnerTexts();
+    return tiles.length === 4 && !tiles.some((content) => content.includes('Loading'));
+  }, 'four tiles, none of them loading');
+}
+
+/** The three data tiles show what the server sent. */
+async function dataShown(page) {
+  await until(async () => MONEY.test(await text(tile(page, 'Revenue'))), 'revenue as money');
+  await tile(page, 'Top products').getByRole('listitem').first().waitFor();
+  const widths = await tile(page, 'Items sold per day')
+    .locator('canvas, svg')
+    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+  assert.ok(
+    widths.some((width) => width > 100),
+    'the chart tile has no drawing wider than 100px',
+  );
+}
+
+/** A request sent by hand, outside the page, the way someone with curl would. */
+async function send(url, method, pathname, body, type = 'application/json') {
+  const response = await fetch(url + pathname, {
+    method,
+    ...(body !== undefined && {
+      headers: { 'Content-Type': type },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+  });
+  const content = await response.text();
+  let json;
+  try {
+    json = JSON.parse(content);
+  } catch {
+    // Not JSON: `json` stays undefined.
+  }
+  return { status: response.status, text: content, json, headers: response.headers };
+}
+
+/** Sends a request that must be refused with `status` and a JSON body that says why. */
+async function refused(url, status, method, pathname, body, type) {
+  const answer = await send(url, method, pathname, body, type);
+  const what = `${method} ${pathname}`;
+  assert.equal(answer.status, status, `${what} answered ${answer.status}: ${answer.text}`);
+  assert.equal(typeof answer.json?.error, 'string', `${what} has no "error" text: ${answer.text}`);
+  return answer.json;
+}
+
+/** The body of a GET whose path goes out exactly as written. `fetch` would tidy `..` away. */
+const getAsWritten = (url, pathname) =>
+  new Promise((resolve, reject) => {
+    const { hostname, port } = new URL(url);
+    request({ hostname, port, path: pathname }, (response) => {
+      let content = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => (content += chunk));
+      response.on('end', () => resolve(content));
+    })
+      .on('error', reject)
+      .end();
+  });
+
+const savedTitle = async (file) => JSON.parse(await readFile(file, 'utf8')).title;
+
+async function manager({ page, url, step, responses, dashboardFile }) {
+  step('the starter dashboard opens');
+  await dashboardShown(page, 'Store overview');
+  await page.getByText('Signed in as Demo Manager').waitFor();
+  // The page's own styles are for the page: its header rule must not reach a tile's header.
+  const margin = await tile(page, 'Revenue')
+    .locator('header')
+    .evaluate((header) => header.ownerDocument.defaultView.getComputedStyle(header).marginBottom);
+  assert.equal(margin, '0px', "the page's CSS moved a tile's header");
+
+  step('the tiles show data from the server');
+  await dataShown(page);
+  const first = await text(tile(page, 'Top products').getByRole('listitem').first());
+  assert.match(first, /Flat white/);
+  assert.ok(
+    responses.some((r) => r.status() === 200 && r.url().includes('/api/stores/harbor/revenue')),
+    'the page never asked the server for revenue',
+  );
+
+  step('a filter changes the data');
+  const revenue = () => text(tile(page, 'Revenue'));
+  const all = await revenue();
+  const category = page.getByRole('combobox', { name: 'Category', exact: true });
+  await Promise.all([
+    page.waitForResponse((r) => r.status() === 200 && r.url().includes('category=food')),
+    category.selectOption({ label: 'Food' }),
+  ]);
+  await until(async () => (await revenue()) !== all, 'revenue to change with the filter');
+  await until(async () => {
+    const products = await text(tile(page, 'Top products'));
+    return products.includes('Croissant') && !products.includes('Flat white');
+  }, 'Top products to list food only');
+  await category.selectOption({ label: 'All products' });
+  await until(async () => (await revenue()) === all, 'revenue to go back');
+
+  step('the form tile logs a sale');
+  const form = tile(page, 'Log a sale');
+  await form.getByLabel('Product').selectOption({ label: 'Bagel' });
+  await form.getByLabel(/^Quantity/).fill('3');
+  await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.status() === 201 &&
+        r.request().method() === 'POST' &&
+        r.url().endsWith('/api/stores/harbor/sales'),
+    ),
+    form.getByRole('button', { name: 'Log a sale' }).click(),
+  ]);
+  await until(async () => (await revenue()) !== all, 'revenue to include the sale');
+
+  step('Edit is reachable with the keyboard');
+  // A click on the page heading puts the starting point for Tab at the top of the page.
+  await page.getByRole('heading', { level: 1 }).click();
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  for (let presses = 0; ; presses++) {
+    if (await edit.evaluate((button) => button === button.ownerDocument.activeElement)) break;
+    assert.ok(presses < 30, 'Tab was pressed 30 times without reaching Edit');
+    await page.keyboard.press('Tab');
+  }
+  await page.keyboard.press('Enter');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.waitFor();
+
+  step('an edit is saved and survives a reload');
+  await page.getByRole('button', { name: 'Dashboard settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Dashboard settings' });
+  await dialog.getByLabel('Title').fill('Smoke test');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.status() === 204 && r.request().method() === 'PUT' && r.url().endsWith('/api/dashboard'),
+    ),
+    save.click(),
+  ]);
+  assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+  await page.reload();
+  await dashboardShown(page, 'Smoke test');
+  await dataShown(page);
+
+  step('the server refuses bad requests');
+  const invalid = await refused(url, 422, 'PUT', '/api/dashboard', {});
+  assert.ok(invalid.issues?.length > 0, 'a refused dashboard comes with no issues');
+  await refused(url, 400, 'PUT', '/api/dashboard', DAMAGED);
+  await refused(url, 413, 'PUT', '/api/dashboard', JSON.stringify('x'.repeat(300_000)));
+  await refused(url, 415, 'PUT', '/api/dashboard', '{}', 'text/plain');
+  await refused(url, 403, 'GET', '/api/stores/oldtown/revenue');
+  await refused(url, 404, 'GET', '/api/stores/nope/revenue');
+  await refused(url, 400, 'GET', '/api/stores/harbor/revenue?from=yesterday');
+  await refused(url, 400, 'GET', '/api/stores/harbor/revenue?from=2026-11-30&to=2026-11-01');
+  await refused(url, 400, 'GET', '/api/stores/harbor/top-products?limit=999');
+  const sales = '/api/stores/harbor/sales';
+  const sale = await refused(url, 422, 'POST', sales, { product: 'Bagel', quantity: 0 });
+  assert.ok(sale.fields?.quantity?.length > 0, 'a refused quantity comes with no field message');
+  await refused(url, 422, 'POST', sales, { product: 'Unicorn', quantity: 1 });
+  await refused(url, 403, 'POST', '/api/stores/oldtown/sales', { product: 'Bagel', quantity: 1 });
+  const wrongMethod = await send(url, 'DELETE', '/api/dashboard');
+  assert.equal(wrongMethod.status, 405, `DELETE /api/dashboard answered ${wrongMethod.status}`);
+  assert.ok(wrongMethod.headers.get('allow'), 'a 405 has no Allow header');
+  await refused(url, 404, 'GET', '/api/nope');
+  for (const pathname of [
+    '/..%2f..%2fpackage.json',
+    '/%2e%2e/package.json',
+    '/../package.json',
+    '/package.json',
+  ]) {
+    assert.ok(
+      !(await getAsWritten(url, pathname)).includes('"tileloom-example-'),
+      `GET ${pathname} served a file from outside the built page`,
+    );
+  }
+  assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+  const before = await readFile(dashboardFile, 'utf8');
+
+  step('a save is never lost');
+  // Small enough to send, but the file is indented and would be over the limit for reading it
+  // back. The server has to refuse it or be able to read it: not accept it and then lose it.
+  const large = { version: 2, title: 'Large', layout: { lg: [] }, widgets: [] };
+  for (let index = 0; index < 2000; index++) {
+    large.layout.lg.push({ i: `w${index}`, x: 0, y: index * 2, w: 2, h: 2 });
+    large.widgets.push({ id: `w${index}`, type: 'kpi', queries: [] });
+  }
+  const largeSave = await send(url, 'PUT', '/api/dashboard', large);
+  assert.ok([204, 413].includes(largeSave.status), `a large save answered ${largeSave.status}`);
+  const afterLarge = (await send(url, 'GET', '/api/dashboard')).json;
+  assert.equal(afterLarge.problem, false, "a large dashboard was saved but can't be read back");
+  assert.equal(afterLarge.dashboard.title, largeSave.status === 204 ? 'Large' : 'Smoke test');
+
+  // Ten saves at the same moment: each is written whole, and the file is one of them.
+  const saves = await Promise.all(
+    Array.from({ length: 10 }, (_, index) =>
+      send(url, 'PUT', '/api/dashboard', { ...afterLarge.dashboard, title: `Save ${index}` }),
+    ),
+  );
+  assert.deepEqual(
+    saves.map((save) => save.status),
+    Array(10).fill(204),
+  );
+  const afterSaves = (await send(url, 'GET', '/api/dashboard')).json;
+  assert.equal(afterSaves.problem, false, 'saves at the same moment damaged the file');
+  assert.match(afterSaves.dashboard.title, /^Save \d$/);
+  await writeFile(dashboardFile, before);
+
+  // Property-based, in the style of packages/core/src/properties.test.ts: fast-check makes up
+  // the input, so the endpoints see shapes nobody thought to write by hand.
+  step('no request body breaks the server');
+  const nearlyADashboard = fc.record(
+    {
+      version: fc.constantFrom(1, 2, 3, '2'),
+      title: fc.oneof(fc.string(), fc.integer()),
+      layout: fc.record({ lg: fc.constantFrom([], [{ i: 'a', x: 0, y: 0, w: 2, h: 2 }], 'none') }),
+      widgets: fc.constantFrom([], [{ id: 'a', type: 'kpi', queries: [] }], [{ id: 1 }]),
+    },
+    { requiredKeys: [] },
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.oneof(fc.jsonValue(), nearlyADashboard), async (body) => {
+      const answer = await send(url, 'PUT', '/api/dashboard', JSON.stringify(body));
+      assert.ok([204, 422].includes(answer.status), `PUT answered ${answer.status}`);
+      if (answer.status === 204) {
+        const saved = await send(url, 'GET', '/api/dashboard');
+        assert.equal(saved.json.problem, false, 'a dashboard the server saved came back damaged');
+      }
+    }),
+    { numRuns: 50 },
+  );
+  await writeFile(dashboardFile, before);
+
+  step('no query string breaks the server');
+  const value = (...valid) => fc.oneof(fc.string(), fc.constantFrom(...valid));
+  await fc.assert(
+    fc.asyncProperty(
+      fc.record(
+        {
+          category: value('all', 'food', 'drinks'),
+          from: value('2026-09-01', '2026-11-01', '0000-01-01'),
+          to: value('2026-11-30', '2026-10-01', '9999-12-31'),
+          limit: value('1', '6', '0', '1e400'),
+        },
+        { requiredKeys: [] },
+      ),
+      async (query) => {
+        const search = new URLSearchParams(query);
+        const answer = await send(url, 'GET', `/api/stores/harbor/top-products?${search}`);
+        assert.ok([200, 400].includes(answer.status), `GET answered ${answer.status}`);
+        if (answer.status === 200) assert.ok(Array.isArray(answer.json.products));
+      },
+    ),
+    { numRuns: 50 },
+  );
+  assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+}
+
+async function viewer({ page, url, step, dashboardFile }) {
+  step('the saved dashboard outlived a restart');
+  await dashboardShown(page, 'Smoke test');
+  await page.getByText('Signed in as Demo Viewer').waitFor();
+  await dataShown(page);
+
+  step('a viewer gets no Edit button and no form');
+  assert.equal(
+    await page.getByRole('button', { name: 'Edit', exact: true }).count(),
+    0,
+    'a viewer was offered an Edit button',
+  );
+  await tile(page, 'Log a sale').getByText("Your account can't use this form.").waitFor();
+
+  step('the server refuses a viewer who asks by hand');
+  const before = await readFile(dashboardFile, 'utf8');
+  const { json } = await send(url, 'GET', '/api/dashboard');
+  await refused(url, 403, 'PUT', '/api/dashboard', json.dashboard);
+  // Permission is checked first, so a viewer learns nothing about the checks after it.
+  await refused(url, 403, 'PUT', '/api/dashboard', DAMAGED);
+  await refused(url, 403, 'POST', '/api/stores/harbor/sales', { product: 'Bagel', quantity: 1 });
+  assert.equal(await readFile(dashboardFile, 'utf8'), before);
+}
+
+async function damaged({ page, step, dashboardFile }) {
+  step('a damaged file gives the starter dashboard and a notice');
+  await dashboardShown(page, 'Store overview');
+  await page.getByRole('status').filter({ hasText: "couldn't be read" }).waitFor();
+  assert.equal(await readFile(dashboardFile, 'utf8'), DAMAGED);
+}
+
+const PASSES = [
+  { name: 'manager', env: { DEMO_USER: 'manager' }, run: manager },
+  { name: 'viewer', env: { DEMO_USER: 'viewer' }, run: viewer },
+  { name: 'damaged file', env: { DEMO_USER: 'manager' }, file: DAMAGED, run: damaged },
+];
+
+/**
+ * Runs the three passes against one example.
+ *
+ * - `start(env)` starts the built example and resolves to `{ url, stop, output }`.
+ * - `log(pass)` is called as each pass begins.
+ * - `dashboardFile` is where the example was told to save its dashboard (`DASHBOARD_FILE`).
+ * - `screenshot` is where a picture of the page goes when a pass fails.
+ */
+export async function smoke({ start, log, dashboardFile, screenshot }) {
+  let browser;
+  try {
+    browser = await chromium.launch();
+  } catch (error) {
+    if (!String(error.message).includes("Executable doesn't exist")) throw error;
+    throw new Error('No Chromium for Playwright. Run: pnpm exec playwright install chromium', {
+      cause: error,
+    });
+  }
+  try {
+    for (const pass of PASSES) {
+      log(pass.name);
+      if (pass.file !== undefined) {
+        await mkdir(path.dirname(dashboardFile), { recursive: true });
+        await writeFile(dashboardFile, pass.file);
+      }
+      const server = await start(pass.env);
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const { problems, responses } = watch(page);
+      let current = 'start';
+      try {
+        // First prove the detector works: a warning made on purpose has to be caught.
+        await page.goto('about:blank');
+        await page.evaluate(() => console.warn('canary'));
+        await until(() => problems.length > 0, 'the canary warning to be noticed', 5000);
+        problems.length = 0;
+
+        await page.goto(server.url);
+        await pass.run({
+          page,
+          url: server.url,
+          dashboardFile,
+          responses,
+          step: (name) => (current = name),
+        });
+        current = 'the browser reported nothing';
+        assert.deepEqual(problems, []);
+      } catch (error) {
+        await page.screenshot({ path: screenshot, fullPage: true }).catch(() => {});
+        throw new Error(
+          [
+            `Pass "${pass.name}", step "${current}": ${error.message}`,
+            `Browser messages:\n${problems.join('\n') || '(none)'}`,
+            `Server output, last lines:\n${server.output() || '(none)'}`,
+            `Screenshot: ${screenshot}`,
+          ].join('\n\n'),
+          { cause: error },
+        );
+      } finally {
+        await page.close();
+        await server.stop();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
