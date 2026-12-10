@@ -1,0 +1,35 @@
+# @tileloom/react
+
+## 0.1.0
+
+### Minor Changes
+
+- 8504bce: Add the add-widget wizard. In edit mode, Add widget opens a dialog that walks through the widget type, a data source for each input slot (with its params) and the widget's title and options. The forms are generated from `paramsSchema` and `optionsSchema`. The new widget goes into the first free spot, and focus moves to its move handle so it can be placed with the arrow keys. New labels cover the wizard's text.
+- 321a101: Add edit mode. Press Edit to drag tiles by their handle, resize them from the corner and remove them, then Save (calls `onSave`) or Cancel. `mode`, `defaultMode`, `onModeChange`, `canEdit` and `onChange` control it. Core adds `updateLayout` and `removeWidget`.
+- 39e8ad6: Change a widget after adding it. In edit mode each tile has an edit button that reopens the wizard filled in from the widget: its type, data sources, params (fixed values and bindings), title and options. Saving replaces the widget in place, keeping its id and position, and undo reverts it. Settings the wizard has no input for are kept while the type stays the same. Core adds `replaceWidget`. New labels: `editWidget`, `editWidgetTitle` and `widgetUpdated`.
+- b86be8d: First release. Register your data sources and widget types, render a `<Dashboard>`, and let people edit it: move and resize tiles with the mouse or keyboard, add widgets through the wizard, bind parameters to values from your page, and save the dashboard JSON wherever you like. `@tileloom/widgets` adds a KPI card, line and bar charts, a table and a list.
+- ef30f48: Dashboards now take on the host page's colors, font and light or dark mode instead of a built-in theme. Set `--tl-*` variables on the dashboard or any ancestor to adjust it, or import `@tileloom/react/themes/shadcn.css` (or `shadcn-v3.css`) to reuse an app's shadcn tokens.
+- 3f21deb: Move and resize tiles from the keyboard in edit mode. Focus a tile's move handle, then use the arrow keys to move it one cell or Shift and the arrow keys to resize it. Screen readers hear each change. New labels: `keyboardHint`, `widgetMoved` and `widgetResized`.
+- e4898c0: Add `<Dashboard>` in view mode. It renders saved dashboard JSON on a responsive grid, runs each widget's queries through TanStack Query (`useWidgetData`), shows loading, waiting-for-context and error states, and keeps widgets of unknown types as placeholders. Widget types are written with `defineWidgetType`, and every string can be changed through `labels`.
+- 25de84b: Tiles get a refresh button, an empty state, and error messages with a Try again button. Invalid widget options get their own message. Core adds `isEmptyResult`.
+- ffb2f54: Add undo and redo to edit mode, with toolbar buttons and the usual shortcuts: Ctrl+Z (⌘Z) to undo, Ctrl+Shift+Z or Ctrl+Y to redo. The history covers every change since editing started, and `onChange` receives the dashboard after each undo or redo. New labels: `undo`, `redo`, `changeUndone` and `changeRedone`.
+- c757a50: Add the KPI card (`@tileloom/widgets/kpi`): a value, its change from `previous`, and progress toward an optional target, with number, percent and currency formatting through `Intl`. `createKpiWidget` takes your own labels and locale. `@tileloom/react` now exports the saved dashboard type as `DashboardJson`, and its stylesheet covers the built-in widgets.
+- 2c06232: Add the line chart (`@tileloom/widgets/line`), drawn with ECharts' SVG renderer and imported from its own entry point so other apps never load ECharts. It takes series results on a date, number or category axis, with up to three dashed comparison lines, and gives screen readers a table of the values. Charts take their colors from the new `--tl-chart-1` to `--tl-chart-5` tokens, which the shadcn presets map to shadcn's chart colors. Widgets now get the same parsed options object until the options change, so their memos hold across renders.
+- e97fd63: Bind widget params to context from the add-widget wizard. Pass `contextSchema` to `<Dashboard>` and the wizard lets each param take a matching context key instead of a fixed value, saving it as `{ "$ctx": key }`. Core adds `bindableKeys` to `@tileloom/core/forms`. New labels: `valueSource`, `fixedValue`, `contextValue` and `boundToContext`.
+
+### Patch Changes
+
+- f5e09d4: Remove the unused `@tanstack/react-pacer` dependency.
+- 69629e1: Load the add-widget wizard and TanStack Form only when edit mode starts. View-only dashboards no longer download them. This applies to the ESM build; the CommonJS build is still one file.
+- Updated dependencies [57a924c]
+- Updated dependencies [6131241]
+- Updated dependencies [f521acd]
+- Updated dependencies [b5ddde3]
+- Updated dependencies [c0a1f78]
+- Updated dependencies [d8a8417]
+- Updated dependencies [321a101]
+- Updated dependencies [39e8ad6]
+- Updated dependencies [b86be8d]
+- Updated dependencies [25de84b]
+- Updated dependencies [e97fd63]
+  - @tileloom/core@0.1.0

@@ -1,0 +1,30 @@
+# @tileloom/widgets
+
+## 0.1.0
+
+### Minor Changes
+
+- b86be8d: First release. Register your data sources and widget types, render a `<Dashboard>`, and let people edit it: move and resize tiles with the mouse or keyboard, add widgets through the wizard, bind parameters to values from your page, and save the dashboard JSON wherever you like. `@tileloom/widgets` adds a KPI card, line and bar charts, a table and a list.
+- 82c40e6: Add the bar chart (`@tileloom/widgets/bar`), on its own entry point like the line chart. Series become side-by-side or stacked bars, vertical or horizontal, on a category axis that starts at zero, with the same colors, number formats and screen-reader table as the line chart. `createBarWidget` takes your own labels and locale. The line chart's `LineLabels` is now the shared `ChartLabels` type, kept under its old name too.
+- c757a50: Add the KPI card (`@tileloom/widgets/kpi`): a value, its change from `previous`, and progress toward an optional target, with number, percent and currency formatting through `Intl`. `createKpiWidget` takes your own labels and locale. `@tileloom/react` now exports the saved dashboard type as `DashboardJson`, and its stylesheet covers the built-in widgets.
+- 2c06232: Add the line chart (`@tileloom/widgets/line`), drawn with ECharts' SVG renderer and imported from its own entry point so other apps never load ECharts. It takes series results on a date, number or category axis, with up to three dashed comparison lines, and gives screen readers a table of the values. Charts take their colors from the new `--tl-chart-1` to `--tl-chart-5` tokens, which the shadcn presets map to shadcn's chart colors. Widgets now get the same parsed options object until the options change, so their memos hold across renders.
+- 39d2ec7: Add the list widget (`@tileloom/widgets/list`, also exported from the package root). Each row of a table result becomes an item with main text, an optional second line and a value on the right, chosen by column type or named in the options. Lists over 100 items render only the items in view, as tables do.
+- 48b8bd1: Add the table widget (`@tileloom/widgets/table`, also exported from the package root), built on TanStack Table. It formats cells by column type, sorts by clicking a header, and renders only the rows in view when there are more than 100, using TanStack Virtual. `createTableWidget` takes your own labels and locale.
+
+### Patch Changes
+
+- Updated dependencies [8504bce]
+- Updated dependencies [f5e09d4]
+- Updated dependencies [321a101]
+- Updated dependencies [39e8ad6]
+- Updated dependencies [b86be8d]
+- Updated dependencies [ef30f48]
+- Updated dependencies [3f21deb]
+- Updated dependencies [69629e1]
+- Updated dependencies [e4898c0]
+- Updated dependencies [25de84b]
+- Updated dependencies [ffb2f54]
+- Updated dependencies [c757a50]
+- Updated dependencies [2c06232]
+- Updated dependencies [e97fd63]
+  - @tileloom/react@0.1.0
