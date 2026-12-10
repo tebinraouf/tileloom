@@ -1,6 +1,6 @@
 {
   "name": "@tileloom/widgets",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Optional built-in widgets for tileloom: KPI, line, bar, table and list.",
   "license": "MIT",
   "type": "module",
