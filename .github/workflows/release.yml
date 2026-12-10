@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the per-package git tags
-      pull-requests: write # open a "Version packages" PR if a push brings pending changesets
+      pull-requests: write # only for a "Version packages" PR, which the check below now prevents
       id-token: write # npm provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,10 +86,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test
-      # Versions are bumped on main before the push (docs/decisions.md, decision 3), so there are
-      # no pending changesets here and this publishes any version not yet on npm, with provenance.
-      # If a push does bring pending changesets, it opens a "Version packages" PR instead.
+      # Releases go out twice a week (docs/decisions.md, decision 93), so most pushes bring
+      # changesets that wait on main. The action would open a "Version packages" PR for them;
+      # skip it instead.
+      - name: Check for changesets waiting for the next release
+        id: changesets
+        run: |
+          if ls .changeset/*.md >/dev/null 2>&1; then
+            echo "Changesets are waiting for the next release. Nothing to publish."
+          else
+            echo "none=true" >> "$GITHUB_OUTPUT"
+          fi
+      # Versions are bumped on main before the push (decision 3), so with no changesets waiting
+      # this publishes any version not yet on npm, with provenance.
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        if: steps.changesets.outputs.none
         # v2 input names. It uses the workflow's GitHub token by default and fails if a different
         # GITHUB_TOKEN is set in env, so none is passed.
         with:

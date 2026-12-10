@@ -21,6 +21,10 @@
 Releases are cut straight on `main`, with no "Version packages" pull request
 ([decision 3](decisions.md)).
 
+Releases go out on Tuesdays and Fridays ([decision 93](decisions.md)). Between them, changesets
+wait in `.changeset/` on `main` and the release workflow publishes nothing. A fix for a security
+vulnerability in a published version is released at once.
+
 1. `pnpm verify` passes with the changes to release, each described by a changeset.
 2. `pnpm version-packages` bumps all three packages together and writes each `CHANGELOG.md`.
    Read the new entries and fix any wording in the changeset files first if needed.

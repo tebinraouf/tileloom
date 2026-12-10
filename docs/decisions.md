@@ -649,3 +649,55 @@ Decided on 2026-12-10, while building decision 72.
     from 13.81 kB for the button, the loader and two labels. It fits because a comment that
     esbuild was keeping in the bundle moved out of an expression and the undo and redo
     update lost a duplicated branch.
+
+## Adoption: frameworks, examples and releases
+
+The owner's goal on 2026-12-10: other people can pick tileloom up and use it, and the examples and
+docs show how. Before this, the published build could not be imported into a Next.js server
+component, there were no example apps, and ten versions had gone out in one day.
+
+87. Four frameworks get a tested example app and a guide on the site: Next.js (App Router),
+    TanStack Start, React Router 7 in framework mode, and a Vite single-page app. "Supported"
+    means one thing: that framework's example builds and passes a browser smoke test in CI
+    against the packages from the same commit. The README and the site carry a table of the
+    framework versions the examples run on.
+88. The `@tileloom/react` and `@tileloom/widgets` builds start with `'use client'`, so
+    `<Dashboard>` can be imported straight into a server component. Core's build doesn't, so
+    data sources, validation and actions can run on the server.
+89. Server rendering comes in two steps. First, a dashboard renders on the server without an
+    error, a warning or a hydration mismatch: the tile frames and loading states come from the
+    server and the data loads in the browser. Second, widget data fetched on the server and
+    handed over through the existing `queryClient` prop, which needs a helper that lists a
+    dashboard's queries. The second step waits for the Next.js and TanStack Start examples,
+    because they are where it gets tested.
+90. The examples live in `examples/<framework>` in this repo. Each is a standalone app, outside
+    the pnpm workspace, that installs tileloom from npm the way a reader would, so
+    `npx degit tebinraouf/tileloom/examples/next` gives a working copy. CI builds every example
+    against the packages built from the same commit and runs its smoke test.
+91. All four examples are the same dashboard, so a reader can compare frameworks. Each has a real
+    server and no database: data sources call the framework's own server endpoints, the saved
+    dashboard is loaded on the server and saved through a server action or function, and a
+    made-up signed-in user supplies the context and decides which actions are registered.
+    Storage is a JSON file. No auth library and no database driver, so an example runs with one
+    command and the tileloom part isn't buried.
+92. No `create-tileloom` scaffolder; copying an example is the starting point. The README and the
+    site say a framework is supported only once its example is green in CI.
+93. Releases go out twice a week, on Tuesday and Friday (UTC), each collecting the changesets on
+    main. Reviewed work still lands on main as it's finished. A fix for a security vulnerability
+    in a published version is released at once. The Release workflow publishes nothing while
+    changesets are waiting, and opens no "Version packages" pull request (decision 3).
+94. The README states the stability policy. While tileloom is 0.x, a minor version can change
+    the API and the changelog says how to move over. A saved dashboard always migrates forward.
+    1.0 comes when all four examples are green in CI, every page in `docs/site-plan.md` is live,
+    and four weeks have passed with no breaking change to the public API or the dashboard JSON.
+95. A weekly scheduled agent keeps the examples on the current framework versions: it updates
+    them, builds and smoke-tests them, fixes what broke, and updates the guides and the versions
+    table. When the fix belongs in tileloom itself it adds a roadmap item for the pipeline. It
+    has no end date.
+96. Adoption work goes ahead of new features on the roadmap.
+97. To help people find and judge tileloom: an "Is tileloom for you?" page that says when a
+    plain grid library, an embedded BI tool or an internal-tool builder fits better; npm
+    keywords and descriptions; a real HTML file per docs page so search engines index them; and
+    a social preview image. Launch posts are not being drafted for now.
+98. Questions go to GitHub Discussions, linked from the README and the docs. Issues stay for
+    bugs and feature requests.

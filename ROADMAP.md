@@ -64,7 +64,35 @@ passes before it's committed. Check an item off in the same commit that finishes
 
 ## Next
 
-Worked through top to bottom. Each finished item ships in its own release.
+Worked through top to bottom. Releases go out on Tuesdays and Fridays
+([decision 93](docs/decisions.md)).
+
+Adoption comes first (decisions 87 to 98):
+
+- [ ] Start the `@tileloom/react` and `@tileloom/widgets` builds with `'use client'`, so
+      `<Dashboard>` can be imported into a Next.js server component. Core's build stays without
+      it. A test reads the built files and fails if the line is missing (decision 88)
+- [ ] Render a dashboard on the server without an error, a warning or a hydration mismatch, on
+      React 18 and 19: tile frames and loading states from the server, data in the browser. A
+      test renders `<Dashboard>` with `renderToString` and hydrates it (decision 89)
+- [ ] `examples/vite`: the shared example dashboard as a Vite single-page app with a small
+      server, plus the CI job that builds every folder under `examples/` against the packages
+      from the same commit and runs its browser smoke test (decisions 90, 91)
+- [ ] `examples/next`: the same dashboard on the Next.js App Router. Data sources call route
+      handlers, the saved dashboard is loaded in a server component and saved with a server
+      action (decision 91)
+- [ ] `examples/tanstack-start`: the same dashboard on TanStack Start with server functions
+- [ ] `examples/react-router`: the same dashboard on React Router 7 in framework mode with
+      loaders and actions
+- [ ] README: a "Works with" section naming the frameworks whose example is green, with the
+      versions table and links to the examples; the stability policy and the 1.0 bar (decision
+      94); a link to GitHub Discussions; and npm keywords and descriptions for the three
+      packages (decisions 87, 97, 98)
+- [ ] Fetch widget data on the server: a helper that lists a dashboard's queries so a host can
+      prefetch them into its own `QueryClient` and pass it to `<Dashboard>`, shown in the
+      Next.js and TanStack Start examples (decision 89)
+
+Then features:
 
 - [x] Property-based tests with fast-check for core: dashboard validation and migrations,
       layout placement, context bindings (OpenSSF Scorecard counts these as fuzzing)

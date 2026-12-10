@@ -92,6 +92,26 @@ Storybook guide cover them.
 | 13  | Accessibility (`accessibility`)            | todo   | Know what works with keyboard and screen readers | Keyboard move/resize walkthrough; `labels` in another language |
 | 14  | Migrate a saved dashboard (`migrations`)   | todo   | Upgrade old saved JSON                           | An old dashboard loaded through `loadDashboard`                |
 
+### Frameworks
+
+One guide per framework, written from its example app in `examples/` (decisions 87 to 92 in
+`docs/decisions.md`). A guide stays **todo** until its example exists and is green in CI: the
+feature pipeline builds the examples, and a weekly agent keeps them on current framework
+versions. Each guide opens with the one command that copies the example, then walks through its
+files: where data sources run, how the dashboard is loaded and saved on the server, and how the
+signed-in user reaches the context. Once the first of these is live, move this group up to sit
+right after Get started, and add a "Works with" row of framework links to the landing page.
+
+| #   | Page                                   | Status | Reader's goal                               | Running by the end                                                                                |
+| --- | -------------------------------------- | ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app        | `examples/next` running, saving through a server action                                           |
+| F2  | TanStack Start (`tanstack-start`)      | todo   | Put a dashboard in a TanStack Start app     | `examples/tanstack-start` running, with server functions                                          |
+| F3  | React Router (`react-router`)          | todo   | Put a dashboard in a React Router 7 app     | `examples/react-router` running, with loaders and actions                                         |
+| F4  | Vite (`vite`)                          | todo   | Put a dashboard in a single-page app        | `examples/vite` running against its small server                                                  |
+| F5  | Is tileloom for you? (`is-it-for-you`) | todo   | Decide in two minutes whether tileloom fits | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo |
+
+F5 needs no example and can be written now. Say plainly when another kind of tool fits better.
+
 ### Reference
 
 | #   | Page                            | Status | Reader's goal                     | Running by the end                             |
@@ -107,9 +127,11 @@ Changelog and roadmap stay on GitHub; the sidebar links to them.
 
 Do one of these in a run when it matters more than the next page.
 
-- [ ] Write `dist/docs/<slug>/index.html` for each page at build time, so deep links answer with
+- [ ] (Do this one next: decision 97.) Write `dist/docs/<slug>/index.html` for each page at build time, so deep links answer with
       200 instead of the 404 fallback (search engines skip 404 pages) and each has its own
       title and description.
+- [ ] A social preview image and Open Graph tags for the site (decision 97).
+- [ ] Link GitHub Discussions from the docs sidebar as the place to ask questions (decision 98).
 - [ ] Syntax colors in code blocks, without `dangerouslySetInnerHTML` (the lint rule forbids it)
       and without a heavy dependency.
 - [ ] A light/dark switch for the docs, so readers can see a dashboard follow the host theme.
