@@ -1,42 +1,42 @@
 # Release checklist
 
-## One-time setup before 0.1.0
+## One-time setup
 
 - [ ] Create the `tileloom` org on npm and add an `NPM_TOKEN` secret to the repo.
 - [ ] Set the repository variable `RELEASE_ENABLED` to `true`. Until then the release workflow
-      is skipped, so pushes to `main` never open a version PR or publish.
+      is skipped and versions only appear on GitHub Releases.
 - [ ] Turn on private vulnerability reporting, Dependabot security updates, and secret
       scanning with push protection (Settings → Code security).
 - [ ] Add CODE_OF_CONDUCT.md (Insights → Community standards offers the Contributor Covenant)
       with a project contact email.
 - [x] Make the repository public and turn on GitHub Pages with "GitHub Actions" as the
       source (Settings → Pages).
-- [ ] Protect `main`: require the CI checks and one review before merging.
+- [ ] Protect `main` against force-pushes and deletion. Don't require reviews: releases are
+      pushed straight to `main`.
 
-## Releasing 0.1.0
+## Cutting a release
 
-The code side is ready: pending changesets bump all three packages from 0.0.0 to 0.1.0 (they
-are versioned together). A dry run on 2026-12-09 checked that:
+Releases are cut straight on `main`, with no "Version packages" pull request
+([decision 3](decisions.md)).
 
-- `changeset version` sets every package to 0.1.0 and writes each `CHANGELOG.md`.
-- The packed `package.json` files replace `workspace:` ranges with `0.1.0` and `^0.1.0`, and
-  each package ships only `dist`.
-- The three tarballs install into a fresh Vite app, the README quickstart type-checks against
-  them (with library checks on), builds, and renders and edits a dashboard in a browser.
+1. `pnpm verify` passes with the changes to release, each described by a changeset.
+2. `pnpm version-packages` bumps all three packages together and writes each `CHANGELOG.md`.
+   Read the new entries and fix any wording in the changeset files first if needed.
+3. `pnpm install --lockfile-only`, then `pnpm verify` again, and commit as `Release vX.Y.Z`.
+4. Push the changes and the release commit to `main` together, so the release workflow never
+   sees pending changesets.
+5. Create the GitHub Release on the release commit:
+   `node scripts/release-notes.mjs > notes.md`, then
+   `gh api repos/tebinraouf/tileloom/releases -f tag_name=vX.Y.Z -f target_commitish=<sha> -f name=vX.Y.Z -F body=@notes.md`.
+6. Once `RELEASE_ENABLED` is `true`, the release workflow publishes the new version to npm with
+   provenance. Check that its run passed.
 
-To publish, after the one-time setup above:
+## Before the first npm publish
 
-1. Set `RELEASE_ENABLED` to `true`. The next push to `main` opens a "Version packages" pull
-   request.
-2. Read its changelog entries and version bumps, then merge it.
-3. The release workflow publishes the three packages to npm with provenance and creates a
-   GitHub Release for each.
-4. Install `@tileloom/react` and `@tileloom/widgets` in a new app and run the README quickstart.
-5. Change the README's status note and install instructions to say the packages are published.
+- [ ] Install `@tileloom/react` and `@tileloom/widgets` from npm in a new app and run the
+      README quickstart.
+- [ ] Change the README's status note and install instructions to say the packages are on npm.
 
-## Every release
-
-- [ ] Changesets describe each user-facing change.
-- [ ] The "Version packages" PR has the right version bumps and changelog text.
-- [ ] README examples still run against the new version: pack the packages (`pnpm pack` in
-      each), install the tarballs in a fresh app and build the quickstart.
+A dry run of 0.1.0 on 2026-12-09 checked that the packed `package.json` files replace
+`workspace:` ranges with real versions, each package ships only `dist`, and the tarballs
+install into a fresh Vite app where the quickstart type-checks, builds, renders and edits.

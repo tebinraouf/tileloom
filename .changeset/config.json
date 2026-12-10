@@ -1,11 +1,6 @@
 {
   "$schema": "https://unpkg.com/@changesets/config/schema.json",
-  "changelog": [
-    "@changesets/changelog-github",
-    {
-      "repo": "tebinraouf/tileloom"
-    }
-  ],
+  "changelog": "@changesets/cli/changelog",
   "commit": false,
   "fixed": [["@tileloom/core", "@tileloom/react", "@tileloom/widgets"]],
   "linked": [],

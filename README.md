@@ -10,8 +10,9 @@ type and a data source, configure it, and drag it into place on a grid.
 Your app stays in charge of data and storage. You register the data sources and decide where
 dashboards are saved; tileloom never makes a network request or writes to storage itself.
 
-> **Status:** 0.1.0 is ready and waiting to be published to npm. See the
-> [roadmap](ROADMAP.md) for what's in it and what's next.
+> **Status:** early and moving fast. Versions are tagged on
+> [GitHub Releases](https://github.com/tebinraouf/tileloom/releases); npm publishing starts once
+> the npm org is set up. See the [roadmap](ROADMAP.md) for what's next.
 
 ## Goals
 

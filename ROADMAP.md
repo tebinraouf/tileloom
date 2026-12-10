@@ -62,10 +62,17 @@ passes before it's committed. Check an item off in the same commit that finishes
 - [x] Undo and redo in edit mode (TanStack Store)
 - [x] Edit an existing widget: reopen the wizard filled in from it
 
-## 0.2.0 (planned)
+## Next
 
-- Dashboard-level filters (variables the viewer changes, resolved alongside host context)
-- More layout controls: tile minimum and maximum sizes per widget type
+Worked through top to bottom. Each finished item ships in its own release.
+
+- [ ] Set the dashboard title and refresh interval from edit mode
+- [ ] Duplicate a widget in edit mode
+- [ ] Tile minimum and maximum sizes per widget type
+- [ ] Pie and donut chart widget
+- [ ] Dashboard-level filters: variables the viewer changes, resolved alongside host context
+- [ ] Copy and paste widgets between dashboards as JSON
+- [ ] Area and scatter chart options
 
 ## Later
 
