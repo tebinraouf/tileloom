@@ -132,6 +132,51 @@ export function Steps({ children }: { children: ReactNode }) {
   );
 }
 
+/** A small reference table. It scrolls sideways on its own when the screen is narrow. */
+export function Table({ head, rows }: { head: readonly string[]; rows: readonly ReactNode[][] }) {
+  return (
+    <div
+      tabIndex={0}
+      role="group"
+      aria-label={`Table: ${head.join(', ')}`}
+      className={`max-w-full overflow-x-auto ${FOCUS}`}
+    >
+      <p className="mb-1 text-xs text-stone-600 sm:hidden dark:text-stone-400">
+        Scroll sideways to see every column.
+      </p>
+      <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
+        <thead>
+          <tr>
+            {head.map((cell) => (
+              <th
+                key={cell}
+                scope="col"
+                className="border-b border-stone-300 py-2 pr-4 font-semibold dark:border-stone-700"
+              >
+                {cell}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index}>
+              {row.map((cell, column) => (
+                <td
+                  key={column}
+                  className="border-b border-stone-200 py-2 pr-4 align-top dark:border-stone-800"
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** A running example, set apart from the page so it's clear what belongs to the demo. */
 export function Demo({ label, children }: { label: string; children: ReactNode }) {
   return (

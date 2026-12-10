@@ -267,6 +267,6 @@ and it never converts: `"5"` is not a value for a number variable.
 
 ## Not yet
 
-Declaring variables in edit mode and binding to them in the wizard are the next items on the
-roadmap. Until the wizard can bind to variables, it leaves a param that is bound to one out of
-its form and saves it back unchanged.
+There is no dialog for declaring variables in edit mode; it is the next item on the roadmap.
+Until then, variables are declared in the dashboard JSON. The wizard can't set a binding's own
+`default` either, so a fallback such as `bindVariable('minTotal', null)` is written in code.

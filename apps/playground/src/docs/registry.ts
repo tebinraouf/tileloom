@@ -23,6 +23,15 @@ export const DOCS: readonly DocEntry[] = [
     keywords: 'demo json edit wizard undo vite install run example',
     component: lazy(() => import('./pages/TryItPage')),
   },
+  {
+    slug: 'variables',
+    title: 'Filters and variables',
+    summary: 'Declare a variable, get a filter bar, and have every bound tile reload on a change.',
+    section: 'Core concepts',
+    keywords:
+      'filter bar $var bindVariable select date range dateRange text number search region period initialVariables onVariablesChange url reload reset wizard',
+    component: lazy(() => import('./pages/VariablesPage')),
+  },
 ];
 
 export const FIRST_DOC = DOCS[0]!.slug;

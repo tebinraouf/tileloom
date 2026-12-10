@@ -105,6 +105,10 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [ ] Area and scatter chart options
 - [ ] A wizard control for a binding's own default, so a widget bound to a filter without a
       default can show data before a viewer sets it (decision 45)
+- [ ] Let the host choose the dashboard's heading levels. `<Dashboard>` always renders its
+      title as an `<h2>` and each tile title as an `<h3>`, so a dashboard placed under a page's
+      own `<h2>` or `<h3>` section (or several dashboards on one page) breaks the page's heading
+      outline for screen-reader users, and nothing can be passed to fix it.
 
 ## Later
 

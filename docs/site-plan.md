@@ -15,7 +15,9 @@ exists, what comes next and the rules every page keeps.
   to run, once with `?raw` to show. The playground's typecheck compiles them, so shown code
   cannot drift from the API.
 - Shared pieces are in `docs/components.tsx`: `DocPage` (title, lead, "On this page"), `H2`
-  (heading with a link to itself), `Code` (copy button), `Demo`, `Steps`, `Next`.
+  (heading with a link to itself), `Code` (copy button), `Demo`, `Steps`, `Table`, `Next`.
+- An example with more than one file gets a folder in `docs/examples`, and its files import each
+  other with the same relative paths a reader's `src/` would use (`./orders`, `./dashboard`).
 - Deep links rely on `dist/404.html`, a copy of `index.html` that GitHub Pages serves for any
   unknown path.
 
@@ -64,8 +66,16 @@ Each one is taught through one runnable example that grows step by step.
 | 6   | Dashboard JSON (`dashboard-json`)     | todo   | Read and write the saved format by hand                        | A dashboard edited as JSON on the page, live           |
 | 7   | Context bindings (`context-bindings`) | todo   | Make one dashboard work for every customer                     | A picker that drives bound params; a missing-key state |
 
-Dashboard variables (`$var`, version 2 of the format) shipped in core 0.3.0 with defaults only.
-Add a concepts page for them, after Context bindings, once the filter bar that sets them ships.
+| 7a | Filters and variables (`variables`) | live | Give viewers filters that several tiles share | A filter bar with all four types, kept across a reload |
+
+Filters and variables was written first, out of order, because the filter bar and the wizard's
+filter binding shipped in 0.4.0 and 0.5.0 with no page on the site. It sits after Context
+bindings in the reading order; move its registry entry there when pages 4 to 7 exist. When the
+"Edit filters" dialog ships, add a step for it and rewrite the first item under "What variables
+don't do".
+
+Actions (`@tileloom/core/actions`, 0.6.0) have only their core half so far. Give them a guide
+when the form tile that runs one ships; until then the README and the Storybook guide cover them.
 
 ### Guides
 
@@ -105,9 +115,15 @@ Do one of these in a run when it matters more than the next page.
 - [ ] Move the landing page's "Get started" snippets to type-checked example files, or replace
       that section with a link to the Quickstart once it exists.
 - [ ] Point the Storybook MDX guides at the docs pages that replace them.
+- [ ] Storybook shows the Markdown tables in `docs/storybook/data-sources.mdx` and
+      `variables.mdx` as raw pipe text, because MDX has no GFM tables without `remark-gfm`.
+      Rewrite them as JSX `<table>`s, or move their content to the docs pages and link there.
 
 ## Done
 
 - 2026-12-10: Docs shell (route, sidebar with filter, mobile menu, skip link, heading links, "On
   this page", copy buttons, previous/next) and the Try it now page. Landing page links to the
   docs and no longer calls shipped features "coming in 0.1.0".
+- 2026-12-10: Filters and variables page (three runnable steps: one select filter, all four
+  types with the wizard binding, filters kept in localStorage). Storybook's variables guide no
+  longer says the wizard can't bind to variables.
