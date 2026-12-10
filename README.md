@@ -203,6 +203,13 @@ from `context`, so nothing in a dashboard can stand in for a value your page pro
 Dashboards are saved as version 2, and `loadDashboard` and `<Dashboard>` upgrade version 1 on
 load.
 
+Variables are declared in the dashboard JSON; there is no dialog for that yet. Binding needs no
+code, though. On the wizard's data step, the "Where … comes from" picker lists every variable a
+param can read, next to the context keys: "The Region filter", or "The Period filter's start
+date" for one end of a date range. A text param takes text and select variables and either end
+of a date range, a number param takes number variables, and a select param takes select
+variables whose options it all accepts.
+
 A dashboard that declares variables gets a filter bar above its grid, with one control per
 variable. When a viewer changes a filter, the tiles bound to that variable refetch and keep
 showing their previous data until the new data arrives. tileloom never reads or writes the URL.

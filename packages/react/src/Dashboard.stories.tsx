@@ -314,6 +314,9 @@ export const InitialVariables = meta.story({
  * The filter bar stays in place and keeps working in edit mode, so a widget can be checked
  * against other values while it is being arranged. Changing a filter isn't an edit: it adds no
  * undo step and nothing to what Save passes on.
+ *
+ * Edit "Revenue (Region)" to see how a param is bound to a filter: on the wizard's second step,
+ * "Where Region comes from" lists the filters the param can read, and the Region filter is picked.
  */
 export const VariablesWhileEditing = meta.story({
   args: {

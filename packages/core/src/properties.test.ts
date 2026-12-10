@@ -33,6 +33,7 @@ import {
   MIN_DERIVED_WIDTH,
   removeFromLayout,
 } from './layout';
+import { bindableVariables, type FormField } from './form-fields';
 import { loadDashboard, migrateDashboard } from './migrations';
 
 // Property-based tests: fast-check generates the inputs, so these cover shapes nobody thought
@@ -654,6 +655,62 @@ describe('variable bindings', () => {
           });
         },
       ),
+    );
+  });
+});
+
+describe('variables a param can be bound to', () => {
+  const base = { key: 'p', label: 'p', required: true };
+  const field: fc.Arbitrary<FormField> = fc.oneof(
+    fc.constant({ ...base, kind: 'text' as const }),
+    fc.constant({ ...base, kind: 'number' as const, integer: false }),
+    fc.constant({ ...base, kind: 'boolean' as const }),
+    fc
+      .array(fc.oneof(fc.string({ maxLength: 6 }), fc.integer(), fc.boolean()), { maxLength: 8 })
+      .map((choices) => ({ ...base, kind: 'select' as const, choices })),
+  );
+
+  it('offers only refs that a dashboard with those variables accepts', () => {
+    fc.assert(
+      fc.property(field, variables, (param, declared) => {
+        const offered = bindableVariables(param, declared);
+        const bound: Dashboard = {
+          version: 2,
+          variables: declared,
+          layout: {
+            lg: offered.map((_, index) => ({ i: `w${index}`, x: 0, y: index, w: 1, h: 1 })),
+          },
+          widgets: offered.map(({ ref }, index) => ({
+            id: `w${index}`,
+            type: 'kpi',
+            queries: [{ slot: 'value', dataSourceId: 'source', params: { p: bindVariable(ref) } }],
+          })),
+        };
+        // No "Unknown variable" and no "has no part" warning: every ref names something real.
+        expect(validateDashboard(bound)).toMatchObject({ ok: true, warnings: [] });
+        for (const { ref, variable, part } of offered) {
+          expect(declared).toContain(variable);
+          expect(ref).toBe(part ? `${variable.name}.${part}` : variable.name);
+          expect(part !== undefined).toBe(variable.type === 'dateRange');
+        }
+      }),
+    );
+  });
+
+  it('never offers a variable whose value the param would reject', () => {
+    fc.assert(
+      fc.property(field, variables, (param, declared) => {
+        for (const { variable } of bindableVariables(param, declared)) {
+          if (param.kind === 'boolean') throw new Error('A checkbox takes no variable.');
+          if (param.kind === 'number') expect(variable.type).toBe('number');
+          if (param.kind === 'text') expect(variable.type).not.toBe('number');
+          if (param.kind === 'select') {
+            expect(variable.type).toBe('select');
+            const { options } = variable as Extract<DashboardVariable, { type: 'select' }>;
+            for (const option of options) expect(param.choices).toContain(option.value);
+          }
+        }
+      }),
     );
   });
 });

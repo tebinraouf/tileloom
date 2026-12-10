@@ -407,6 +407,13 @@ describe('<Dashboard> in view mode', () => {
       filterDateSeparator: 'L-between',
       filterDateOrder: 'L-date-order',
       filterDateIncomplete: 'L-date-incomplete',
+      variableValue: (filter) => `L-filter ${filter}`,
+      variableDateFrom: (filter) => `L-filter-from ${filter}`,
+      variableDateTo: (filter) => `L-filter-to ${filter}`,
+      variableUnavailable: (ref) => `L-unavailable ${ref}`,
+      boundToVariable: (param) => `L-bound-filter ${param}`,
+      boundToVariableWaits: 'L-filter-waits',
+      boundToUnavailableVariable: (param, ref) => `L-lost ${param} ${ref}`,
     };
     const nothing = defineDataSource({
       id: 'nothing',

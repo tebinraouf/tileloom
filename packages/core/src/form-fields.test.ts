@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
 import * as zm from 'zod/mini';
-import { bindableKeys, describeFields } from './forms';
+import type { DashboardVariable } from './dashboard';
+import { bindableKeys, bindableVariables, describeFields } from './forms';
 
 describe('describeFields', () => {
   it('turns an object schema into form fields', () => {
@@ -99,5 +100,39 @@ describe('bindableKeys', () => {
     expect(keysFor(z.enum(['eu']))).toEqual([]);
     expect(keysFor(z.number())).toEqual(['year']);
     expect(keysFor(z.boolean())).toEqual(['compact']);
+  });
+});
+
+describe('bindableVariables', () => {
+  const variables: DashboardVariable[] = [
+    { name: 'search', type: 'text' },
+    { name: 'minTotal', type: 'number' },
+    { name: 'region', type: 'select', options: [{ value: 'eu' }, { value: 'us' }] },
+    { name: 'plan', type: 'select', options: [{ value: 'free' }, { value: 'eu' }] },
+    { name: 'period', type: 'dateRange' },
+  ];
+  const refsFor = (schema: z.ZodType) =>
+    bindableVariables(describeFields(z.object({ p: schema })).fields[0]!, variables).map(
+      (entry) => entry.ref,
+    );
+
+  it('matches params to variables whose values they accept, in declaration order', () => {
+    expect(refsFor(z.string())).toEqual(['search', 'region', 'plan', 'period.from', 'period.to']);
+    expect(refsFor(z.number())).toEqual(['minTotal']);
+    expect(refsFor(z.enum(['eu', 'us', 'apac']))).toEqual(['region']);
+    expect(refsFor(z.enum(['eu']))).toEqual([]);
+    // A select of numbers has no variable to read: a select variable's values are strings.
+    expect(refsFor(z.literal(1).or(z.literal(2)))).toEqual([]);
+    expect(refsFor(z.boolean())).toEqual([]);
+  });
+
+  it('says which variable and which end of a date range each ref stands for', () => {
+    const [param] = describeFields(z.object({ from: z.string() })).fields;
+    expect(bindableVariables(param!, [variables[0]!, variables[4]!])).toEqual([
+      { ref: 'search', variable: variables[0] },
+      { ref: 'period.from', variable: variables[4], part: 'from' },
+      { ref: 'period.to', variable: variables[4], part: 'to' },
+    ]);
+    expect(bindableVariables(param!, [])).toEqual([]);
   });
 });

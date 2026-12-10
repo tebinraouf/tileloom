@@ -100,6 +100,20 @@ export interface Labels {
   filterDateOrder: string;
   /** The error for a date range with only one date filled in. */
   filterDateIncomplete: string;
+  /** A filter offered as a param's value in the wizard. */
+  variableValue: (filter: string) => string;
+  /** The first date of a date range filter, offered as a param's value. */
+  variableDateFrom: (filter: string) => string;
+  /** The last date of a date range filter, offered as a param's value. */
+  variableDateTo: (filter: string) => string;
+  /** The option for a saved binding to a filter that's gone or no longer fits the param. */
+  variableUnavailable: (ref: string) => string;
+  /** The sentence under the picker for a param bound to a filter. */
+  boundToVariable: (param: string) => string;
+  /** Added when the filter has no default, so the widget has nothing to show at first. */
+  boundToVariableWaits: string;
+  /** The sentence under the picker for a saved binding to a filter that's gone or doesn't fit. */
+  boundToUnavailableVariable: (param: string, ref: string) => string;
 }
 
 /** "Every minute", "Every 5 minutes": `count` of a unit, with the count left out for one. */
@@ -184,4 +198,13 @@ export const defaultLabels: Labels = {
   filterDateSeparator: 'to',
   filterDateOrder: 'The start date must be on or before the end date',
   filterDateIncomplete: 'Choose both a start and an end date',
+  variableValue: (filter) => `The ${filter} filter`,
+  variableDateFrom: (filter) => `The ${filter} filter's start date`,
+  variableDateTo: (filter) => `The ${filter} filter's end date`,
+  variableUnavailable: (ref) => `"${ref}" (not available)`,
+  boundToVariable: (param) => `Viewers set ${param} with this filter.`,
+  boundToVariableWaits:
+    'The widget waits until a viewer sets the filter. Give the filter a default to show data right away.',
+  boundToUnavailableVariable: (param, ref) =>
+    `${param} reads a filter named "${ref}", which this dashboard doesn't have or which no longer fits. The widget keeps this until you choose something else.`,
 };

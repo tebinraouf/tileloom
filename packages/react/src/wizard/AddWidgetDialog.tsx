@@ -3,6 +3,7 @@ import { useForm, useSelector } from '@tanstack/react-form';
 import * as z4 from 'zod/v4/core';
 import {
   bind,
+  bindVariable,
   isContextBinding,
   isVariableBinding,
   type AnyDataSource,
@@ -11,7 +12,12 @@ import {
   type WidgetQuery,
   type WidgetSize,
 } from '@tileloom/core';
-import { bindableKeys, describeFields, type FormField } from '@tileloom/core/forms';
+import {
+  bindableKeys,
+  bindableVariables,
+  describeFields,
+  type FormField,
+} from '@tileloom/core/forms';
 import { useDashboardContext } from '../dashboard-context';
 import { buttonClass, cn, inputClass } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
@@ -63,7 +69,10 @@ interface Values {
   sources: string[];
   /** Raw param values per slot, in the order `describeFields` lists them. */
   params: string[][];
-  /** Per param, the context key it's bound to, or `''` for a value set in the wizard. */
+  /**
+   * Per param, what it's bound to: `ctx:` and a context key, `var:` and what goes in `$var`, or
+   * `''` for a value set in the wizard. The prefix keeps a key and a variable name apart.
+   */
   bindings: string[][];
   /** Raw option values, in the order `describeFields` lists them. */
   options: string[];
@@ -71,13 +80,6 @@ interface Values {
 
 const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
   describeFields(source?.paramsSchema).fields;
-
-/**
- * The params the wizard has an input for. One saved as a variable binding has no input yet, so
- * it's left out of the form and `finish` writes it back as it was.
- */
-const shownFields = (source: AnyDataSource | undefined, saved: Params): FormField[] =>
-  fieldsOf(source).filter((field) => !isVariableBinding(saved[field.key]));
 
 const EMPTY: Values = { type: '', title: '', sources: [], params: [], bindings: [], options: [] };
 
@@ -96,7 +98,7 @@ function valuesFrom(
     const found = query && dataSources.get(query.dataSourceId);
     const source = found && input.shapes.includes(found.returns) ? found : undefined;
     const saved = (source && query?.params) || {};
-    return { source, fields: shownFields(source, saved), saved };
+    return { source, fields: fieldsOf(source), saved };
   });
   const options = widget.options ?? {};
   return {
@@ -109,7 +111,8 @@ function valuesFrom(
     bindings: slots.map(({ fields, saved }) =>
       fields.map((field) => {
         const value = saved[field.key];
-        return isContextBinding(value) ? value.$ctx : '';
+        if (isContextBinding(value)) return `ctx:${value.$ctx}`;
+        return isVariableBinding(value) ? `var:${value.$var}` : '';
       }),
     ),
     options: describeFields(type.optionsSchema).fields.map((field) =>
@@ -145,7 +148,13 @@ function Wizard({
   onCancel: () => void;
   onSave: (widget: NewWidget, size?: WidgetSize) => void;
 }) {
-  const { widgetTypes, dataSources, labels, contextSchema } = useDashboardContext();
+  const {
+    widgetTypes,
+    dataSources,
+    labels,
+    contextSchema,
+    variableDefinitions = [],
+  } = useDashboardContext();
   const contextFields = useMemo(() => describeFields(contextSchema).fields, [contextSchema]);
   const [step, setStep] = useState(0);
   const [typeError, setTypeError] = useState(false);
@@ -173,10 +182,7 @@ function Wizard({
       initial?.type === ofType ? initial.queries.find((query) => query.slot === slot) : undefined;
     return (source && saved?.dataSourceId === source.id && saved.params) || {};
   };
-  const fieldsFor = (slot: string, sourceId: string, ofType?: string): FormField[] => {
-    const source = dataSources.get(sourceId);
-    return shownFields(source, keptParams(slot, source, ofType));
-  };
+  const fieldsFor = (sourceId: string): FormField[] => fieldsOf(dataSources.get(sourceId));
 
   // Move focus to the new step's heading, so screen readers hear where they are.
   useEffect(() => {
@@ -196,8 +202,7 @@ function Wizard({
     );
     form.setFieldValue('type', id);
     form.setFieldValue('sources', sources);
-    const keys = Object.keys(next.inputs);
-    const params = sources.map((sourceId, i) => fieldsFor(keys[i]!, sourceId, id));
+    const params = sources.map(fieldsFor);
     form.setFieldValue(
       'params',
       params.map((fields) => fields.map(initialValue)),
@@ -211,7 +216,7 @@ function Wizard({
 
   const chooseSource = (slot: number, sourceId: string) => {
     form.setFieldValue(`sources[${slot}]`, sourceId);
-    const params = fieldsFor(slots[slot]![0], sourceId);
+    const params = fieldsFor(sourceId);
     form.setFieldValue(`params[${slot}]`, params.map(initialValue));
     form.setFieldValue(
       `bindings[${slot}]`,
@@ -227,10 +232,10 @@ function Wizard({
     }
     const names: string[] = [];
     if (step === 1) {
-      slots.forEach(([slot], i) => {
+      slots.forEach((_slot, i) => {
         names.push(`sources[${i}]`);
-        fieldsFor(slot, sourceIds[i] ?? '').forEach((_, j) => {
-          // A bound param gets its value from the context at runtime, so there's nothing to check.
+        fieldsFor(sourceIds[i] ?? '').forEach((_, j) => {
+          // A bound param gets its value at runtime, so there's nothing to check.
           if (!bindingKeys[i]?.[j]) names.push(`params[${i}][${j}]`);
         });
       });
@@ -263,7 +268,7 @@ function Wizard({
       const source = dataSources.get(value.sources[i] ?? '');
       if (!source) return;
       const kept = keptParams(slot, source);
-      const fields = shownFields(source, kept);
+      const fields = fieldsOf(source);
       const raw = value.params[i] ?? [];
       const bound = new Map<string, string>();
       fields.forEach((field, j) => {
@@ -277,17 +282,23 @@ function Wizard({
         unbound.map((entry) => entry.field),
         unbound.map((entry) => entry.raw),
       );
-      // Bound params only have a value at runtime, so their problems are left to the query.
+      // Bound params only have a value at runtime, so their problems are left to the query. That
+      // goes for a binding made in code on a param the form has no field for, too.
       const runtime = [
         ...bound.keys(),
-        ...Object.keys(kept).filter((key) => isVariableBinding(kept[key])),
+        ...Object.keys(kept).filter(
+          (key) => isVariableBinding(kept[key]) && !fields.some((field) => field.key === key),
+        ),
       ];
       issues.push(...issuesOf(source.paramsSchema, literal, `${source.name}: `, runtime));
       const params: Params = { ...omit(kept, fields), ...literal };
       for (const [param, key] of bound) {
-        // Keep the binding as saved, with its default, when it still reads the same key.
+        // Keep the binding as saved, with its default, when it still reads the same thing.
         const old = kept[param];
-        params[param] = isContextBinding(old) && old.$ctx === key ? old : bind(key);
+        const ref = key.slice(4);
+        if (key.startsWith('var:')) {
+          params[param] = isVariableBinding(old) && old.$var === ref ? old : bindVariable(ref);
+        } else params[param] = isContextBinding(old) && old.$ctx === ref ? old : bind(ref);
       }
       queries.push({
         slot,
@@ -381,7 +392,8 @@ function Wizard({
           const options = matching(slot.shapes);
           const required = slot.required !== false;
           const sourceId = sourceIds[i] ?? '';
-          const params = fieldsFor(key, sourceId);
+          const params = fieldsFor(sourceId);
+          const kept = keptParams(key, dataSources.get(sourceId));
           const label = labels.dataFor(slot.label ?? key);
           return (
             <section key={key} className="tl:flex tl:flex-col tl:gap-3">
@@ -416,26 +428,57 @@ function Wizard({
               {params.length > 0 && (
                 <div className="tl:flex tl:flex-col tl:gap-3 tl:border-l-2 tl:border-border tl:pl-3">
                   {params.map((param, j) => {
+                    const binding = bindingKeys[i]?.[j] ?? '';
                     const keys = bindableKeys(param, contextFields);
-                    const boundTo = keys.find((key) => key.key === bindingKeys[i]?.[j]);
+                    const boundTo = keys.find((key) => `ctx:${key.key}` === binding);
+                    const filters = bindableVariables(param, variableDefinitions);
+                    const filter = filters.find((entry) => `var:${entry.ref}` === binding);
+                    // A saved binding to a filter that's gone, or that no longer fits the param.
+                    const lost = binding.startsWith('var:') && !filter ? binding.slice(4) : null;
+                    const choices = [
+                      ...keys.map((key) => [`ctx:${key.key}`, labels.contextValue(key.label)]),
+                      ...filters.map(({ ref, variable, part }) => [
+                        `var:${ref}`,
+                        (part === 'from'
+                          ? labels.variableDateFrom
+                          : part
+                            ? labels.variableDateTo
+                            : labels.variableValue)(variable.label ?? variable.name),
+                      ]),
+                      ...(lost === null ? [] : [[binding, labels.variableUnavailable(lost)]]),
+                    ] as [string, string][];
+                    const old = kept[param.key];
+                    const waits =
+                      filter &&
+                      filter.variable.type !== 'text' &&
+                      filter.variable.default === undefined &&
+                      !(isVariableBinding(old) && old.$var === filter.ref && 'default' in old);
+                    const lostId = `${headingId}-${i}-${j}`;
                     return (
                       <div
                         key={`${sourceId}:${param.key}`}
                         className="tl:flex tl:flex-col tl:gap-2"
                       >
-                        {keys.length > 0 && (
+                        {choices.length > 0 && (
                           <BindingSelect
                             label={labels.valueSource(param.label)}
-                            value={boundTo?.key ?? ''}
-                            keys={keys}
+                            value={boundTo || filter || lost !== null ? binding : ''}
+                            choices={choices}
                             fixedLabel={labels.fixedValue}
-                            keyLabel={labels.contextValue}
+                            describedBy={lost === null ? undefined : lostId}
                             onChange={(key) => form.setFieldValue(`bindings[${i}][${j}]`, key)}
                           />
                         )}
-                        {boundTo ? (
+                        {boundTo || filter ? (
                           <p className="tl:text-xs tl:text-muted-foreground">
-                            {labels.boundToContext(param.label, boundTo.label)}
+                            {boundTo
+                              ? labels.boundToContext(param.label, boundTo.label)
+                              : labels.boundToVariable(param.label)}
+                            {waits && ` ${labels.boundToVariableWaits}`}
+                          </p>
+                        ) : lost !== null ? (
+                          <p id={lostId} className="tl:text-xs tl:text-destructive">
+                            {labels.boundToUnavailableVariable(param.label, lost)}
                           </p>
                         ) : (
                           <form.Field
@@ -591,16 +634,17 @@ function SourceSelect({
 function BindingSelect({
   label,
   value,
-  keys,
+  choices,
   fixedLabel,
-  keyLabel,
+  describedBy,
   onChange,
 }: {
   label: string;
   value: string;
-  keys: readonly FormField[];
+  /** Each binding the param can take, as its form value and the text to show. */
+  choices: readonly [string, string][];
   fixedLabel: string;
-  keyLabel: (key: string) => string;
+  describedBy?: string;
   onChange: (key: string) => void;
 }) {
   const id = useId();
@@ -612,13 +656,14 @@ function BindingSelect({
       <select
         id={id}
         value={value}
+        aria-describedby={describedBy}
         onChange={(event) => onChange(event.target.value)}
         className={inputClass}
       >
         <option value="">{fixedLabel}</option>
-        {keys.map((key) => (
-          <option key={key.key} value={key.key}>
-            {keyLabel(key.label)}
+        {choices.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
           </option>
         ))}
       </select>

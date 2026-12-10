@@ -10,6 +10,7 @@ import {
   type Dashboard as DashboardJson,
 } from '@tileloom/core';
 import { Dashboard, type DashboardProps } from '../Dashboard';
+import { defaultLabels } from '../labels';
 import { defineWidgetType } from '../widget-type';
 
 const revenue = defineDataSource({
@@ -228,7 +229,7 @@ describe('the add-widget wizard', () => {
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['A value set here', "The page's customer", "The page's region"]);
-    await user.selectOptions(storeSource, 'customer');
+    await user.selectOptions(storeSource, "The page's customer");
     expect(within(dialog).queryByRole('textbox', { name: 'Store' })).not.toBeInTheDocument();
     expect(within(dialog).getByText("Store follows the page's customer.")).toBeInTheDocument();
 
@@ -293,9 +294,9 @@ describe('editing a widget', () => {
     expect(within(dialog).getByRole('combobox', { name: 'Data for primary' })).toHaveValue(
       'revenue',
     );
-    expect(within(dialog).getByRole('combobox', { name: 'Where Store comes from' })).toHaveValue(
-      'storeId',
-    );
+    expect(
+      within(dialog).getByRole('combobox', { name: 'Where Store comes from' }),
+    ).toHaveDisplayValue("The page's store");
     expect(within(dialog).getByRole('combobox', { name: 'region' })).toHaveValue('us');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'region' }), 'eu');
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -332,38 +333,6 @@ describe('editing a widget', () => {
     expect(onChange.mock.lastCall![0]).toEqual({ ...saved, version: 2 });
   });
 
-  it('keeps a param bound to a variable, which the wizard has no input for yet', async () => {
-    const query = {
-      slot: 'primary',
-      dataSourceId: 'revenue',
-      params: { storeId: bindVariable('store', 'a'), region: 'us' },
-    };
-    const bound: DashboardJson = {
-      version: 2,
-      variables: [{ name: 'store', type: 'text', label: 'Store', default: 'b' }],
-      layout: saved.layout,
-      widgets: [{ id: 'sales', type: 'kpi', title: 'Store A', queries: [query] }],
-    };
-    const { onChange, user } = renderEditor({ dashboard: bound, contextSchema });
-    await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
-    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
-
-    // storeId is required, but it is bound, so it has no input and nothing to check.
-    expect(within(dialog).queryByRole('combobox', { name: /Where Store comes from/ })).toBeNull();
-    expect(within(dialog).queryByRole('textbox', { name: /Store/ })).toBeNull();
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'region' }), 'eu');
-    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    const next = onChange.mock.lastCall![0] as DashboardJson;
-    expect(next.widgets[0]!.queries).toEqual([
-      { ...query, params: { storeId: bindVariable('store', 'a'), region: 'eu' } },
-    ]);
-    expect(next.variables).toEqual(bound.variables);
-  });
-
   it('drops settings of the old type when the type changes', async () => {
     const { onChange, user } = renderEditor({ dashboard: saved });
     await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
@@ -390,5 +359,334 @@ describe('editing a widget', () => {
     });
     expect(screen.getByRole('button', { name: 'Remove gauge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Edit/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('binding a param to a filter', () => {
+  const orders = defineDataSource({
+    id: 'orders',
+    name: 'Orders',
+    returns: 'scalar',
+    paramsSchema: z.object({
+      search: z.string(),
+      minTotal: z.number().optional(),
+      region: z.enum(['eu', 'us']).optional(),
+      paid: z.boolean().default(false),
+      // The wizard has no field for an object, so only code can set or bind this one.
+      period: z.object({ from: z.string(), to: z.string() }).optional(),
+    }),
+    query: async () => ({ value: 1 }),
+  });
+  const variables: DashboardJson['variables'] = [
+    { name: 'search', type: 'text', label: 'Search' },
+    { name: 'minTotal', type: 'number', label: 'Minimum total' },
+    {
+      name: 'region',
+      type: 'select',
+      label: 'Region',
+      default: 'eu',
+      options: [{ value: 'eu', label: 'Europe' }, { value: 'us' }],
+    },
+    { name: 'plan', type: 'select', label: 'Plan', options: [{ value: 'free' }, { value: 'eu' }] },
+    { name: 'period', type: 'dateRange', label: 'Period' },
+    { name: 'market', type: 'select', options: [{ value: 'us' }] },
+  ];
+  const withFilters: DashboardJson = { version: 2, variables, layout: { lg: [] }, widgets: [] };
+  const dataSources = [orders, revenue];
+  const waits = defaultLabels.boundToVariableWaits;
+
+  const optionsOf = (select: HTMLElement) =>
+    within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+  const source = (dialog: HTMLElement, param: string) =>
+    within(dialog).getByRole('combobox', { name: `Where ${param} comes from` });
+
+  /** Opens the wizard on its data step, for a new KPI or for the widget titled `edit`. */
+  async function openDataStep(dashboard: DashboardJson, edit?: string) {
+    const rendered = renderEditor({ dashboard, dataSources });
+    const { user } = rendered;
+    await user.click(screen.getByRole('button', { name: edit ? `Edit ${edit}` : 'Add widget' }));
+    const dialog = await screen.findByRole('dialog');
+    if (!edit) await user.click(within(dialog).getByRole('radio', { name: /KPI/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    return { ...rendered, dialog };
+  }
+
+  async function finish(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: /^(Add|Save)$/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  }
+
+  const editing = (params: Record<string, unknown>): DashboardJson => ({
+    ...withFilters,
+    layout: { lg: [{ i: 'w', x: 0, y: 0, w: 3, h: 2 }] },
+    widgets: [
+      {
+        id: 'w',
+        type: 'kpi',
+        title: 'Orders',
+        queries: [{ slot: 'primary', dataSourceId: 'orders', params: params as never }],
+      },
+    ],
+  });
+
+  it('offers each param the filters whose values it accepts, after the fixed value', async () => {
+    const { dialog } = await openDataStep(withFilters);
+    // Text takes text, lists and either end of a date range, but not a number.
+    expect(optionsOf(source(dialog, 'search'))).toEqual([
+      'A value set here',
+      'The Search filter',
+      'The Region filter',
+      'The Plan filter',
+      "The Period filter's start date",
+      "The Period filter's end date",
+      'The market filter',
+    ]);
+    expect(optionsOf(source(dialog, 'minTotal'))).toEqual([
+      'A value set here',
+      'The Minimum total filter',
+    ]);
+    // Plan has a choice ("free") that the region param would reject, so it isn't offered.
+    expect(optionsOf(source(dialog, 'region'))).toEqual([
+      'A value set here',
+      'The Region filter',
+      'The market filter',
+    ]);
+    expect(within(dialog).queryByRole('combobox', { name: /paid comes from/ })).toBeNull();
+    expect(within(dialog).getByRole('checkbox', { name: 'paid' })).toBeInTheDocument();
+  });
+
+  it('lists context keys before filters and keeps a key and a filter of one name apart', async () => {
+    const { user, onChange } = renderEditor({
+      dashboard: withFilters,
+      dataSources,
+      contextSchema: z.object({ region: z.enum(['eu', 'us']) }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Add widget' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: /KPI/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(optionsOf(source(dialog, 'region'))).toEqual([
+      'A value set here',
+      "The page's region",
+      'The Region filter',
+      'The market filter',
+    ]);
+    await user.selectOptions(source(dialog, 'region'), 'The Region filter');
+    await user.selectOptions(source(dialog, 'search'), "The page's region");
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      paid: false,
+      region: { $var: 'region' },
+      search: { $ctx: 'region' },
+    });
+  });
+
+  it('binds a text, a number and a select param, and says when the widget will wait', async () => {
+    const { user, dialog, onChange } = await openDataStep(withFilters);
+    await user.selectOptions(source(dialog, 'search'), "The Period filter's start date");
+    await user.selectOptions(source(dialog, 'minTotal'), 'The Minimum total filter');
+    await user.selectOptions(source(dialog, 'region'), 'The Region filter');
+
+    // A bound param has no input; search is required and still lets the step through.
+    expect(within(dialog).queryByRole('textbox', { name: 'search' })).toBeNull();
+    expect(within(dialog).queryByRole('spinbutton', { name: 'minTotal' })).toBeNull();
+    expect(within(dialog).queryByRole('combobox', { name: 'region' })).toBeNull();
+    // Period and Minimum total have no default, so their widgets start out waiting. Region has one.
+    expect(within(dialog).getByText(`Viewers set search with this filter. ${waits}`)).toBeVisible();
+    expect(
+      within(dialog).getByText(`Viewers set minTotal with this filter. ${waits}`),
+    ).toBeVisible();
+    expect(within(dialog).getByText('Viewers set region with this filter.')).toBeVisible();
+
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries).toEqual([
+      {
+        slot: 'primary',
+        dataSourceId: 'orders',
+        params: {
+          paid: false,
+          search: { $var: 'period.from' },
+          minTotal: { $var: 'minTotal' },
+          region: { $var: 'region' },
+        },
+      },
+    ]);
+  });
+
+  it('binds to the end of a date range, to a list and to a text filter', async () => {
+    const { user, dialog, onChange } = await openDataStep(withFilters);
+    await user.selectOptions(source(dialog, 'search'), "The Period filter's end date");
+    expect(source(dialog, 'search')).toHaveValue('var:period.to');
+    await user.selectOptions(source(dialog, 'search'), 'The Plan filter');
+    expect(within(dialog).getByText(`Viewers set search with this filter. ${waits}`)).toBeVisible();
+    await user.selectOptions(source(dialog, 'search'), 'The Search filter');
+    // A text filter always has a value, the empty string at least, so nothing waits for it.
+    expect(within(dialog).getByText('Viewers set search with this filter.')).toBeVisible();
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      paid: false,
+      search: { $var: 'search' },
+    });
+  });
+
+  it('shows a saved binding, and keeps it with its default when it is left alone', async () => {
+    const params = {
+      search: 'shoes',
+      minTotal: bindVariable('minTotal', 10),
+      region: bindVariable('region'),
+      period: bindVariable('period'),
+    };
+    const { user, dialog, onChange } = await openDataStep(editing(params), 'Orders');
+    expect(source(dialog, 'minTotal')).toHaveDisplayValue('The Minimum total filter');
+    expect(source(dialog, 'region')).toHaveDisplayValue('The Region filter');
+    expect(source(dialog, 'search')).toHaveDisplayValue('A value set here');
+    // The binding brings its own default, so the widget has something to show from the start.
+    expect(within(dialog).getByText('Viewers set minTotal with this filter.')).toBeVisible();
+
+    await user.clear(within(dialog).getByRole('textbox', { name: 'search' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'search' }), 'boots');
+    await finish(user, dialog);
+    // `period` is an object param bound in code: no field, and written back as it was.
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      ...params,
+      search: 'boots',
+      paid: false,
+    });
+  });
+
+  it('drops the default of a binding that is pointed at another filter', async () => {
+    const { user, dialog, onChange } = await openDataStep(
+      editing({ search: bindVariable('search', 'shoes') }),
+      'Orders',
+    );
+    await user.selectOptions(source(dialog, 'search'), 'The Plan filter');
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      search: { $var: 'plan' },
+      paid: false,
+    });
+  });
+
+  it('turns a bound param back into a value set in the wizard', async () => {
+    const { user, dialog, onChange } = await openDataStep(
+      editing({ search: bindVariable('search'), region: bindVariable('region') }),
+      'Orders',
+    );
+    await user.selectOptions(source(dialog, 'search'), 'A value set here');
+    await user.selectOptions(source(dialog, 'region'), 'A value set here');
+    // The value is required again now that nothing else supplies it.
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(within(dialog).getByRole('textbox', { name: 'search' })).toBeInvalid();
+    await user.type(within(dialog).getByRole('textbox', { name: 'search' }), 'hats');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'region' }), 'us');
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      search: 'hats',
+      region: 'us',
+      paid: false,
+    });
+  });
+
+  it('checks a param against its schema once it is no longer bound', async () => {
+    const coupons = defineDataSource({
+      id: 'coupons',
+      name: 'Coupons',
+      returns: 'scalar',
+      paramsSchema: z.object({ code: z.string().min(3) }),
+      query: async () => ({ value: 1 }),
+    });
+    const { user, onChange } = renderEditor({
+      dashboard: {
+        ...withFilters,
+        layout: { lg: [{ i: 'w', x: 0, y: 0, w: 3, h: 2 }] },
+        widgets: [
+          {
+            id: 'w',
+            type: 'kpi',
+            title: 'Coupons',
+            queries: [
+              {
+                slot: 'primary',
+                dataSourceId: 'coupons',
+                params: { code: bindVariable('search') },
+              },
+            ],
+          },
+        ],
+      },
+      dataSources: [coupons],
+    });
+    await user.click(screen.getByRole('button', { name: 'Edit Coupons' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.selectOptions(source(dialog, 'code'), 'A value set here');
+    await user.type(within(dialog).getByRole('textbox', { name: 'code' }), 'a');
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/^Coupons: code: /);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('marks a binding to a missing or unfitting filter and keeps it until it is changed', async () => {
+    const params = {
+      search: bindVariable('gone.from', 'x'),
+      // Plan offers "free", which this param doesn't accept.
+      region: bindVariable('plan'),
+      // The whole range can't be a number.
+      minTotal: bindVariable('period'),
+    };
+    const { user, dialog, onChange } = await openDataStep(editing(params), 'Orders');
+    const search = source(dialog, 'search');
+    expect(search).toHaveDisplayValue('"gone.from" (not available)');
+    expect(optionsOf(search).at(-1)).toBe('"gone.from" (not available)');
+    expect(search).toHaveAccessibleDescription(
+      defaultLabels.boundToUnavailableVariable('search', 'gone.from'),
+    );
+    expect(source(dialog, 'region')).toHaveDisplayValue('"plan" (not available)');
+    expect(source(dialog, 'minTotal')).toHaveDisplayValue('"period" (not available)');
+    expect(within(dialog).queryByRole('textbox', { name: 'search' })).toBeNull();
+
+    // It doesn't hold the author up, and saving writes all three back untouched.
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Back' }));
+    await user.selectOptions(source(dialog, 'minTotal'), 'The Minimum total filter');
+    // Once another choice is made the lost one is no longer offered.
+    expect(optionsOf(source(dialog, 'minTotal'))).toEqual([
+      'A value set here',
+      'The Minimum total filter',
+    ]);
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      ...params,
+      minTotal: { $var: 'minTotal' },
+      paid: false,
+    });
+  });
+
+  it('goes back to values set in the wizard when the data source changes', async () => {
+    const { user, dialog, onChange } = await openDataStep(
+      editing({ search: bindVariable('search'), minTotal: bindVariable('minTotal') }),
+      'Orders',
+    );
+    const data = within(dialog).getByRole('combobox', { name: 'Data for primary' });
+    await user.selectOptions(data, 'Revenue');
+    await user.selectOptions(data, 'Orders');
+    expect(source(dialog, 'search')).toHaveDisplayValue('A value set here');
+    expect(source(dialog, 'minTotal')).toHaveDisplayValue('A value set here');
+    await user.type(within(dialog).getByRole('textbox', { name: 'search' }), 'hats');
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      search: 'hats',
+      paid: false,
+    });
+  });
+
+  it('shows no picker when the dashboard has neither filters nor a context schema', async () => {
+    const { dialog } = await openDataStep({ ...withFilters, variables: undefined });
+    expect(within(dialog).queryByRole('combobox', { name: /comes from/ })).toBeNull();
   });
 });

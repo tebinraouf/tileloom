@@ -1,5 +1,6 @@
 import { globalRegistry, type $ZodType, type $ZodTypes } from 'zod/v4/core';
 import type { JsonValue } from './bindings';
+import type { DashboardVariable } from './dashboard';
 
 interface BaseField {
   key: string;
@@ -155,5 +156,40 @@ export function bindableKeys(param: FormField, context: readonly FormField[]): F
       return key.kind === 'select' && key.choices.every((choice) => param.choices.includes(choice));
     }
     return key.kind === param.kind;
+  });
+}
+
+export interface BindableVariable {
+  /** What goes in `$var`: the name, or `name.from` / `name.to`. */
+  ref: string;
+  variable: DashboardVariable;
+  part?: 'from' | 'to';
+}
+
+/**
+ * The variables a param can be bound to, in declaration order. A text param takes text and
+ * select variables and either end of a date range, a number param takes number variables, and a
+ * select param takes select variables whose options it all allows. A checkbox takes none.
+ */
+export function bindableVariables(
+  param: FormField,
+  variables: readonly DashboardVariable[],
+): BindableVariable[] {
+  return variables.flatMap((variable): BindableVariable[] => {
+    const { name, type } = variable;
+    if (type === 'dateRange') {
+      return param.kind === 'text'
+        ? (['from', 'to'] as const).map((part) => ({ ref: `${name}.${part}`, variable, part }))
+        : [];
+    }
+    const fits =
+      param.kind === 'text'
+        ? type !== 'number'
+        : param.kind === 'number'
+          ? type === 'number'
+          : param.kind === 'select' &&
+            type === 'select' &&
+            variable.options.every((option) => param.choices.includes(option.value));
+    return fits ? [{ ref: name, variable }] : [];
   });
 }

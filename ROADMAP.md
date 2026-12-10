@@ -75,8 +75,11 @@ Worked through top to bottom. Each finished item ships in its own release.
       binding resolved apart from `$ctx`, and schema version 2 with a migration from 1
 - [x] Filter bar above the grid that sets variables, with `initialVariables` and
       `onVariablesChange` (decisions 34, 35)
-- [ ] Declare and edit a dashboard's variables in edit mode, and bind params to them in the
-      wizard
+- [x] Bind params to a dashboard's variables in the wizard
+- [ ] Declare and edit a dashboard's variables in edit mode (an "Edit filters" dialog). Waiting
+      for the owner: built to its design, the dialog takes the wizard chunk to about 10.1 kB
+      against its 8 kB budget. The options are to raise that budget to about 10.5 kB, to give
+      the dialog its own lazy chunk with its own size-limit entry, or to design a smaller dialog
 - [ ] Actions registry in core (decisions 37, 39, 40, 41): `inputSchema`, `run`, `invalidates`,
       `confirm` and `ActionError`
 - [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
@@ -100,6 +103,8 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [ ] Pie and donut chart widget
 - [ ] Copy and paste widgets between dashboards as JSON
 - [ ] Area and scatter chart options
+- [ ] A wizard control for a binding's own default, so a widget bound to a filter without a
+      default can show data before a viewer sets it (decision 45)
 
 ## Later
 

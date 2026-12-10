@@ -405,7 +405,8 @@ Decided on 2026-12-10, while building decisions 32, 33 and 36.
 52. The wizard can't bind to variables yet, so when editing a widget it leaves a param bound to
     one out of the form and writes it back unchanged (decision 16: what the wizard can't show is
     kept). This decision also said that `<Dashboard>` gives every variable its default until the
-    filter bar exists; decisions 53 to 60 replace that part.
+    filter bar exists; decisions 53 to 60 replace that part. Decisions 61 to 63 replace the
+    rest: the wizard now shows such a param and can bind one.
 
 ## The filter bar
 
@@ -459,3 +460,36 @@ Decided on 2026-12-10, while building decisions 34 and 35.
     region, which now also speaks in view mode. Each filter message goes into a new node, so
     the same message twice in a row ("Region filter applied") is spoken twice, and the region
     is cleared when editing stops, so an old edit message isn't repeated.
+
+## Binding params to variables in the wizard
+
+Decided on 2026-12-10, while building the wizard half of "declare and edit variables in edit
+mode, and bind params to them".
+
+61. The wizard's "Where … comes from" picker lists the dashboard's variables after the context
+    keys, and calls them filters, the word viewers already see on the bar. Matching is
+    `bindableVariables` in `@tileloom/core/forms`: a text param takes text and select variables
+    and either end of a date range (`period.from`, `period.to`), a number param takes number
+    variables, a select param takes select variables whose options it all accepts, and a
+    checkbox takes none. An object param can't be bound to a whole date range here, because the
+    wizard has no field for object params; a binding like that made in code is written back as
+    it was.
+62. A binding the author leaves alone is saved exactly as it was loaded, its `default` included.
+    Pointing the param at another variable writes a new `{ "$var": ref }` without a default.
+    The wizard has no control for a binding's own default yet, so a param bound here to a
+    number, select or date range variable that declares no default makes its tile wait until a
+    viewer sets the filter. The wizard says so under the picker. A control for the default is
+    on the roadmap.
+63. A saved binding to a variable that is gone, or that no longer fits the param, gets one extra
+    option, `"ref" (not available)`, with a sentence under the picker. It doesn't block Next or
+    Save and is written back untouched until the author picks something else (decision 16).
+    Inside the form, a binding is held as `ctx:key` or `var:ref`, so a context key and a
+    variable of the same name can't be mistaken for each other.
+64. The dialog for declaring and editing variables is designed but not in this release. Built
+    to that design and placed in the wizard's lazy chunk, it took the chunk to 10.13 kB, over
+    the 8 kB budget. The chunk was 5.81 kB before this release and is 6.19 kB with the binding
+    picker alone. The choice between a larger budget, a chunk of its own and a smaller design
+    is the owner's.
+    For the same reason nothing was added to core's main entry, which sits at 11.99 kB of
+    12 kB: `bindableVariables` lives in `@tileloom/core/forms` and imports only types from the
+    rest of core.
