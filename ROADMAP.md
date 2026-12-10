@@ -82,6 +82,19 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
 - [ ] Host-supplied input components for generated forms (decision 42)
 - [x] Set the dashboard title and refresh interval from edit mode
+- [ ] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
+      starter's `#root { text-align: center }` centers tile titles, values and the wizard's
+      text, and the grid stops short of the Edit button's right edge. A dashboard should lay
+      its own text out the same way whatever `text-align` the host page sets (found while
+      following the docs' Try it now page in a fresh `npm create vite` project)
+- [ ] The KPI's small label under the value ("Last 7 days") is hard to read on a white page:
+      about 3.8:1 contrast at 14px, under the 4.5:1 WCAG AA asks for
+- [ ] A line or bar chart prints an ECharts warning in the browser console of an app in dev
+      mode (`Specified grid.containLabel but no use(LegacyGridContainLabel)`), which reads as
+      if the developer set something up wrong
+- [ ] On first paint a dashboard is briefly laid out for the wrong width, then corrects itself
+      within about half a second: on a 360px phone the page scrolls sideways for that moment,
+      and on desktop the last tile pokes past its container
 - [ ] Duplicate a widget in edit mode
 - [ ] Tile minimum and maximum sizes per widget type
 - [ ] Pie and donut chart widget

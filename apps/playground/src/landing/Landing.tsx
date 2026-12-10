@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import { BookOpen, Braces, ExternalLink, Feather, Link2, Palette, ShieldCheck } from 'lucide-react';
 import { CodeBlock } from './CodeBlock';
 import { HeroLoom } from './HeroLoom';
 import { LayoutDemo } from './LayoutDemo';
 import { LiveDemo } from './LiveDemo';
+import { FIRST_DOC } from '../docs/registry';
 
 const REPO = 'https://github.com/tebinraouf/tileloom';
 const STORYBOOK = `${import.meta.env.BASE_URL}storybook/`;
@@ -57,7 +59,7 @@ export const revenue = defineDataSource({
   },
   {
     title: 'Drop in the dashboard',
-    status: 'planned',
+    status: 'today',
     label: 'SalesPage.tsx',
     code: `import { Dashboard } from '@tileloom/react';
 
@@ -71,7 +73,7 @@ export const revenue = defineDataSource({
     note: (
       <>
         Your users press Edit, add tiles, pick data and drag them around. You get plain JSON in{' '}
-        <code>onSave</code>. Props may still change before 0.1.0.
+        <code>onSave</code>.
       </>
     ),
   },
@@ -135,7 +137,7 @@ function StatusPill({ status }: { status: 'today' | 'planned' }) {
     </span>
   ) : (
     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-300">
-      Coming in 0.1.0
+      Planned
     </span>
   );
 }
@@ -166,6 +168,9 @@ export function Landing() {
           <a href="#start" className="hidden hover:underline sm:inline">
             Get started
           </a>
+          <Link to="/docs/$slug" params={{ slug: FIRST_DOC }} className="hover:underline">
+            Docs
+          </Link>
           <a href={STORYBOOK} className="hover:underline">
             Storybook
           </a>
@@ -179,8 +184,8 @@ export function Landing() {
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 pt-10 pb-20 md:grid-cols-[1.1fr_1fr]">
           <div>
             <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-stone-300 px-3 py-1 text-xs dark:border-stone-700">
-              <span className="size-1.5 rounded-full bg-amber-500" /> Pre-release · 0.1.0 is being
-              built in the open
+              <span className="size-1.5 rounded-full bg-amber-500" /> On npm · MIT licensed · built
+              in the open
             </p>
             <h1 className="text-5xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
               Let your users weave their own dashboards.
@@ -197,12 +202,13 @@ export function Landing() {
               >
                 Play with the demo
               </a>
-              <a
-                href="#start"
+              <Link
+                to="/docs/$slug"
+                params={{ slug: FIRST_DOC }}
                 className="rounded-full border border-stone-300 px-5 py-3 text-sm font-semibold hover:bg-white dark:border-stone-700 dark:hover:bg-stone-900"
               >
-                See the code
-              </a>
+                Read the docs
+              </Link>
             </div>
           </div>
           <div className="flex justify-center">
@@ -240,8 +246,11 @@ export function Landing() {
           <div className="mx-auto max-w-6xl px-6">
             <h2 className="text-3xl font-bold tracking-tight">Get started</h2>
             <p className="mt-3 mb-10 max-w-2xl text-stone-600 dark:text-stone-300">
-              Four steps from nothing to a dashboard your users can edit. Each one says whether it
-              works now or lands with 0.1.0.
+              Four steps from nothing to a dashboard your users can edit. The{' '}
+              <Link to="/docs/$slug" params={{ slug: FIRST_DOC }} className="underline">
+                docs
+              </Link>{' '}
+              have a version you can edit on the page.
             </p>
             <ol className="flex flex-col gap-12">
               {STEPS.map((step, index) => (
@@ -290,6 +299,9 @@ export function Landing() {
         <a href={`${REPO}/blob/main/ROADMAP.md`} className="hover:underline">
           Roadmap
         </a>
+        <Link to="/docs/$slug" params={{ slug: FIRST_DOC }} className="hover:underline">
+          Docs
+        </Link>
         <a href={`${import.meta.env.BASE_URL}playground`} className="hover:underline">
           Playground
         </a>

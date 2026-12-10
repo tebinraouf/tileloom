@@ -1,0 +1,39 @@
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
+
+export interface DocEntry {
+  /** The last part of the URL: /docs/<slug>. */
+  slug: string;
+  title: string;
+  /** One line for the sidebar filter and the page's meta description. */
+  summary: string;
+  section: string;
+  /** Extra words the sidebar filter should find this page by. */
+  keywords: string;
+  /** Each page is its own chunk, loaded when it's first opened. */
+  component: LazyExoticComponent<ComponentType>;
+}
+
+/** Every docs page, in reading order. The sidebar and the previous/next links come from this. */
+export const DOCS: readonly DocEntry[] = [
+  {
+    slug: 'try-it',
+    title: 'Try it now',
+    summary: 'A live dashboard you can edit on the page: add, move and save widgets.',
+    section: 'Get started',
+    keywords: 'demo json edit wizard undo vite install run example',
+    component: lazy(() => import('./pages/TryItPage')),
+  },
+];
+
+export const FIRST_DOC = DOCS[0]!.slug;
+
+export const REPO = 'https://github.com/tebinraouf/tileloom';
+
+/** Places outside the docs that the sidebar links to. */
+export const RESOURCES: readonly { label: string; href: string; external: boolean }[] = [
+  { label: 'Playground', href: `${import.meta.env.BASE_URL}playground`, external: false },
+  { label: 'Storybook', href: `${import.meta.env.BASE_URL}storybook/`, external: false },
+  { label: 'Changelog', href: `${REPO}/releases`, external: true },
+  { label: 'Roadmap', href: `${REPO}/blob/main/ROADMAP.md`, external: true },
+  { label: 'GitHub', href: REPO, external: true },
+];

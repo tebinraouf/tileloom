@@ -6,8 +6,10 @@ import {
   createRouter,
   lazyRouteComponent,
   Outlet,
+  redirect,
   RouterProvider,
 } from '@tanstack/react-router';
+import { FIRST_DOC } from './docs/registry';
 import { Landing } from './landing/Landing';
 import './index.css';
 
@@ -26,8 +28,24 @@ const playgroundRoute = createRoute({
   component: lazyRouteComponent(() => import('./playground/Playground'), 'Playground'),
 });
 
+// /docs has no page of its own; it opens the first one.
+const docsIndexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/docs',
+  beforeLoad: () => {
+    throw redirect({ to: '/docs/$slug', params: { slug: FIRST_DOC }, replace: true });
+  },
+});
+
+const docsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/docs/$slug',
+  // The docs shell is one chunk and each page another, so the landing page pays for neither.
+  component: lazyRouteComponent(() => import('./docs/DocsLayout'), 'DocsLayout'),
+});
+
 const router = createRouter({
-  routeTree: rootRoute.addChildren([landingRoute, playgroundRoute]),
+  routeTree: rootRoute.addChildren([landingRoute, playgroundRoute, docsIndexRoute, docsRoute]),
   basepath: import.meta.env.BASE_URL,
 });
 
