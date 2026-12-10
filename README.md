@@ -269,6 +269,47 @@ export function Report() {
 - Filter values are never written into the dashboard JSON. Save passes on the declarations as
   they were.
 
+### Server components
+
+The `@tileloom/react` and `@tileloom/widgets` builds start with `'use client'`. A React Server
+Component can import `<Dashboard>` and the widget types and render them, without a wrapper file
+of your own. `@tileloom/core` has no such line, so loading, validating and migrating a dashboard,
+and running actions, work on the server.
+
+```tsx
+// A server component. No 'use client' here, and no wrapper file for <Dashboard>.
+import { loadDashboard } from '@tileloom/core';
+import { Dashboard } from '@tileloom/react';
+import { kpi } from '@tileloom/widgets/kpi';
+import { line } from '@tileloom/widgets/line';
+import '@tileloom/react/styles.css';
+import { dataSources } from './data-sources'; // your file; it starts with 'use client'
+
+export default async function CustomerPage({ customerId }: { customerId: string }) {
+  const result = loadDashboard(await readSavedDashboard(customerId)); // runs on the server
+  if (!result.ok) return <p>This dashboard couldn't be loaded.</p>;
+  return (
+    <Dashboard
+      dashboard={result.dashboard}
+      widgetTypes={[kpi, line]}
+      dataSources={dataSources}
+      context={{ customerId }}
+    />
+  );
+}
+```
+
+Two things to know. In a server file, import core's functions from `@tileloom/core`: the same
+names imported from `@tileloom/react` are references to client code and can't be called there.
+And props that go from a server component to `<Dashboard>` have to be serializable. The dashboard
+JSON and `context` are. Data sources, a `contextSchema` and callbacks like `onSave` aren't, so
+define them in a file that starts with `'use client'` and import them from it.
+
+Some bundlers reject `export *` in a client module, and `@tileloom/react` re-exports core that
+way. webpack in Next.js is one: it stops with "unsupported to use "export \*" in a client
+boundary". There, keep rendering `<Dashboard>` from your own `'use client'` file, which works as
+it did before.
+
 ## Actions
 
 For widgets that change data, a host registers actions next to its data sources and adds the

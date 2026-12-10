@@ -29,6 +29,14 @@ export default defineConfig({
           setupFiles: ['./src/test/setup.ts'],
         },
       },
+      {
+        // Reads the built files in packages/*/dist, so `pnpm build` has to run first.
+        test: {
+          name: 'build',
+          environment: 'node',
+          include: ['tests/**/*.test.ts'],
+        },
+      },
     ],
     passWithNoTests: true,
     coverage: {

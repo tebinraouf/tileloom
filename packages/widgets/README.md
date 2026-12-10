@@ -3,6 +3,8 @@
 Optional built-in widgets for [tileloom](https://github.com/tebinraouf/tileloom#readme). Register
 the ones you want alongside your own widget types.
 
+The build starts with `'use client'`, so a React Server Component can import it directly.
+
 ```tsx
 import { Dashboard } from '@tileloom/react';
 import { kpi } from '@tileloom/widgets/kpi';

@@ -13,6 +13,7 @@
     "packages/*/src/**/*.test.ts",
     "packages/*/src/**/*.test.tsx",
     "packages/*/src/test",
+    "tests",
     "vitest.config.ts",
     "packages/*/src/**/*.stories.tsx",
     ".storybook/*.ts",

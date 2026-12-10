@@ -701,3 +701,21 @@ component, there were no example apps, and ten versions had gone out in one day.
     a social preview image. Launch posts are not being drafted for now.
 98. Questions go to GitHub Discussions, linked from the README and the docs. Issues stay for
     bugs and feature requests.
+99. How decision 88 was built. `'use client';` is the first line of every JavaScript file the
+    two packages' `exports` maps point at, ESM and CJS: 2 files in `@tileloom/react` and 12 in
+    `@tileloom/widgets`. Shared and lazy chunks don't get it, because they are only reachable
+    through an entry file and the lazy chunks have little room left in their budgets.
+    `scripts/add-use-client.mjs` adds the line after tsup runs: with `treeshake` on, Rollup
+    drops a tsup `banner` and warns that the directive was ignored. The script reads the file
+    list from the package's own `exports`, so a new entry point gets the line too, and it
+    prepends one `;` to the source map's `mappings` so the map stays exact.
+    `tests/build-output.test.ts` reads `dist/` and the exports maps, and fails if an entry
+    lacks the line or a core file has it. The initial load measures 13.96 kB of 14 kB with the
+    line, up from 13.94 kB. One gap is known. The ESM entry of `@tileloom/react` keeps
+    `export * from '@tileloom/core'` and `'@tileloom/core/actions'`. Turbopack accepts that in
+    a client module. webpack in Next.js does not, and stops with "unsupported to use "export
+    \*" in a client boundary". Naming the 57 re-exports makes webpack accept it and brings the
+    initial load to 14.23 kB. Moving the component code into a chunk behind an `index.js`
+    without the directive came to 14.16 kB when the designer tried it. Both are over the 14 kB
+    budget, so the choice is the owner's and the roadmap lists it. Until then an app's own
+    `'use client'` wrapper works on webpack as it did before.
