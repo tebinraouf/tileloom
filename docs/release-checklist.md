@@ -25,9 +25,8 @@ Releases are cut straight on `main`, with no "Version packages" pull request
 3. `pnpm install --lockfile-only`, then `pnpm verify` again, and commit as `Release vX.Y.Z`.
 4. Push the changes and the release commit to `main` together, so the release workflow never
    sees pending changesets.
-5. Create the GitHub Release on the release commit:
-   `node scripts/release-notes.mjs > notes.md`, then
-   `gh api repos/tebinraouf/tileloom/releases -f tag_name=vX.Y.Z -f target_commitish=<sha> -f name=vX.Y.Z -F body=@notes.md`.
+5. The release workflow tags the release commit `vX.Y.Z` and creates its GitHub Release with
+   the notes from `scripts/release-notes.mjs`. Check that it ran.
 6. Once `RELEASE_ENABLED` is `true`, the release workflow publishes the new version to npm with
    provenance. Check that its run passed.
 

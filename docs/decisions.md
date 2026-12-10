@@ -11,9 +11,9 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
    have to work out which versions are compatible.
    Releases are cut on `main` without a "Version packages" pull request: `pnpm version-packages`
    bumps the versions and writes each package's `CHANGELOG.md`, that commit is pushed to `main`
-   with the changes it releases, and a GitHub Release tagged `vX.Y.Z` carries the notes from
-   `scripts/release-notes.mjs`. The release workflow then publishes to npm once that is turned
-   on. Changelogs use Changesets' built-in format, which links each entry to its commit;
+   with the changes it releases, and the release workflow then creates a GitHub Release tagged
+   `vX.Y.Z` with the notes from `scripts/release-notes.mjs`. It publishes to npm once that is
+   turned on. Changelogs use Changesets' built-in format, which links each entry to its commit;
    `@changesets/changelog-github` needs GitHub's GraphQL API, which the environment that cuts
    releases can't reach.
 

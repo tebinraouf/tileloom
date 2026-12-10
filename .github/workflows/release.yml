@@ -12,6 +12,29 @@ permissions:
   id-token: write # npm provenance
 
 jobs:
+  # Tags each new version and creates its GitHub Release, whether or not npm publishing is on.
+  github-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Create the release if this version has none
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./packages/core/package.json').version")
+          if [ "$version" = "0.0.0" ] || gh release view "v$version" >/dev/null 2>&1; then
+            echo "Nothing to release for $version."
+            exit 0
+          fi
+          node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+
   release:
     # Off until the maintainer approves publishing: set the repository variable
     # RELEASE_ENABLED to "true" (Settings → Secrets and variables → Actions → Variables).
@@ -35,8 +58,7 @@ jobs:
         with:
           version: pnpm version-packages
           publish: pnpm release
-          # The GitHub Release (tag vX.Y.Z) is created when the version is pushed, so it exists
-          # whether or not npm publishing is on.
+          # The github-release job above creates the GitHub Release (tag vX.Y.Z).
           createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
