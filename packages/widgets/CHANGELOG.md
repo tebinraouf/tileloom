@@ -1,5 +1,12 @@
 # @tileloom/widgets
 
+## 0.4.0
+
+### Patch Changes
+
+- Updated dependencies [b2732fc]
+  - @tileloom/react@0.4.0
+
 ## 0.3.0
 
 ### Patch Changes
