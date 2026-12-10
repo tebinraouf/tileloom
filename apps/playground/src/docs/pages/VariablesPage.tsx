@@ -12,7 +12,6 @@ import {
   Steps,
   Table,
 } from '../components';
-import { REPO } from '../registry';
 import Step1 from '../examples/variables/Step1';
 import step1Source from '../examples/variables/Step1.tsx?raw';
 import Step2 from '../examples/variables/Step2';
@@ -38,6 +37,8 @@ const SAVED_BINDING = `"params": {
   "search": { "$var": "search" },
   "minTotal": { "$var": "minTotal", "default": null }
 }`;
+
+const SAVED_VARIABLE = `{ "name": "chartProduct", "type": "text", "label": "Chart product" }`;
 
 const LIST = 'flex max-w-prose list-disc flex-col gap-2 pl-6';
 
@@ -164,14 +165,68 @@ export default function VariablesPage() {
         default out, as <C>minTotal</C> does, when “no filter” should be possible.
       </P>
 
-      <H2 id="wizard">Bind a new widget without code</H2>
+      <H2 id="edit-filters">Add a filter without code</H2>
       <P>
-        People who edit the dashboard don’t write <C>bindVariable</C>. The add-widget wizard offers
-        each filter that fits a param. In the four-filter demo above:
+        You wrote those four variables in <C>dashboard.ts</C>. People who edit the dashboard can add
+        their own from a dialog. It needs no new prop: every dashboard that can be edited has an{' '}
+        <strong>Edit filters</strong> button in edit mode. In the four-filter demo above:
       </P>
       <Steps>
         <li>
-          Press <strong>Edit</strong>, then <strong>Add widget</strong>.
+          Press <strong>Edit</strong>, then <strong>Edit filters</strong>. The dialog has one card
+          for each filter. On these four, Name and Type can’t be changed, because widgets already
+          read them and a new name would break their bindings.
+        </li>
+        <li>
+          On the Region card, change <strong>Default</strong> to South.
+        </li>
+        <li>
+          Press <strong>Add filter</strong> at the bottom. A card called filter1 appears. Type{' '}
+          <C>Chart product</C> in its Label and replace its Name with <C>chartProduct</C>. Leave
+          Type as Text.
+        </li>
+        <li>
+          Press <strong>Save</strong> in the dialog. Region now shows South, Orders drops from 150
+          to 73, and a Chart product box sits at the end of the filter bar. Typing in it does
+          nothing yet, because no widget reads it. The next section binds one.
+        </li>
+      </Steps>
+      <P>
+        Saving the dialog is one edit, like moving a tile. <strong>Undo</strong> takes all of it
+        back. The toolbar’s <strong>Save</strong> hands your <C>onSave</C> the dashboard with the
+        new list in <C>variables</C>, where the added filter is one more plain object:
+      </P>
+      <Code code={SAVED_VARIABLE} label="saved dashboard JSON: the new entry in variables" />
+      <ul className={LIST}>
+        <li>
+          The types are called Text, Number, Dropdown and Date range in the dialog. A dropdown’s
+          choices are typed one per line, as <C>north</C> or, to show viewers other text, as{' '}
+          <C>north = North</C>.
+        </li>
+        <li>
+          Removing a filter that widgets read is allowed. Their bindings stay as they are, and those
+          tiles show “Waiting for region” (or whichever name it had) until an editor points them at
+          another filter or adds one with the same name.
+        </li>
+        <li>
+          New filters go to the end of the bar. The dialog can’t reorder them. The order is the
+          order of <C>variables</C> in the JSON.
+        </li>
+        <li>
+          The dialog’s code is downloaded the first time someone presses Edit filters, so viewers
+          never pay for it.
+        </li>
+      </ul>
+
+      <H2 id="wizard">Bind a new widget without code</H2>
+      <P>
+        People who edit the dashboard don’t write <C>bindVariable</C> either. The add-widget wizard
+        offers each filter that fits a param. In the same demo:
+      </P>
+      <Steps>
+        <li>
+          Press <strong>Edit</strong> if you aren’t in edit mode already, then{' '}
+          <strong>Add widget</strong>.
         </li>
         <li>
           Pick <strong>Bar chart</strong> and press Next. Under “Data for Bars”, Orders per day is
@@ -183,17 +238,33 @@ export default function VariablesPage() {
         <li>
           Under “Where From date comes from”, choose <strong>The Period filter's start date</strong>
           . Under “Where To date comes from”, choose <strong>The Period filter's end date</strong>.
-          Leave the Product contains and Minimum total pickers as they are.
         </li>
         <li>
-          Press Next, then Add. The new tile, titled Bar chart, lands below the table. Press{' '}
-          <strong>Save</strong>, then change Region or Period: the bar chart follows.
+          Under “Where Product contains comes from”, choose{' '}
+          <strong>The Chart product filter</strong>, the one you added in the last section. If you
+          skipped that section, leave this picker as it is. Leave the Minimum total picker as it is
+          too.
+        </li>
+        <li>
+          Press Next, then Add. The new tile, titled Bar chart, lands below the table. Press the
+          toolbar’s <strong>Save</strong>, then change Region or Period: the bar chart follows.
+        </li>
+        <li>
+          Type “mug” in <strong>Chart product</strong>. Only the bar chart reloads, because it is
+          the only widget that reads the filter you made.
         </li>
       </Steps>
       <P>
-        The wizard only lists filters whose values the param accepts. A text param can read a text
-        or select filter, or one end of a date range. A number param can read a number filter. A
-        select param can read a select filter when it accepts every one of that filter’s options.
+        A tile that is already on the dashboard can be bound the same way. Press{' '}
+        <strong>Edit</strong> again, then the pencil button on the tile. Press Next to reach the
+        same pickers, change them, then press Next and Save in the dialog.
+      </P>
+      <P>
+        The wizard only lists filters whose values the param accepts. That is why From date also
+        offered the Region, Product and Chart product filters: it is a text param. A text param can
+        read a text or select filter, or one end of a date range. A number param can read a number
+        filter. A select param can read a select filter when it accepts every one of that filter’s
+        options.
       </P>
       <P>
         What <C>onSave</C> receives is plain JSON. A bound param is stored as a reference to the
@@ -207,8 +278,9 @@ export default function VariablesPage() {
         load. tileloom never reads or writes the URL or browser storage. Two props let your app do
         it: <C>initialVariables</C> gives the starting values, and <C>onVariablesChange</C> tells
         you when a viewer changes one. This version of <C>App.tsx</C> keeps them in localStorage. It
-        stores the filters only. The dashboard is still in React state, so a widget you added in the
-        wizard is gone after a reload; to keep it, store what <C>onSave</C> gives you the same way.
+        stores the filters only. The dashboard is still in React state, so a widget or filter you
+        added in edit mode is gone after a reload; to keep it, store what <C>onSave</C> gives you
+        the same way.
       </P>
       <Code code={step3Source} label="src/App.tsx" />
       <Demo label="Live demo: filters that survive a reload">
@@ -280,9 +352,11 @@ export default function VariablesPage() {
       <H2 id="limits">What variables don’t do</H2>
       <ul className={LIST}>
         <li>
-          There is no dialog for creating a filter yet. Variables are declared in the dashboard
-          JSON, by you. Editors can bind widgets to them but can’t add, change or remove them. That
-          dialog is on the <A href={`${REPO}/blob/main/ROADMAP.md`}>roadmap</A>.
+          Edit filters comes with edit mode. There is no prop that hides it or limits it to some
+          editors: anyone who gets <C>canEdit</C> can add, change and remove filters. It can’t
+          rename or retype a filter that widgets read, and the wizard can’t give a binding a
+          fallback. Both are still done in the JSON, as <C>bindVariable('minTotal', null)</C> is
+          above.
         </li>
         <li>
           A variable can’t stand in for page context. Use <C>bind('customerId')</C> and the{' '}

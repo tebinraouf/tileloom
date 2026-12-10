@@ -29,7 +29,7 @@ export const DOCS: readonly DocEntry[] = [
     summary: 'Declare a variable, get a filter bar, and have every bound tile reload on a change.',
     section: 'Core concepts',
     keywords:
-      'filter bar $var bindVariable select date range dateRange text number search region period initialVariables onVariablesChange url reload reset wizard',
+      'filter bar $var bindVariable select date range dateRange text number search region period initialVariables onVariablesChange url reload reset wizard edit filters dialog add remove default dropdown',
     component: lazy(() => import('./pages/VariablesPage')),
   },
 ];

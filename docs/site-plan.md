@@ -70,12 +70,15 @@ Each one is taught through one runnable example that grows step by step.
 
 Filters and variables was written first, out of order, because the filter bar and the wizard's
 filter binding shipped in 0.4.0 and 0.5.0 with no page on the site. It sits after Context
-bindings in the reading order; move its registry entry there when pages 4 to 7 exist. When the
-"Edit filters" dialog ships, add a step for it and rewrite the first item under "What variables
-don't do".
+bindings in the reading order; move its registry entry there when pages 4 to 7 exist. It covers
+the Edit filters dialog (0.8.0) in its own section. If the dialog learns to reorder filters, or
+a prop to hide it appears, update that section and the first item under "What variables don't
+do".
 
-Actions (`@tileloom/core/actions`, 0.6.0) have only their core half so far. Give them a guide
-when the form tile that runs one ships; until then the README and the Storybook guide cover them.
+Actions (`@tileloom/core/actions`, 0.6.0) and the form tile that runs one (`formWidget`, 0.7.0)
+have no page yet. That guide (`actions`, in Guides) is the next run's work, ahead of the
+Quickstart: a shipped feature with no page comes before new pages. Until then the README and the
+Storybook guide cover them.
 
 ### Guides
 
@@ -127,3 +130,6 @@ Do one of these in a run when it matters more than the next page.
 - 2026-12-10: Filters and variables page (three runnable steps: one select filter, all four
   types with the wizard binding, filters kept in localStorage). Storybook's variables guide no
   longer says the wizard can't bind to variables.
+- 2026-12-10: Filters and variables page covers the Edit filters dialog: a walkthrough that adds
+  a filter in the live demo and binds a new bar chart to it in the wizard, and what the dialog
+  can't do.

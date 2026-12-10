@@ -114,6 +114,10 @@ Worked through top to bottom. Each finished item ships in its own release.
 - [ ] On first paint a dashboard is briefly laid out for the wrong width, then corrects itself
       within about half a second: on a 360px phone the page scrolls sideways for that moment,
       and on desktop the last tile pokes past its container
+- [ ] An app can't let people rearrange and add widgets without also letting them change the
+      dashboard's filters. Edit filters shows for everyone who gets `canEdit`, and no prop hides
+      it or limits it, so an editor can remove a filter that every tile reads. Found while
+      documenting the dialog
 - [ ] Duplicate a widget in edit mode
 - [ ] Tile minimum and maximum sizes per widget type
 - [ ] Pie and donut chart widget
