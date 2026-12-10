@@ -20,6 +20,13 @@
     "limit": "2 kB"
   },
   {
+    "name": "@tileloom/core/actions",
+    "path": "packages/core/dist/actions.js",
+    "import": "*",
+    "ignore": ["zod"],
+    "limit": "1.5 kB"
+  },
+  {
     "name": "@tileloom/react (own code, deps excluded, wizard included)",
     "path": "packages/react/dist/index.js",
     "import": "*",

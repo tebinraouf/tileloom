@@ -1,0 +1,142 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/Actions" />
+
+# Actions
+
+A data source reads. An action writes: it is an object with a `run` function that calls your
+API to create an order, add a note or change a record. tileloom never writes anything itself,
+and it only runs an action with input that passed the action's schema.
+
+This release has the core half: defining actions, looking them up and running them. Nothing in
+`<Dashboard>` runs an action yet. The form tile that does is on the
+[roadmap](https://github.com/tebinraouf/tileloom/blob/main/ROADMAP.md).
+
+```ts
+import { ActionError, createActionRegistry, defineAction } from '@tileloom/core/actions';
+import * as z from 'zod';
+
+export const createOrder = defineAction({
+  id: 'create-order', // stored in saved dashboards, so keep it stable
+  name: 'Create order',
+  inputSchema: z.object({
+    product: z.string().min(1).meta({ title: 'Product' }),
+    quantity: z.number().int().min(1).default(1),
+  }),
+  invalidates: ['orders', 'revenue'], // ids of the data sources this changes
+  confirm: 'Place this order?',
+  async run(input, { signal, context }) {
+    const response = await fetch(`/api/stores/${context.storeId}/orders`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal,
+    });
+    if (response.status === 422) {
+      const body = await response.json();
+      throw new ActionError('The order was not placed.', body.errors); // { product: 'Out of stock' }
+    }
+    if (!response.ok) throw new Error(`Orders API answered ${response.status}`);
+    return response.json();
+  },
+});
+
+export const actions = createActionRegistry([createOrder]);
+```
+
+Actions are imported from `@tileloom/core/actions`. They are not in `@tileloom/core` or
+`@tileloom/react`.
+
+## Registering
+
+`createActionRegistry` takes the list once and gives back the same read-only registry data
+sources use: `get(id)`, `has(id)`, `list()` and `size`. `get` returns `undefined` for an id
+that isn't registered.
+
+A definition that can't work throws when the registry is built, not when a viewer submits a
+form:
+
+- An empty id, or one that isn't a string: a `TypeError`.
+- Two actions with one id: an error named `DuplicateIdError`.
+- No `run` function: a `TypeError`.
+- An `invalidates` that isn't an array of non-empty ids: a `TypeError`.
+
+To tell a duplicate id apart, check `error.name === 'DuplicateIdError'`. `instanceof` with the
+class from `@tileloom/core` is false here, because each entry point carries its own copy of the
+registry code.
+
+The ids in `invalidates` aren't checked against your data sources. An id no widget reads does
+nothing.
+
+## Running
+
+`runAction` takes the definition, the input and, if you have them, the dashboard's context and
+an abort signal. It never rejects. Every way a run can end comes back as an outcome:
+
+```ts
+import { runAction } from '@tileloom/core/actions';
+
+const action = actions.get('create-order');
+if (action) {
+  const outcome = await runAction({ action, input: formValues, context: { storeId: 's1' } });
+  switch (outcome.status) {
+    case 'success':
+      refetch(outcome.invalidates); // ['orders', 'revenue']
+      break;
+    case 'invalid': // run was not called
+    case 'rejected':
+      show(outcome.formErrors, outcome.fieldErrors);
+      break;
+    case 'error':
+      report(outcome.error);
+      showGenericRetry();
+      break;
+    case 'aborted':
+      break;
+  }
+}
+```
+
+- `success`: `run` resolved. Carries `data`, which is what `run` returned, and `invalidates`.
+- `invalid`: the input failed `inputSchema` and `run` wasn't called. Carries `formErrors` and
+  `fieldErrors`.
+- `rejected`: `run` threw an `ActionError`. Carries `formErrors` and `fieldErrors`.
+- `error`: `run` threw anything else, or the schema threw. Carries `error`, the thrown value.
+- `aborted`: the signal aborted before `run`, or `run` threw after it aborted. Carries nothing.
+
+`invalid` and `rejected` have one shape, so a form shows both with the same code.
+`fieldErrors` maps a field to its messages, and a nested field's key is a dot path such as
+`address.city`. `formErrors` holds the messages that belong to no field. For `invalid` the
+messages are Zod's. For `rejected` they are the ones you threw.
+
+Some details:
+
+- `run` gets the schema's parsed output, so defaults apply and keys the schema doesn't declare
+  are gone.
+- An action without an `inputSchema` takes no input. Its `run` gets `{}` whatever was passed,
+  so nothing unchecked reaches code that writes.
+- A run that finishes after the signal aborted is still a `success`. The write happened, and
+  the caller has to refetch.
+- An `ActionError` is recognised by its name, so one thrown from a second copy of the package
+  still counts. Its `fieldErrors` can map a field to one message or a list. Anything else in
+  there is dropped.
+- `runAction` keeps no state. Two calls are two runs, and stopping a double submit is the
+  caller's job.
+
+## Errors a viewer sees
+
+The message and field messages of an `ActionError` are meant for the viewer. Write them for
+that reader and keep server detail out of them. Everything else `run` throws comes back as
+`status: 'error'` with the raw value, for your logging. Show a generic message for it, and not
+`error.message`, which can carry a stack trace or a SQL error.
+
+Render all of this as text. tileloom never treats an action's messages or result as HTML.
+
+## Confirming and permissions
+
+`confirm: true` asks before running, and a string is the question to ask. `runAction` doesn't
+read it: whoever calls `runAction` asks first. It also has no idea whether a dashboard is being
+edited. The form tile will not run actions in edit mode.
+
+Registering an action is not access control. You can register only the actions a user may run,
+and that keeps the others out of the wizard, but `run` ends in a request anyone can send by
+hand. Your server must check permission on every call.

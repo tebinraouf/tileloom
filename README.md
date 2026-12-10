@@ -256,6 +256,75 @@ export function Report() {
 - Filter values are never written into the dashboard JSON. Save passes on the declarations as
   they were.
 
+## Actions
+
+For widgets that change data, a host registers
+actions next to its data sources. This release has the core half: defining an action and
+running it. The form tile that runs one from a dashboard is on the [roadmap](ROADMAP.md).
+
+```ts
+import { ActionError, createActionRegistry, defineAction, runAction } from '@tileloom/core/actions';
+import * as z from 'zod';
+
+const createOrder = defineAction({
+  id: 'create-order',
+  name: 'Create order',
+  inputSchema: z.object({
+    product: z.string().min(1).meta({ title: 'Product' }),
+    quantity: z.number().int().min(1).default(1),
+  }),
+  invalidates: ['orders', 'revenue'],
+  confirm: 'Place this order?',
+  async run(input, { signal, context }) {
+    const response = await fetch(`/api/stores/${context.storeId}/orders`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal,
+    });
+    if (response.status === 422) {
+      const body = await response.json();
+      throw new ActionError('The order was not placed.', body.errors); // { product: 'Out of stock' }
+    }
+    if (!response.ok) throw new Error(`Orders API answered ${response.status}`);
+    return response.json();
+  },
+});
+
+const actions = createActionRegistry([createOrder]);
+
+const action = actions.get('create-order'); // undefined when not registered
+if (action) {
+  const outcome = await runAction({ action, input: formValues, context: { storeId: 's1' } });
+  switch (outcome.status) {
+    case 'success':
+      refetch(outcome.invalidates); // ['orders', 'revenue']
+      break;
+    case 'invalid': // run was not called
+    case 'rejected':
+      show(outcome.formErrors, outcome.fieldErrors);
+      break;
+    case 'error':
+      report(outcome.error);
+      showGenericRetry();
+      break;
+    case 'aborted':
+      break;
+  }
+}
+```
+
+- Input is checked against `inputSchema` before `run`, and `run` gets the parsed result. An
+  action without a schema gets `{}`.
+- `runAction` never rejects. `invalid` means the schema refused the input, `rejected` means
+  `run` threw an `ActionError`, and both carry messages by field. `error` carries anything else
+  that was thrown: log it and show a generic message, not `error.message`.
+- `invalidates` lists the data sources to refetch after a success. `confirm` says to ask first.
+  Core carries both and the caller acts on them.
+- Registering an action is not access control. `run` must still check permission on the server.
+
+The [Actions guide](https://tebinraouf.github.io/tileloom/storybook/?path=/docs/guides-actions--docs)
+in Storybook has the details.
+
 ## Documentation
 
 - [Website with live demos](https://tebinraouf.github.io/tileloom/)

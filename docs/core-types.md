@@ -5,7 +5,7 @@ before 0.1.0. The source of truth is `packages/core/src`; each section names its
 questions are at the end.
 
 `core` has no UI code and no runtime dependency besides Zod. Everything here also comes
-re-exported from `@tileloom/react`.
+re-exported from `@tileloom/react`, except actions, which are only at `@tileloom/core/actions`.
 
 ## Result shapes (`results.ts`)
 
@@ -262,6 +262,46 @@ It resolves context and variable bindings, validates params against `paramsSchem
 - `InvalidParamsError` (`dataSourceId`, `issues`): params fail the schema.
 - `InvalidResultError` (`dataSourceId`, `issues`): only with `validate: true`.
 - Anything the data source throws passes through unchanged.
+
+## Actions (`actions.ts`)
+
+Exported from `@tileloom/core/actions` only (decision 65).
+
+```ts
+interface ActionDefinition<I extends z4.$ZodType, R> {
+  id: string;
+  name: string;
+  description?: string;
+  inputSchema?: I; // Zod or Zod Mini
+  invalidates?: readonly string[]; // data source ids, default none
+  confirm?: boolean | string; // default false
+  run(
+    input: z4.output<I>,
+    ctx: { signal: AbortSignal; context: Record<string, unknown> },
+  ): Promise<R>;
+}
+
+type ActionOutcome<R> =
+  | { status: 'success'; data: R; invalidates: readonly string[] }
+  | { status: 'invalid' | 'rejected'; formErrors: string[]; fieldErrors: Record<string, string[]> }
+  | { status: 'error'; error: unknown }
+  | { status: 'aborted' };
+```
+
+- `defineAction(def)` infers `run`'s input from `inputSchema`.
+- `createActionRegistry(actions)` returns a `Registry`. Besides the id checks it throws a
+  `TypeError` for a missing `run` or an `invalidates` that isn't an array of non-empty strings.
+  The `DuplicateIdError` it throws is this entry point's own copy of the class, so check
+  `error.name`.
+- `runAction({ action, input?, context?, signal? })` resolves to an `ActionOutcome` and never
+  rejects. Input is parsed with `inputSchema` first: a failure is `invalid` and `run` isn't
+  called. Without a schema `run` gets `{}`. If the signal is already aborted, `run` isn't called
+  either.
+- `ActionError(message, fieldErrors?)`: thrown from `run`, it becomes `rejected`. `fieldErrors`
+  maps a field to a message or a list of them. It is matched by `name`, not `instanceof`.
+- `fieldErrors` keys are dot paths (`address.city`). Issues with no path go to `formErrors`.
+- Core carries `invalidates` and `confirm` and acts on neither. Refetching, asking first and
+  not running in edit mode belong to the React layer.
 
 ## Layout (`layout.ts`)
 

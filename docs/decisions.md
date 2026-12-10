@@ -493,3 +493,43 @@ mode, and bind params to them".
     For the same reason nothing was added to core's main entry, which sits at 11.99 kB of
     12 kB: `bindableVariables` lives in `@tileloom/core/forms` and imports only types from the
     rest of core.
+
+## Actions in core
+
+Decided on 2026-12-10, while building the actions registry (decisions 37, 39, 40 and 41).
+
+65. Actions live at a new entry point, `@tileloom/core/actions`, and are not exported from
+    `@tileloom/core`. The main entry with Zod Mini was 11,986 B of its 12,000 B budget, and the
+    actions code is 974 B, so it could not go there. The entry has its own 1.5 kB budget.
+    Core is now built with tsup's `splitting: false`. With splitting on, the registry code
+    that `actions.ts` shares with the main entry moved into a chunk, and that alone took the
+    main entry to exactly 12,000 B. With it off, `index.js` and `forms.js` are byte for byte
+    what they were, and `actions.js` has its own copy of the registry. The cost is a second
+    `DuplicateIdError` class: for an error thrown by `createActionRegistry`, check
+    `error.name === 'DuplicateIdError'`, not `instanceof` with the class from `@tileloom/core`.
+66. `runAction` resolves to an outcome and never rejects, unlike `executeQuery`, which throws.
+    Every way an action can end is a state a form has to show: `success`, `invalid`,
+    `rejected`, `error` or `aborted`. `resolveParams` and `validateResult` already return a
+    union in the same way.
+    `invalid` (the schema refused the input) and `rejected` (`run` threw an `ActionError`)
+    share one shape, `formErrors` plus `fieldErrors` keyed by dot path, so a form shows both
+    with the same code. A run that resolves after its signal aborted is still `success`,
+    because the write happened and the caller has to refetch.
+67. An action without an `inputSchema` gets `{}`, whatever input was passed. A data source
+    without a `paramsSchema` gets its resolved params as they are. The difference is on
+    purpose: nothing unvalidated reaches host code that writes.
+68. An `ActionError` is matched by `error.name === 'ActionError'`, not `instanceof`. Core ships
+    as ESM and CJS, and a host can end up throwing the class from one copy into `runAction`
+    from the other. Its `fieldErrors` are read defensively, since they often come straight
+    from a server response: own keys only, a string or a list of strings per key, anything
+    else dropped.
+69. `confirm` is `boolean | string`: `true` asks tileloom's default question and a string is
+    the question. An object with a title or a button label can be added later without breaking
+    this. `runAction` doesn't read `confirm`. Whoever calls it has already asked.
+70. Core doesn't enforce "actions never run in edit mode" (decision 40). It has no notion of a
+    mode, and a flag the caller passes proves nothing. Not calling `runAction` while editing
+    is the React layer's job, in the form tile.
+71. The actions registry changes nothing in dashboard JSON: no new field, no schema version,
+    and `validateDashboard` is untouched. The form tile decides how a widget names its action
+    and its bound inputs. `invalidates` ids are not checked against the data source registry,
+    because the two registries are independent and an id nothing reads does nothing.

@@ -80,7 +80,7 @@ Worked through top to bottom. Each finished item ships in its own release.
       for the owner: built to its design, the dialog takes the wizard chunk to about 10.1 kB
       against its 8 kB budget. The options are to raise that budget to about 10.5 kB, to give
       the dialog its own lazy chunk with its own size-limit entry, or to design a smaller dialog
-- [ ] Actions registry in core (decisions 37, 39, 40, 41): `inputSchema`, `run`, `invalidates`,
+- [x] Actions registry in core (decisions 37, 39, 40, 41): `inputSchema`, `run`, `invalidates`,
       `confirm` and `ActionError`
 - [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
 - [ ] Host-supplied input components for generated forms (decision 42)
