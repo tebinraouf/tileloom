@@ -179,8 +179,8 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
   wizard's wording says "the page" rather than "context", because the people adding widgets
   aren't the developers who wrote the schema.
 
-20. Dashboard-level filters are planned for 0.2. Bindings already resolve from a single scope
-    (host context today, dashboard variables later), so adding filters won't change the schema.
+20. Dashboard-level filters are built on dashboard variables (decisions 32 to 36). An earlier
+    plan resolved them from the same scope as host context; decision 32 replaced that.
 
 ## Layout
 
@@ -286,3 +286,51 @@ and Zod Mini schemas work, as Zod's guide for library authors recommends. With Z
 
 31. The README has the quickstart. Storybook MDX pages cover the API and guides. Storybook and
     the playground are deployed to GitHub Pages.
+
+## Shared state between widgets
+
+Decided on 2026-12-10. Widgets can't talk to each other today; these decisions add the smallest
+thing that lets one input change what several widgets show.
+
+32. tileloom owns shared state as dashboard variables. A dashboard declares its variables (name,
+    type, label, default) in its JSON. Viewer-set values are read with a new binding,
+    `{ "$var": "dateRange" }`, and host values keep `{ "$ctx": "storeId" }`. The two namespaces
+    never mix, so a viewer can't shadow a tenant or customer id the host put in `context`, and
+    the JSON shows which inputs a viewer controls. A missing variable behaves like missing
+    context: the tile says what it's waiting for.
+33. The new binding changes what saved JSON means, so the schema goes to version 2 with a
+    migration from 1 that changes nothing. A release that only knows version 1 refuses a
+    version 2 dashboard instead of reading `$var` as a literal.
+34. In the first version only a filter bar above the grid sets variables. It is generated from
+    the declared variables and edited in edit mode. Widgets setting variables (a clicked bar, a
+    selected row) come later, behind an API where a widget type declares what it may set.
+35. Current values live in the dashboard's store and reset on reload. `initialVariables` and
+    `onVariablesChange` let a host mirror them to the URL or storage. tileloom doesn't touch the
+    URL itself. Text input is debounced; other controls apply at once.
+36. Variable types at first: text, number, select with a fixed option list, and date range.
+    Options loaded from a data source, multi-select and variables that depend on each other are
+    deferred; they are where this feature gets complicated in other tools.
+
+## Widgets that change data
+
+Decided on 2026-12-10.
+
+37. Hosts register actions next to data sources: `{ id, name, inputSchema, run(input, context) }`.
+    `run` is host code that calls the host's API, so tileloom still never writes anything
+    itself. Dashboard JSON names an action by id. An unregistered action renders the same
+    placeholder as an unknown data source.
+38. The first write widget is a form tile. Its form is generated from the action's `inputSchema`
+    with TanStack Form and the wizard's field renderer. It creates records only. An input can be
+    bound to `$ctx` or `$var`, in which case it is filled in and the viewer can't edit it.
+    Editing an existing record, action buttons, row actions and inline table editing come later.
+39. An action lists the data source ids it affects (`invalidates`). After a successful run,
+    tileloom refetches only the widgets that read those sources. No optimistic updates yet.
+40. Guardrails: the wizard offers whatever actions the host registered, so a host controls
+    access by what it registers for each user, and `run` must still check permission on the
+    server. An action marked `confirm` asks before running. Actions never run in edit mode.
+41. Input is validated against the schema before `run`. `run` can throw an `ActionError` with a
+    message and per-field messages, which the form shows beside the inputs and announces. Any
+    other error shows a generic message with a retry. Error text is rendered as text, never HTML.
+42. Hosts can pass a map of their own input components, by field type or named format, to
+    generated forms (the wizard's and the form tile's). There is no render function for a whole
+    form: tileloom keeps responsibility for labels, errors and keyboard behavior.

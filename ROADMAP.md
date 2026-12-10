@@ -70,15 +70,29 @@ Worked through top to bottom. Each finished item ships in its own release.
       layout placement, context bindings (OpenSSF Scorecard counts these as fuzzing)
 - [x] Attach the packed tarballs to each GitHub Release with SLSA build provenance
       (`actions/attest-build-provenance`), so Scorecard's Signed-Releases check passes
+- [ ] Dashboard variables in core ([decisions 32, 33, 36](docs/decisions.md)): a `variables`
+      list in the dashboard JSON (text, number, select, date range), the `{ "$var": name }`
+      binding resolved apart from `$ctx`, and schema version 2 with a migration from 1
+- [ ] Filter bar above the grid that sets variables, with `initialVariables` and
+      `onVariablesChange` (decisions 34, 35)
+- [ ] Declare and edit a dashboard's variables in edit mode, and bind params to them in the
+      wizard
+- [ ] Actions registry in core (decisions 37, 39, 40, 41): `inputSchema`, `run`, `invalidates`,
+      `confirm` and `ActionError`
+- [ ] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
+- [ ] Host-supplied input components for generated forms (decision 42)
 - [ ] Set the dashboard title and refresh interval from edit mode
 - [ ] Duplicate a widget in edit mode
 - [ ] Tile minimum and maximum sizes per widget type
 - [ ] Pie and donut chart widget
-- [ ] Dashboard-level filters: variables the viewer changes, resolved alongside host context
 - [ ] Copy and paste widgets between dashboards as JSON
 - [ ] Area and scatter chart options
 
 ## Later
 
+- Widgets that set variables: click a chart bar or select a table row to filter other widgets
+- Select options loaded from a data source, multi-select and dependent variables
+- Action buttons, row actions in tables, editing an existing record, inline-editable tables
+- Optimistic updates for actions
 - Adapters for other frameworks, built on `@tileloom/core`
 - Export a dashboard as an image or PDF
