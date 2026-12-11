@@ -1038,3 +1038,91 @@ Decided on 2026-12-11, while building `examples/next` on Next.js 16.5.1.
      `pnpm exec playwright install chromium` again. 1.66.0 was the newest release and a day
      old. If it has to be backed out, 1.65.2 with Chromium 159 passed the same raw-socket
      check.
+
+## The TanStack Start example
+
+Decided on 2026-12-11, while building `examples/tanstack-start` on `@tanstack/react-start`
+1.170.1 and `@tanstack/react-router` 1.171.0.
+
+130. The data sources and "Log a sale" stay on server routes, and only loading and saving are
+     server functions. This replaces what decision 123 expected, that this example would turn
+     the browser-side files into server functions. A server function's address is
+     `/_serverFn/<id>`, and the smoke test of decision 104 requires the page itself to ask for
+     `/api/stores/harbor/revenue`, to refetch with `category=food` in the address, and to get
+     a 201 from `POST /api/stores/harbor/sales`. Data sources behind server functions could
+     pass only if those checks were loosened for every example. Decision 91 already describes
+     this split: data sources call the framework's own server endpoints, and the dashboard is
+     saved through a server action or function. So `client/data-sources.ts`, `client/actions.ts`
+     and `client/api.ts` are the same files, byte for byte, as in the other two examples, and
+     the server routes under `src/routes/api/` are transport around `shared/handlers.ts`.
+131. The `/` route's loader calls `loadPage`, a server function that returns the session and
+     the saved dashboard. It catches what goes wrong, logs it with `console.error` and throws
+     `new Error("The dashboard couldn't be loaded.")`. TanStack Start sends a thrown error's
+     message to the browser, so the message of the real error (a file path, say) would reach
+     the page; the terminal is where the example's README points. The new error has no
+     `cause` either. Start 1.170.1 sends only the message, on the server-rendered page and in a
+     `/_serverFn/` answer alike, but the fixed sentence shouldn't depend on that, so the one
+     line carries an `eslint-disable` for `preserve-caught-error` with the reason. The route's
+     error component never renders `error.message`, and its Try again button calls
+     `router.invalidate()`. `saveDashboard` catches and logs the same way; decision 132 has
+     what it does next.
+132. `saveDashboard` is a POST server function whose validator passes its input through as
+     `unknown`. Checking in the validator would run before the handler asks who is signed in,
+     and someone who may not save would learn what a valid dashboard looks like from the
+     refusals. The handler calls `putDashboard(currentUser(), data)`, which checks permission,
+     then runs `loadDashboard`, then the size limit. It returns a refusal and doesn't throw it,
+     as in decision 125, and `client/dashboard.tsx` turns anything but 204 into the rejection
+     `onSave` expects. What `currentUser()` or the write throws (a `DEMO_USER` that isn't a
+     user, a folder that can't be written) is caught and logged with `console.error`, as in
+     decision 131, and returned as `{ status: 500, error: "The dashboard couldn't be saved." }`.
+     Uncaught, the error's own message, with the file's path or the `DEMO_USER` value in it,
+     reached the browser inside an HTTP 200 and nothing was logged. The return type is `SaveResult`, a status and an optional sentence, not
+     `ApiResult`: Start's types refuse a return value with a field typed `unknown`. As in
+     decision 124 the page keeps what was saved in state and doesn't call `router.invalidate()`
+     after a save.
+133. The smoke test learned a second encoding. TanStack Start sends a server function's
+     argument in seroval's JSON form, where an object's keys and values travel in separate
+     arrays and every value is a node, so the recorded save never contains
+     `"title":"Smoke test"`, the text decision 127 swaps. `scripts/examples/smoke.mjs` now
+     also accepts the title's node, `{"t":1,"s":"Smoke test"}`, and for a save recorded that
+     way writes the replayed title as a seroval node with `serovalNode`. A save that carries
+     the plain text takes the path it always took, which is every Vite and Next.js save, and a
+     save with neither still fails. Every replay check then means for this example what it
+     means for Next.js: a number is sent as a number node, and text that isn't JSON makes the
+     body invalid. The viewer's proof of reach holds because `saveDashboard` returns its 403
+     inside an HTTP 200. The other way was to send the dashboard as JSON text in a `FormData`
+     field, which passes the unchanged test and teaches readers an odd pattern for the test's
+     sake; decision 129 refused to shape an example around the test, and a route for the save
+     would reverse decision 91 the same way. `tests/smoke-encoding.test.ts` checks the encoder
+     against seroval 1.9.1, the version Start installs and now a dev dependency of the repo
+     root for this test: for values made up by fast-check, the node equals seroval's own but
+     for the ids, and seroval reads it back as the value that went in. That test found
+     `1e400`, which `JSON.parse` reads as `Infinity`; the encoder writes seroval's constants
+     for it, for `-1e400` and for `-0`.
+134. `npm start` runs the srvx command line with four flags: `--prod`,
+     `--entry dist/server/server.js`, `--static ../client` and `--host 127.0.0.1`. Without a
+     hosting plugin, Start's Vite build gives a fetch handler and a folder of client files,
+     and srvx, which Start itself depends on, serves both. `--static` is resolved from the
+     entry's folder, hence `../client`. srvx reads `PORT` and listens on every interface by
+     default, so the script passes `--host`, and `npm start -- --host 0.0.0.0` listens
+     elsewhere because the last flag wins. This is decision 126 again, with `--host` for
+     `--hostname`. Nitro was tried in the design prototype and rejected: it was a release
+     candidate, it listened on every interface with no flag to change that at start, and it
+     writes `.output`, which nothing in the repo ignores. The build script runs `vite build`
+     before `tsc --noEmit`, because the build regenerates the route tree the type-check reads.
+135. `src/start.ts` adds Start's CSRF middleware for server functions, although Start 1.170.1
+     adds the same middleware by itself while an app has no `src/start.ts`. The design expected
+     a warning in development without the file; on the installed version there is none, and a
+     call with a foreign `Origin` is refused with 403 either way. The file stays because an app
+     that adds a `src/start.ts` for any other reason loses the default, and the README's
+     advice to widen the filter over the sales route needs somewhere to point. Its comment
+     says the default exists.
+136. Each server route has an `ANY` handler that answers 405 with `Allow`, and `/api/$`
+     answers every other address at or under `/api` with a JSON 404, `PUT /api/dashboard`
+     included. Without the `ANY` handler Start answers a method the route doesn't name by
+     rendering the page, a 200 with HTML. Because the example writes its own 405s they carry
+     `Allow`, unlike Next.js in decision 128. `respond()` sets the `nosniff` header on the API's
+     answers, since Start has no config-file headers.
+137. `src/routeTree.gen.ts` is committed, so a copy type-checks in an editor before its
+     first build. It is generated, so ESLint already skipped it (`**/*.gen.ts`) and
+     `.prettierignore` now names it, as the file's own header asks.

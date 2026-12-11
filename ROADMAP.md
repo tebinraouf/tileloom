@@ -87,7 +87,9 @@ Adoption comes first (decisions 87 to 98):
 - [x] `examples/next`: the same dashboard on the Next.js App Router. Data sources call route
       handlers, the saved dashboard is loaded in a server component and saved with a server
       action (decision 91)
-- [ ] `examples/tanstack-start`: the same dashboard on TanStack Start with server functions
+- [x] `examples/tanstack-start`: the same dashboard on TanStack Start. Data sources call server
+      routes, the saved dashboard is loaded in a route loader through a server function and
+      saved with a server function (decisions 91, 130)
 - [ ] `examples/react-router`: the same dashboard on React Router 7 in framework mode with
       loaders and actions
 - [ ] README: a "Works with" section naming the frameworks whose example is green, with the

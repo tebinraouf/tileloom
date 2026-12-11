@@ -4,3 +4,4 @@ coverage
 pnpm-lock.yaml
 .changeset/*.md
 examples/*/data
+examples/*/src/routeTree.gen.ts

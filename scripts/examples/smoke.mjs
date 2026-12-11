@@ -146,13 +146,68 @@ const getAsWritten = (url, pathname) =>
 const savedTitle = async (file) => JSON.parse(await readFile(file, 'utf8')).title;
 
 const TITLE_SENT = '"title":"Smoke test"';
+// TanStack Start sends a server function's argument as seroval's JSON form, not as plain JSON:
+// keys and values travel apart, and every value is a node. This is the title's node.
+const TITLE_NODE = '{"t":1,"s":"Smoke test"}';
+const SEROVAL_ESCAPES = {
+  '\\': '\\\\',
+  '"': '\\"',
+  '\n': '\\n',
+  '\r': '\\r',
+  '\b': '\\b',
+  '\t': '\\t',
+  '\f': '\\f',
+  '<': '\\x3C',
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+};
+
+/**
+ * JSON text as the seroval node a TanStack Start page would send for that value. Text that
+ * isn't JSON is returned as it is, so the body it lands in isn't valid either.
+ */
+export function serovalNode(text) {
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  // Ids only have to differ from the ones the page used. A dashboard never has a million nodes.
+  let id = 1_000_000;
+  // seroval escapes text, object keys included, its own way before JSON does.
+  const escaped = (string) =>
+    string.replace(/[\\"\n\r\b\t\f<\u2028\u2029]/g, (character) => SEROVAL_ESCAPES[character]);
+  const node = (item) => {
+    if (item === null) return { t: 2, s: 0 };
+    if (item === true) return { t: 2, s: 2 };
+    if (item === false) return { t: 2, s: 3 };
+    // JSON has no text for these three, but JSON.parse makes them from `-0` and `1e400`.
+    if (Object.is(item, -0)) return { t: 2, s: 4 };
+    if (item === Infinity) return { t: 2, s: 5 };
+    if (item === -Infinity) return { t: 2, s: 6 };
+    if (typeof item === 'number') return { t: 0, s: item };
+    if (typeof item === 'string') return { t: 1, s: escaped(item) };
+    if (Array.isArray(item)) return { t: 9, i: id++, a: item.map(node), o: 0 };
+    const keys = Object.keys(item);
+    return {
+      t: 10,
+      i: id++,
+      p: { k: keys.map(escaped), v: keys.map((key) => node(item[key])) },
+      o: 0,
+    };
+  };
+  return JSON.stringify(node(value));
+}
+
 const NOT_REPLAYED = ['host', 'origin', 'referer', 'content-length', 'cookie', 'connection'];
 
 /**
  * Sends the page's own save again, by hand, to `url`, with `title` (JSON text) where the title
  * was. Resolves to the status, or 0 when the server hangs up. The body is in the framework's
  * own encoding, which this test doesn't know, so the server may not read `title` as plain JSON:
- * React takes a string that starts with `$` as an escape.
+ * React takes a string that starts with `$` as an escape. TanStack Start sends seroval's form,
+ * and `serovalNode` writes the new title in it.
  */
 async function replay(url, save, title) {
   const headers = Object.fromEntries(
@@ -163,7 +218,9 @@ async function replay(url, save, title) {
       method: save.method,
       headers: { ...headers, origin: url, connection: 'close' },
       // A function, so a `$` in the title isn't read as a replacement pattern.
-      body: save.body.replace(TITLE_SENT, () => `"title":${title}`),
+      body: save.seroval
+        ? save.body.replace(TITLE_NODE, () => serovalNode(title))
+        : save.body.replace(TITLE_SENT, () => `"title":${title}`),
     });
     await response.text();
     return response.status;
@@ -411,7 +468,12 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
     body: request.postData() ?? '',
     overHttp: request.method() === 'PUT' && pathname === '/api/dashboard',
   };
-  assert.ok(sentSave.body.includes(TITLE_SENT), `the save request doesn't carry ${TITLE_SENT}`);
+  // Plain JSON, or seroval's form of it when the page didn't send the title as plain JSON.
+  sentSave.seroval = !sentSave.body.includes(TITLE_SENT) && sentSave.body.includes(TITLE_NODE);
+  assert.ok(
+    sentSave.seroval || sentSave.body.includes(TITLE_SENT),
+    `the save request carries neither ${TITLE_SENT} nor ${TITLE_NODE}`,
+  );
   if (sentSave.overHttp) {
     const answered = (await request.response())?.status();
     assert.equal(answered, 204, `PUT /api/dashboard answered ${answered}`);
@@ -518,6 +580,9 @@ async function viewer({ page, url, step, dashboardFile, recorded }) {
     // that answers a refusal with a 4xx needs another proof of reach here. The status counts
     // only because this replay carries the recorded action id and wrote the file as a manager:
     // Next.js answers a POST without the id with the page, a 200, and never runs the action.
+    // TanStack Start answers 200 with the 403 inside too; a replay that doesn't reach the
+    // function gets a 403 from the CSRF check, a 405 or a 500, so a status below 400 means the
+    // function ran.
     const answered = await replay(url, recorded.save, '"Replayed"');
     assert.ok(
       answered > 0 && answered < 400,
