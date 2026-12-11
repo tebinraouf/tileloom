@@ -1,5 +1,5 @@
 // The same in every tileloom example (examples/*/shared). Nothing here is specific to a framework.
-import type { StoreId } from './catalog.ts';
+import { STORES, type StoreId } from './catalog.ts';
 
 export interface User {
   id: string;
@@ -8,7 +8,7 @@ export interface User {
   storeId: StoreId;
 }
 
-/** What `GET /api/session` answers: who the page is for and what it may show. */
+/** What the page is told about the signed-in user: who it is for and what it may show. */
 export interface Session {
   user: User & { storeName: string };
   canEdit: boolean;
@@ -44,4 +44,10 @@ export function permissions(user: User): { canEdit: boolean; actions: string[] }
   return user.role === 'manager'
     ? { canEdit: true, actions: ['log-sale'] }
     : { canEdit: false, actions: [] };
+}
+
+/** The session the page gets for a user. The server works it out; the page never sends it back. */
+export function sessionFor(user: User): Session {
+  const storeName = STORES.find((store) => store.id === user.storeId)?.name ?? user.storeId;
+  return { user: { ...user, storeName }, ...permissions(user) };
 }

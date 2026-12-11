@@ -815,7 +815,7 @@ decision 87. The next three reuse all of this.
      to be a working app after `degit`. `pnpm check:examples` compares the copies and fails on
      a difference. A framework then writes only transport around those functions, so the input
      checks people will copy are written once. The page, the browser-side data sources and the
-     action aren't shared yet; the Next.js example decides whether they should be.
+     action aren't in `shared/`; decision 123 says why.
 102. Examples use npm and have no lockfile. Each depends on tileloom with the range
      `>=A.B.C <1`, which gives a fresh copy the newest 0.x. `^0.8.2` would keep a reader on
      0.8.x after 0.9.0 ships, while the example on main has moved on. A.B.C is the oldest
@@ -831,16 +831,18 @@ decision 87. The next three reuse all of this.
      then runs `npm audit` and `npm run build`. The folder in `examples/` is never changed.
 104. One browser smoke test covers every example, and it lives at the repo root
      (`scripts/examples/smoke.mjs`), not in the examples. All four are the same dashboard, so
-     one test can't drift, a copied example carries no Playwright, and the next example needs
-     no test code. It runs the production build as a manager, as a viewer and with a damaged
-     saved file, fails on any console error or warning, page error, failed request or response
-     from 400 up, sends the server bad requests by hand, and runs two fast-check properties
-     against the endpoints. Playwright is pinned to 1.63.0 in the root devDependencies.
+     one test can't drift and a copied example carries no Playwright. A new example needs no
+     test code as long as it saves in a way the test already knows (decision 127). It runs the
+     production build as a manager, as a viewer and with a damaged saved file, fails on any
+     console error or warning, page error, failed request or response from 400 up, sends the
+     server bad requests by hand, and runs two fast-check properties against the endpoints.
+     Playwright is pinned to 1.63.0 in the root devDependencies.
 105. An example is a folder under `examples/` with a `package.json`. Its contract: a
      `README.md`, `"private": true`, a `build` script that also type-checks, and a `start`
-     script that serves the built app and reads `PORT`, `HOST`, `DASHBOARD_FILE` and
-     `DEMO_USER`. The smoke test needs nothing else from it, and a new folder is picked up
-     without a change to CI. `examples/README.md` has the full list.
+     script that serves the built app, reads `PORT`, `DASHBOARD_FILE` and `DEMO_USER`, and
+     listens on 127.0.0.1 unless told otherwise (decision 126 covers `HOST`). The smoke test
+     needs nothing else from it, and a new folder is picked up without a change to CI.
+     `examples/README.md` has the full list.
 106. The Vite example's server is `node:http` with no framework, written in TypeScript that
      Node runs itself (type stripping, on by default from Node 22.18). There is no server
      dependency, no `tsx` and no server build step, and nothing stands between the reader and
@@ -855,9 +857,10 @@ decision 87. The next three reuse all of this.
 108. Who the user is comes from the server's environment: `DEMO_USER=viewer npm run dev`. The
      page has no user switcher, because the thing the example has to show is that identity
      never comes from the browser. The server works out what the user may do and checks it on
-     every request; the page only learns it from `GET /api/session` to decide what to show. On
-     a write, permission is checked before the body is read, so a viewer learns nothing about
-     the validation behind it.
+     every request; the page only learns it, from `GET /api/session` or from a prop the server
+     passes (decision 125), to decide what to show. On a write, permission is checked before
+     the body is read where the example reads the body itself, so a viewer learns nothing
+     about the validation behind it.
 109. `pnpm verify` runs `pnpm check:examples`, which only reads files. It doesn't run
      `pnpm test:examples`, which needs an `npm install` for each example and a browser. CI runs
      that as its own `examples` job on every push, next to `check`.
@@ -929,3 +932,79 @@ into the editor's store) and TanStack Query's persisters (the library calls the 
 122. This is built in the owner's session in parallel with the scheduled pipeline, which keeps
      working through the adoption list. The examples are rewritten on the new API once it ships,
      as the before and after.
+
+## The Next.js example
+
+Decided on 2026-12-11, while building `examples/next` on Next.js 16.5.1.
+
+123. The page-side files stay out of `shared/`, which settles the question decision 101 left
+     open. `data-sources.ts`, `actions.ts` and `api.ts` are copied from `examples/vite/src/`
+     into `examples/next/client/` and are identical byte for byte, because both folders sit one
+     level deep and both examples serve the same `/api/stores/...` paths. They are the browser
+     half of one transport, and the TanStack Start example is expected to replace them with
+     server functions, so they can't be "the same in every example". The page itself differs
+     by design. Nothing checks that the three copies stay equal; a reader who diffs the two
+     examples sees it.
+124. In the Next.js example `<Dashboard>` sits in one client component, `client/dashboard.tsx`.
+     Rendering it straight from the server component works, but then `onSave` is the server
+     action itself and the page needs `refresh()` to show what was saved. After a save tileloom
+     leaves edit mode and shows its `dashboard` prop, and the refreshed prop arrives later: a
+     prototype showed the old dashboard for one painted frame. The client component keeps what
+     was saved in state, as the Vite example does. It also turns the action's returned refusal
+     into the rejection `onSave` expects, and it filters the actions by session. Data sources,
+     actions and labels hold functions, which a server component can't pass, so they are
+     defined there too.
+125. The Next.js example has no HTTP endpoint for the session or the dashboard. The server
+     component reads both and passes them as props, and a server action saves. `/api/session`
+     and `/api/dashboard` would be code the page never calls. For the typed session the page
+     needs, `shared/session.ts` gained `sessionFor`, and `getSession` in `shared/handlers.ts`
+     returns its result; the Vite example behaves as before. The action takes `unknown` and
+     returns the status and body `PUT /api/dashboard` has elsewhere. It returns an expected
+     refusal and doesn't throw it, because Next.js turns a thrown error into a 500 with a
+     masked message. Two things differ from the Vite example because of the framework. Next.js
+     has read and decoded the action's body, up to 1 MB, before the function runs, so
+     permission is the first thing the function checks, not something checked before the body
+     is read. And a wrong `DEMO_USER` is found on the first request, not at start: the page
+     answers 500 with `app/error.tsx`, and the terminal has the message. "Log a sale" stays a
+     route handler, so the roadmap's "data sources call route handlers" holds end to end and
+     the three `client/` files match Vite's.
+126. `next start` takes its port from `PORT` but its address only from `--hostname`, and
+     listens on every interface by default. The example's `dev` and `start` scripts pass
+     `--hostname 127.0.0.1`, and `npm start -- --hostname 0.0.0.0` listens elsewhere, because
+     the last flag wins. A wrapper script that reads `HOST` and spawns Next.js was rejected: it
+     is plumbing no Next.js reader would keep. So the contract of decision 105 no longer
+     names `HOST`. An example listens on 127.0.0.1 by default and is told otherwise through
+     `HOST` where it has its own server, or through its framework's flag where it doesn't.
+     `scripts/examples/test.mjs` still sets `HOST=127.0.0.1` for the examples that read it.
+127. The smoke test of decision 104 no longer assumes how the dashboard is saved. It records
+     the page's own save request, whatever carries it. When that is `PUT /api/dashboard` it
+     runs the checks it always ran, unchanged, including the 405 with `Allow`. Otherwise it
+     sends the recorded request again by hand with other text where the title was: once valid,
+     to prove a replay reaches the save; then invalid, too large, over 1 MB and not valid JSON,
+     each of which must leave the file byte for byte as it was; then ten at once; then 50
+     titles made up by fast-check, after which the page must show the saved file with no
+     notice. The viewer pass replays the manager's save and the file must not change. An
+     unchanged file proves a refusal only if the replay got as far as the save, so the
+     viewer's valid replay must also be answered with a status above 0 and below 400: Next.js
+     answers a refusal the action returns with 200, and a replay it turns away before the
+     action runs with a 4xx. A framework that answers a refusal itself with a 4xx will need
+     another proof. The recorded body is in the framework's own encoding, so the server may
+     not read the swapped text as plain JSON. React takes a string that starts with `$` as an
+     escape: a title of `"$$x"` is saved as `$x`, and one that starts with `$u` or `$H` becomes
+     `undefined` and is saved as a dashboard with no title, which is valid. So the fast-check
+     property accepts a saved title that is text or missing and nothing else, and those
+     strings stay in as fuzz. A status is checked in three replays, all of them valid saves:
+     the first one, the ten at once and the viewer's. A refusal's status isn't checked, because
+     a framework answers a refusal its own way: Next.js answered 200 for a returned refusal and
+     500 for a body it wouldn't read. An example gets these replay checks only if it has no
+     `PUT /api/dashboard`: if it answers that address with anything but 404 or 405 while its
+     page saves another way, the test fails. The by-hand checks that every example shares grew
+     by four on the sales route and the reads: damaged JSON (400), a body over 4 kB (413),
+     `text/plain` (415) and `DELETE` on a read (405). `test.mjs` waits for `GET /` to answer,
+     not `/api/session`, which only some examples have.
+128. A 405 carries an `Allow` header only where the example writes the 405 itself. Next.js
+     answers a method a route doesn't export with a 405 that has no `Allow`, and the example
+     doesn't add handlers for the other methods just to set it. The smoke test checks the
+     status on every example and the header only on those with `/api/dashboard`. Next.js also
+     answers a malformed percent-encoding in a path with its own plain-text error where the
+     Vite example answers 400; the example leaves that alone too.

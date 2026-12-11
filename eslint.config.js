@@ -5,7 +5,16 @@ import prettier from 'eslint-config-prettier';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['**/dist', '**/storybook-static', '**/coverage', '**/*.gen.ts'] },
+  {
+    ignores: [
+      '**/dist',
+      '**/storybook-static',
+      '**/coverage',
+      '**/*.gen.ts',
+      '**/.next',
+      '**/next-env.d.ts',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

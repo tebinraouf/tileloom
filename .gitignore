@@ -8,3 +8,6 @@ coverage
 !.env.example
 examples/*/package-lock.json
 examples/*/data
+examples/*/.next
+examples/*/next-env.d.ts
+examples/*/AGENTS.md

@@ -145,7 +145,177 @@ const getAsWritten = (url, pathname) =>
 
 const savedTitle = async (file) => JSON.parse(await readFile(file, 'utf8')).title;
 
-async function manager({ page, url, step, responses, open, dashboardFile }) {
+const TITLE_SENT = '"title":"Smoke test"';
+const NOT_REPLAYED = ['host', 'origin', 'referer', 'content-length', 'cookie', 'connection'];
+
+/**
+ * Sends the page's own save again, by hand, to `url`, with `title` (JSON text) where the title
+ * was. Resolves to the status, or 0 when the server hangs up. The body is in the framework's
+ * own encoding, which this test doesn't know, so the server may not read `title` as plain JSON:
+ * React takes a string that starts with `$` as an escape.
+ */
+async function replay(url, save, title) {
+  const headers = Object.fromEntries(
+    Object.entries(save.headers).filter(([name]) => !NOT_REPLAYED.includes(name)),
+  );
+  try {
+    const response = await fetch(url + save.pathname, {
+      method: save.method,
+      headers: { ...headers, origin: url, connection: 'close' },
+      // A function, so a `$` in the title isn't read as a replacement pattern.
+      body: save.body.replace(TITLE_SENT, () => `"title":${title}`),
+    });
+    await response.text();
+    return response.status;
+  } catch {
+    // The server hung up, which is one way to refuse.
+    return 0;
+  }
+}
+
+/**
+ * The dashboard checks for an example that saves through its framework's own server call (a
+ * server action, a server function), which has no address to send a hand-written body to.
+ */
+async function dashboardReplayed({ page, url, step, open, dashboardFile, save }) {
+  assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+  const before = await readFile(dashboardFile, 'utf8');
+
+  step('a save sent again by hand is checked like any other');
+  // First prove a replay reaches the server's save: a valid one is written.
+  const reached = await replay(url, save, '"Replayed"');
+  assert.ok(reached < 400, `a valid save sent again by hand answered ${reached}`);
+  assert.equal(await savedTitle(dashboardFile), 'Replayed');
+  await writeFile(dashboardFile, before);
+  // The status isn't checked: a framework answers a refusal its own way. The file is.
+  for (const [what, title] of [
+    ['a title that is a number', '7'],
+    ['a title of 300,000 characters', JSON.stringify('x'.repeat(300_000))],
+    ['a body of 2 MB', JSON.stringify('x'.repeat(2_000_000))],
+    ["a body that isn't valid JSON", '"Not closed'],
+  ]) {
+    const status = await replay(url, save, title);
+    assert.equal(
+      await readFile(dashboardFile, 'utf8'),
+      before,
+      `a save with ${what} changed the saved file (it answered ${status})`,
+    );
+  }
+
+  step('a save is never lost');
+  // Ten saves at the same moment: each is written whole, and the file is one of them.
+  const saves = await Promise.all(
+    Array.from({ length: 10 }, (_, index) => replay(url, save, `"Save ${index}"`)),
+  );
+  assert.ok(
+    saves.every((status) => status > 0 && status < 400),
+    `ten saves at once answered ${saves.join(', ')}`,
+  );
+  assert.match(await savedTitle(dashboardFile), /^Save \d$/);
+  await writeFile(dashboardFile, before);
+
+  // Property-based, in the style of packages/core/src/properties.test.ts: fast-check makes up
+  // the title, so the save sees values nobody thought to write by hand.
+  step('no request body breaks the server');
+  await fc.assert(
+    fc.asyncProperty(fc.jsonValue(), async (title) => {
+      await replay(url, save, JSON.stringify(title));
+      // Saved or refused, the file is still JSON whose title is text. Or it has no title, which
+      // is valid: React reads a title that starts with `$u` as `undefined` (see replay).
+      const saved = await savedTitle(dashboardFile);
+      assert.ok(
+        ['string', 'undefined'].includes(typeof saved),
+        `the saved title is now ${JSON.stringify(saved)}`,
+      );
+    }),
+    { numRuns: 50 },
+  );
+  // The app's own loadDashboard is the judge of what is in the file now: the page shows it,
+  // with no notice. The title may be empty by now, so the tiles are what to wait for.
+  await quiet(open, 'the reload');
+  await page.reload();
+  await until(
+    async () => (await page.getByRole('article').count()) === 4,
+    'four tiles after the saves sent by hand',
+  );
+  assert.equal(
+    await page.getByRole('status').filter({ hasText: "couldn't be read" }).count(),
+    0,
+    "what the server saved can't be read back",
+  );
+  await quiet(open, 'the saved file is put back');
+  await writeFile(dashboardFile, before);
+}
+
+/** The dashboard checks for an example that saves with `PUT /api/dashboard`. */
+async function dashboardOverHttp({ url, step, dashboardFile }) {
+  const invalid = await refused(url, 422, 'PUT', '/api/dashboard', {});
+  assert.ok(invalid.issues?.length > 0, 'a refused dashboard comes with no issues');
+  await refused(url, 400, 'PUT', '/api/dashboard', DAMAGED);
+  await refused(url, 413, 'PUT', '/api/dashboard', JSON.stringify('x'.repeat(300_000)));
+  await refused(url, 415, 'PUT', '/api/dashboard', '{}', 'text/plain');
+  const wrongMethod = await send(url, 'DELETE', '/api/dashboard');
+  assert.equal(wrongMethod.status, 405, `DELETE /api/dashboard answered ${wrongMethod.status}`);
+  assert.ok(wrongMethod.headers.get('allow'), 'a 405 has no Allow header');
+  assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+  const before = await readFile(dashboardFile, 'utf8');
+
+  step('a save is never lost');
+  // Small enough to send, but the file is indented and would be over the limit for reading it
+  // back. The server has to refuse it or be able to read it: not accept it and then lose it.
+  const large = { version: 2, title: 'Large', layout: { lg: [] }, widgets: [] };
+  for (let index = 0; index < 2000; index++) {
+    large.layout.lg.push({ i: `w${index}`, x: 0, y: index * 2, w: 2, h: 2 });
+    large.widgets.push({ id: `w${index}`, type: 'kpi', queries: [] });
+  }
+  const largeSave = await send(url, 'PUT', '/api/dashboard', large);
+  assert.ok([204, 413].includes(largeSave.status), `a large save answered ${largeSave.status}`);
+  const afterLarge = (await send(url, 'GET', '/api/dashboard')).json;
+  assert.equal(afterLarge.problem, false, "a large dashboard was saved but can't be read back");
+  assert.equal(afterLarge.dashboard.title, largeSave.status === 204 ? 'Large' : 'Smoke test');
+
+  // Ten saves at the same moment: each is written whole, and the file is one of them.
+  const saves = await Promise.all(
+    Array.from({ length: 10 }, (_, index) =>
+      send(url, 'PUT', '/api/dashboard', { ...afterLarge.dashboard, title: `Save ${index}` }),
+    ),
+  );
+  assert.deepEqual(
+    saves.map((save) => save.status),
+    Array(10).fill(204),
+  );
+  const afterSaves = (await send(url, 'GET', '/api/dashboard')).json;
+  assert.equal(afterSaves.problem, false, 'saves at the same moment damaged the file');
+  assert.match(afterSaves.dashboard.title, /^Save \d$/);
+  await writeFile(dashboardFile, before);
+
+  // Property-based, in the style of packages/core/src/properties.test.ts: fast-check makes up
+  // the input, so the endpoints see shapes nobody thought to write by hand.
+  step('no request body breaks the server');
+  const nearlyADashboard = fc.record(
+    {
+      version: fc.constantFrom(1, 2, 3, '2'),
+      title: fc.oneof(fc.string(), fc.integer()),
+      layout: fc.record({ lg: fc.constantFrom([], [{ i: 'a', x: 0, y: 0, w: 2, h: 2 }], 'none') }),
+      widgets: fc.constantFrom([], [{ id: 'a', type: 'kpi', queries: [] }], [{ id: 1 }]),
+    },
+    { requiredKeys: [] },
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.oneof(fc.jsonValue(), nearlyADashboard), async (body) => {
+      const answer = await send(url, 'PUT', '/api/dashboard', JSON.stringify(body));
+      assert.ok([204, 422].includes(answer.status), `PUT answered ${answer.status}`);
+      if (answer.status === 204) {
+        const saved = await send(url, 'GET', '/api/dashboard');
+        assert.equal(saved.json.problem, false, 'a dashboard the server saved came back damaged');
+      }
+    }),
+    { numRuns: 50 },
+  );
+  await writeFile(dashboardFile, before);
+}
+
+async function manager({ page, url, step, responses, open, dashboardFile, recorded }) {
   step('the starter dashboard opens');
   await dashboardShown(page, 'Store overview');
   await page.getByText('Signed in as Demo Manager').waitFor();
@@ -214,36 +384,46 @@ async function manager({ page, url, step, responses, open, dashboardFile }) {
   await dialog.getByLabel('Title').fill('Smoke test');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
-  const [saved] = await Promise.all([
-    page.waitForResponse(
-      (r) =>
-        r.status() === 204 && r.request().method() === 'PUT' && r.url().endsWith('/api/dashboard'),
-    ),
+  // The page's own save, whatever carries it: PUT /api/dashboard, a server action, a server
+  // function. It is the only request the page makes here that isn't a GET.
+  const [request] = await Promise.all([
+    page.waitForRequest((r) => r.method() !== 'GET'),
     save.click(),
   ]);
+  // Edit comes back once tileloom has been told the save worked.
+  await edit.waitFor();
   // An answer is not the end of a request: the browser reports that separately, a moment later.
-  // `saved.finished()` would say when, but it never settles for a request that fails.
-  await until(() => !open.has(saved.request()), 'the save request to finish');
-  const failure = saved.request().failure();
+  await until(() => !open.has(request), 'the save request to finish');
+  const failure = request.failure();
   if (failure) {
     // Seen with Chromium 153 when the page never read the answer's empty body.
     assert.fail(
-      `The save was answered 204 but the request then failed: ${failure.errorText ?? 'no reason given'}. ` +
+      `The save was answered but the request then failed: ${failure.errorText ?? 'no reason given'}. ` +
         'Does the page read the body of every response, a 204 included?',
     );
   }
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+  const { pathname } = new URL(request.url());
+  const sentSave = {
+    method: request.method(),
+    pathname,
+    headers: request.headers(),
+    body: request.postData() ?? '',
+    overHttp: request.method() === 'PUT' && pathname === '/api/dashboard',
+  };
+  assert.ok(sentSave.body.includes(TITLE_SENT), `the save request doesn't carry ${TITLE_SENT}`);
+  if (sentSave.overHttp) {
+    const answered = (await request.response())?.status();
+    assert.equal(answered, 204, `PUT /api/dashboard answered ${answered}`);
+  }
+  // The viewer pass sends this save again, as a user who may not save.
+  recorded.save = sentSave;
   await quiet(open, 'the reload');
   await page.reload();
   await dashboardShown(page, 'Smoke test');
   await dataShown(page);
 
   step('the server refuses bad requests');
-  const invalid = await refused(url, 422, 'PUT', '/api/dashboard', {});
-  assert.ok(invalid.issues?.length > 0, 'a refused dashboard comes with no issues');
-  await refused(url, 400, 'PUT', '/api/dashboard', DAMAGED);
-  await refused(url, 413, 'PUT', '/api/dashboard', JSON.stringify('x'.repeat(300_000)));
-  await refused(url, 415, 'PUT', '/api/dashboard', '{}', 'text/plain');
   await refused(url, 403, 'GET', '/api/stores/oldtown/revenue');
   await refused(url, 404, 'GET', '/api/stores/nope/revenue');
   await refused(url, 400, 'GET', '/api/stores/harbor/revenue?from=yesterday');
@@ -254,9 +434,11 @@ async function manager({ page, url, step, responses, open, dashboardFile }) {
   assert.ok(sale.fields?.quantity?.length > 0, 'a refused quantity comes with no field message');
   await refused(url, 422, 'POST', sales, { product: 'Unicorn', quantity: 1 });
   await refused(url, 403, 'POST', '/api/stores/oldtown/sales', { product: 'Bagel', quantity: 1 });
-  const wrongMethod = await send(url, 'DELETE', '/api/dashboard');
-  assert.equal(wrongMethod.status, 405, `DELETE /api/dashboard answered ${wrongMethod.status}`);
-  assert.ok(wrongMethod.headers.get('allow'), 'a 405 has no Allow header');
+  await refused(url, 400, 'POST', sales, DAMAGED);
+  await refused(url, 413, 'POST', sales, JSON.stringify('x'.repeat(8000)));
+  await refused(url, 415, 'POST', sales, '{}', 'text/plain');
+  const notAllowed = await send(url, 'DELETE', '/api/stores/harbor/revenue');
+  assert.equal(notAllowed.status, 405, `DELETE on a read answered ${notAllowed.status}`);
   await refused(url, 404, 'GET', '/api/nope');
   for (const pathname of [
     '/..%2f..%2fpackage.json',
@@ -269,62 +451,18 @@ async function manager({ page, url, step, responses, open, dashboardFile }) {
       `GET ${pathname} served a file from outside the built page`,
     );
   }
-  assert.equal(await savedTitle(dashboardFile), 'Smoke test');
-  const before = await readFile(dashboardFile, 'utf8');
-
-  step('a save is never lost');
-  // Small enough to send, but the file is indented and would be over the limit for reading it
-  // back. The server has to refuse it or be able to read it: not accept it and then lose it.
-  const large = { version: 2, title: 'Large', layout: { lg: [] }, widgets: [] };
-  for (let index = 0; index < 2000; index++) {
-    large.layout.lg.push({ i: `w${index}`, x: 0, y: index * 2, w: 2, h: 2 });
-    large.widgets.push({ id: `w${index}`, type: 'kpi', queries: [] });
+  // The dashboard's own checks depend on how this example saves.
+  if (sentSave.overHttp) await dashboardOverHttp({ url, step, dashboardFile });
+  else {
+    // The replay checks are the weaker ones. An example gets them only if it has no
+    // PUT /api/dashboard: one whose page stopped using its own must fail here, not pass on less.
+    const put = await send(url, 'PUT', '/api/dashboard', {});
+    assert.ok(
+      [404, 405].includes(put.status),
+      `PUT /api/dashboard answered ${put.status}, but the page saved with ${sentSave.method} ${pathname}`,
+    );
+    await dashboardReplayed({ page, url, step, open, dashboardFile, save: sentSave });
   }
-  const largeSave = await send(url, 'PUT', '/api/dashboard', large);
-  assert.ok([204, 413].includes(largeSave.status), `a large save answered ${largeSave.status}`);
-  const afterLarge = (await send(url, 'GET', '/api/dashboard')).json;
-  assert.equal(afterLarge.problem, false, "a large dashboard was saved but can't be read back");
-  assert.equal(afterLarge.dashboard.title, largeSave.status === 204 ? 'Large' : 'Smoke test');
-
-  // Ten saves at the same moment: each is written whole, and the file is one of them.
-  const saves = await Promise.all(
-    Array.from({ length: 10 }, (_, index) =>
-      send(url, 'PUT', '/api/dashboard', { ...afterLarge.dashboard, title: `Save ${index}` }),
-    ),
-  );
-  assert.deepEqual(
-    saves.map((save) => save.status),
-    Array(10).fill(204),
-  );
-  const afterSaves = (await send(url, 'GET', '/api/dashboard')).json;
-  assert.equal(afterSaves.problem, false, 'saves at the same moment damaged the file');
-  assert.match(afterSaves.dashboard.title, /^Save \d$/);
-  await writeFile(dashboardFile, before);
-
-  // Property-based, in the style of packages/core/src/properties.test.ts: fast-check makes up
-  // the input, so the endpoints see shapes nobody thought to write by hand.
-  step('no request body breaks the server');
-  const nearlyADashboard = fc.record(
-    {
-      version: fc.constantFrom(1, 2, 3, '2'),
-      title: fc.oneof(fc.string(), fc.integer()),
-      layout: fc.record({ lg: fc.constantFrom([], [{ i: 'a', x: 0, y: 0, w: 2, h: 2 }], 'none') }),
-      widgets: fc.constantFrom([], [{ id: 'a', type: 'kpi', queries: [] }], [{ id: 1 }]),
-    },
-    { requiredKeys: [] },
-  );
-  await fc.assert(
-    fc.asyncProperty(fc.oneof(fc.jsonValue(), nearlyADashboard), async (body) => {
-      const answer = await send(url, 'PUT', '/api/dashboard', JSON.stringify(body));
-      assert.ok([204, 422].includes(answer.status), `PUT answered ${answer.status}`);
-      if (answer.status === 204) {
-        const saved = await send(url, 'GET', '/api/dashboard');
-        assert.equal(saved.json.problem, false, 'a dashboard the server saved came back damaged');
-      }
-    }),
-    { numRuns: 50 },
-  );
-  await writeFile(dashboardFile, before);
 
   step('no query string breaks the server');
   const value = (...valid) => fc.oneof(fc.string(), fc.constantFrom(...valid));
@@ -351,7 +489,7 @@ async function manager({ page, url, step, responses, open, dashboardFile }) {
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
 }
 
-async function viewer({ page, url, step, dashboardFile }) {
+async function viewer({ page, url, step, dashboardFile, recorded }) {
   step('the saved dashboard outlived a restart');
   await dashboardShown(page, 'Smoke test');
   await page.getByText('Signed in as Demo Viewer').waitFor();
@@ -367,10 +505,26 @@ async function viewer({ page, url, step, dashboardFile }) {
 
   step('the server refuses a viewer who asks by hand');
   const before = await readFile(dashboardFile, 'utf8');
-  const { json } = await send(url, 'GET', '/api/dashboard');
-  await refused(url, 403, 'PUT', '/api/dashboard', json.dashboard);
-  // Permission is checked first, so a viewer learns nothing about the checks after it.
-  await refused(url, 403, 'PUT', '/api/dashboard', DAMAGED);
+  if (recorded.save.overHttp) {
+    const { json } = await send(url, 'GET', '/api/dashboard');
+    await refused(url, 403, 'PUT', '/api/dashboard', json.dashboard);
+    // Permission is checked first, so a viewer learns nothing about the checks after it.
+    await refused(url, 403, 'PUT', '/api/dashboard', DAMAGED);
+  } else {
+    // The manager's own save, sent again now that the server runs as a viewer: once as it was
+    // but for the title, once invalid. The file is compared below, and an untouched file only
+    // counts if the save was reached. Next.js answers 200 with the 403 inside; a replay it
+    // turns away before the action runs (an unknown action id, say) gets a 4xx. A framework
+    // that answers a refusal with a 4xx needs another proof of reach here. The status counts
+    // only because this replay carries the recorded action id and wrote the file as a manager:
+    // Next.js answers a POST without the id with the page, a 200, and never runs the action.
+    const answered = await replay(url, recorded.save, '"Replayed"');
+    assert.ok(
+      answered > 0 && answered < 400,
+      `the manager's save sent again as a viewer answered ${answered}, so it may never have reached the save`,
+    );
+    await replay(url, recorded.save, '7');
+  }
   await refused(url, 403, 'POST', '/api/stores/harbor/sales', { product: 'Bagel', quantity: 1 });
   assert.equal(await readFile(dashboardFile, 'utf8'), before);
 }
@@ -407,6 +561,8 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
     });
   }
   try {
+    // What the manager pass learns and a later pass needs: the page's own save request.
+    const recorded = {};
     for (const pass of PASSES) {
       log(pass.name);
       if (pass.file !== undefined) {
@@ -431,6 +587,7 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
           page,
           url: server.url,
           dashboardFile,
+          recorded,
           responses,
           open,
           step: (name) => (current = name),

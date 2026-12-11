@@ -1,0 +1,26 @@
+/* This is the host page's own styling. tileloom has no theme: the dashboard takes its font and
+   colors from the page. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+/* The page's own header only: every tile has a <header> of its own. */
+main > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+main > header h1,
+main > header p {
+  margin: 0;
+}
+.notice {
+  max-width: 40rem;
+}

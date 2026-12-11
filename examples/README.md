@@ -7,8 +7,11 @@ isn't part of this repository's pnpm workspace, so you can copy one folder and r
 
 - [`vite`](vite/): a Vite single-page app with a small Node server.
   `npx degit tebinraouf/tileloom/examples/vite my-dashboard`
+- [`next`](next/): the Next.js App Router. A server component loads the dashboard, route
+  handlers serve the data, and a server action saves.
+  `npx degit tebinraouf/tileloom/examples/next my-dashboard`
 
-Next.js, TanStack Start and React Router examples are on the [roadmap](../ROADMAP.md).
+TanStack Start and React Router examples are on the [roadmap](../ROADMAP.md).
 
 ## For contributors
 
@@ -18,15 +21,19 @@ with `.` or `_`. Every example keeps to this contract:
 1. It has a `README.md` and `"private": true`.
 2. It has a `build` script, which also type-checks, and a `start` script, which serves the built
    app.
-3. `start` reads four environment variables: `PORT` and `HOST`, `DASHBOARD_FILE` (where the
-   dashboard is saved) and `DEMO_USER` (`manager` or `viewer`).
+3. `start` reads `PORT`, `DASHBOARD_FILE` (where the dashboard is saved) and `DEMO_USER`
+   (`manager` or `viewer`), and listens on 127.0.0.1 unless told otherwise: through `HOST` where
+   the example has its own server, through the framework's flag where it doesn't (`next`:
+   `npm start -- --hostname …`).
 4. It depends on each `@tileloom/*` package it uses with a range written `>=A.B.C <1`, the same
    for each, where A.B.C is no newer than the version in `packages/`. Raise A.B.C in the change
    that starts using a newer API. No `workspace:`, `file:` or `link:` dependencies, and no
    committed lockfile.
 5. Its `shared/` folder is the same, byte for byte, as every other example's. Change a file
    there and you copy the change to each example.
-6. It serves the shared dashboard, so `scripts/examples/smoke.mjs` passes.
+6. It serves the shared dashboard and the `/api/stores/…` endpoints, and saves through
+   `PUT /api/dashboard` or its framework's own server call, so `scripts/examples/smoke.mjs`
+   passes.
 
 Two commands check this:
 
@@ -37,6 +44,7 @@ pnpm build && pnpm test:examples     # installs, builds and drives each example 
 
 `pnpm test:examples` packs the three packages from your working tree, copies each example to a
 temporary folder, installs the tarballs there with npm, runs `npm audit` and `npm run build`,
-then starts the app and runs the smoke test in Chromium. It needs a browser for Playwright:
-`pnpm exec playwright install chromium`. Pass names to test only some
-(`pnpm test:examples vite`), and `--keep` to keep the temporary folder. CI runs it on every push.
+then starts the app, waits until it answers `GET /`, and runs the smoke test in Chromium. It
+needs a browser for Playwright: `pnpm exec playwright install chromium`. Pass names to test only
+some (`pnpm test:examples vite`), and `--keep` to keep the temporary folder. CI runs it on every
+push.

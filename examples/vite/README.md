@@ -114,5 +114,5 @@ This is an example, not a starter kit for production. It leaves these out:
 
 ## The other examples
 
-The same dashboard is being built for Next.js, TanStack Start and React Router. The `shared/`
-folder is identical in each.
+The same dashboard on the Next.js App Router is in `../next`. TanStack Start and React Router
+are on the roadmap. The `shared/` folder is identical in each.

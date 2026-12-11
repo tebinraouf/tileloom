@@ -84,7 +84,7 @@ Adoption comes first (decisions 87 to 98):
 - [x] `examples/vite`: the shared example dashboard as a Vite single-page app with a small
       server, plus the CI job that builds every folder under `examples/` against the packages
       from the same commit and runs its browser smoke test (decisions 90, 91)
-- [ ] `examples/next`: the same dashboard on the Next.js App Router. Data sources call route
+- [x] `examples/next`: the same dashboard on the Next.js App Router. Data sources call route
       handlers, the saved dashboard is loaded in a server component and saved with a server
       action (decision 91)
 - [ ] `examples/tanstack-start`: the same dashboard on TanStack Start with server functions
@@ -181,6 +181,12 @@ skips this list:
       title as an `<h2>` and each tile title as an `<h3>`, so a dashboard placed under a page's
       own `<h2>` or `<h3>` section (or several dashboards on one page) breaks the page's heading
       outline for screen-reader users, and nothing can be passed to fix it.
+- [ ] A saved dashboard can carry arbitrary extra data. Core's `loadDashboard` keeps top-level
+      keys it doesn't know, so a save sent by hand with, say, a `constructor` or `notes` key is
+      accepted, stored and handed back with the dashboard (as plain data, so it does nothing).
+      Decide whether to strip unknown keys or reject them. Either changes what `loadDashboard`
+      accepts or returns, so it must not become a breaking change without the owner's say
+      (found while reviewing `examples/next`)
 - [ ] Keep keyboard focus when a toolbar button goes away. A keyboard user who presses Edit
       (or Save or Cancel) with Enter finds focus back on the page's `<body>`, because the button
       they pressed is replaced, so a screen reader loses its place in the dashboard. Found while

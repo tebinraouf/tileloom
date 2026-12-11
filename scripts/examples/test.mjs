@@ -22,7 +22,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const args = process.argv.slice(2);
 const keep = args.includes('--keep');
 const named = args.filter((arg) => !arg.startsWith('--'));
-const NOT_COPIED = ['node_modules', 'dist', 'data', 'package-lock.json', '.env'];
+const NOT_COPIED = ['node_modules', 'dist', '.next', 'data', 'package-lock.json', '.env'];
 
 /** Runs a command and resolves to its output. A failure carries the output in its message. */
 async function run(command, commandArgs, cwd) {
@@ -155,14 +155,15 @@ async function start(copy, dashboardFile, env) {
 
   for (let waited = 0; waited < 30_000 && running; waited += 200) {
     try {
-      if ((await fetch(`${url}/api/session`)).ok) return { url, stop, output: lastLines };
+      // The page itself: every example serves one, whatever endpoints it has.
+      if ((await fetch(`${url}/`)).ok) return { url, stop, output: lastLines };
     } catch {
       // Not listening yet.
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   await stop();
-  throw new Error(`\`npm start\` didn't answer on ${url}/api/session.\n${lastLines()}`);
+  throw new Error(`\`npm start\` didn't answer on ${url}/.\n${lastLines()}`);
 }
 
 async function testExample(name, tmp, tarballs) {

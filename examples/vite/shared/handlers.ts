@@ -10,7 +10,7 @@ import {
 } from './catalog.ts';
 import { DASHBOARD_LIMIT, readDashboard, writeDashboard } from './dashboard-store.ts';
 import { itemsPerDay, logSale, revenue, topProducts } from './sales.ts';
-import { permissions, type Session, type User } from './session.ts';
+import { permissions, sessionFor, type User } from './session.ts';
 
 // What each endpoint does, as plain functions: the signed-in user and unchecked input go in, a
 // status and a JSON body come out. The framework's routes only move requests and responses.
@@ -62,9 +62,7 @@ function read(
 }
 
 export function getSession(user: User): ApiResult {
-  const storeName = STORES.find((store) => store.id === user.storeId)?.name ?? user.storeId;
-  const body: Session = { user: { ...user, storeName }, ...permissions(user) };
-  return { status: 200, body };
+  return { status: 200, body: sessionFor(user) };
 }
 
 export async function getDashboard(_user: User): Promise<ApiResult> {
