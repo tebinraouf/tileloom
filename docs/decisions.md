@@ -1126,3 +1126,104 @@ Decided on 2026-12-11, while building `examples/tanstack-start` on `@tanstack/re
 137. `src/routeTree.gen.ts` is committed, so a copy type-checks in an editor before its
      first build. It is generated, so ESLint already skipped it (`**/*.gen.ts`) and
      `.prettierignore` now names it, as the file's own header asks.
+
+## The React Router example
+
+Decided on 2026-12-11, while building `examples/react-router` on `react-router` 7.18.7.
+
+138. The example is pinned to React Router 7.18.7, the `version-7` tag on npm, although 8.5.4
+     is `latest`. Decision 87 and the roadmap name React Router 7; moving to 8 is the weekly
+     agent's job (decision 95) or the owner's call. No `future` flag for version 8 is set, so
+     the build and `npm run dev` print React Router's notices about them. They also print "The
+     `envFile` option is deprecated" several times, which is Vite 8 answering
+     `@react-router/dev` 7.18.7. The README calls all of it expected. `isbot` is a listed
+     dependency because React Router's default server entry imports it; without it
+     `react-router build` adds `isbot@^5` to `package.json` by itself. `.react-router/`, the
+     generated route types, is ignored and not committed, unlike the route tree of decision
+     137: `npm run dev` and `npm run build` both write it, and the `build` script runs
+     `react-router typegen` before `tsc`. `vite.config.ts` names the tileloom packages and zod
+     in `optimizeDeps.include`. Without it the first page of a fresh copy's first
+     `npm run dev` logged two 504s ("Outdated Optimize Dep") in the browser and an unhandled
+     rejection in the terminal while Vite found those packages, and then loaded again by
+     itself. It worked afterwards, but an error is a poor first thing to show.
+139. The data sources and "Log a sale" stay on resource routes, which is decision 130 again:
+     the smoke test wants the page to ask for `/api/stores/harbor/revenue`, and the three
+     `client/` files stay the same as everywhere else. `app/routes.ts` lists every address,
+     with a catch-all that answers the rest of `/api` with a JSON 404, and each resource route
+     exports the function it doesn't serve (`action` on a read, `loader` on the sale) as a 405
+     with `Allow`. Loading is the page's `loader` and saving is its `action`. React Router
+     hands an action the request with its body unread, so the action checks permission before
+     it reads anything and `withBody` stops at 256 kB, as the Vite example does. Next.js and
+     TanStack Start have read the body by the time the function runs (decisions 125 and 132).
+     Neither the loader nor the action has a try/catch. `npm start` logs what they throw in
+     the terminal and sends the browser "Unexpected Server Error", so they don't replace the
+     error with a fixed sentence as decision 131 does. That holds only while `NODE_ENV` is
+     `production`, which `server.js` sets when it is unset (decision 142). React Router
+     sends the message and the stack to the browser in any other mode, `npm run dev`
+     included, and the README says so.
+140. The save goes through `useFetcher`. `onSave` has to return a promise that rejects when
+     the save fails, and a fetcher reports through `fetcher.state` and `fetcher.data`, so
+     `client/dashboard.tsx` keeps the promise's `resolve` and `reject` in a ref and settles
+     them in an effect, once the fetcher is idle again and has an answer. Two shorter ways
+     were measured in the design prototype and rejected. Reading `fetcher.data` straight after
+     `await fetcher.submit()` can run before React has rendered the answer: a failed save read
+     the 204 of the save before it and reported success, and the edits were gone. Resolving
+     when `submit()`'s promise resolves showed the old title for one frame, the flash of
+     decision 124. With the effect, the fetcher goes back to idle in the same commit as the
+     loader's fresh data. The dashboard is sent as JSON text, with the fetcher's `encType` set
+     to `application/json`, because React Router's type for a JSON body wants index
+     signatures that tileloom's dashboard types don't have. On the wire it is plain JSON.
+141. `clientAction` and `shouldRevalidate` are there to keep unsaved edits. In React Router an
+     action that throws, or a request that never reaches the server, renders the route's
+     `ErrorBoundary` in place of the page, and the dashboard and its draft are unmounted.
+     `clientAction` wraps the call to the server and returns either as `{ status: 0 }`, a
+     failed save. `shouldRevalidate` runs the loader again only after a 204: after a refusal
+     there is nothing new to load, and a loader that failed then would take the page the same
+     way. The action returns its refusal inside an HTTP 200 and doesn't throw it, for the
+     reason above and because the viewer's replay in the smoke test needs a status below 400
+     to prove the action ran (decisions 125 and 127). The page keeps no copy of the saved
+     dashboard in state, which departs from decision 124: after a save React Router runs the
+     loader again and the `dashboard` prop is what the server has. If that loader fails, the
+     error screen shows; nothing is lost, because the save was written, and Try again shows
+     it. The load `ErrorBoundary` is on the route and not the root, so the document stays
+     mounted and Try again, which calls `revalidate()`, swaps only the route. The root's
+     `ErrorBoundary` is for an address with no page. Its link is a plain `<a href="/">`: a
+     `<Link>` out of the root boundary made React warn about a script tag in development.
+     Neither boundary renders the error's message.
+142. `npm start` runs `server.js`, about a dozen lines on `@react-router/express`, and not
+     `react-router-serve`, the template's default. `react-router-serve` reads `HOST`, but
+     with `HOST` unset it listens on every interface and has no flag for it, and the examples
+     listen on 127.0.0.1 unless told otherwise (decisions 105, 126 and 134). Three ways to
+     keep it were rejected: `HOST=127.0.0.1 react-router-serve` in the script doesn't run on
+     Windows, `cross-env` is one more dependency and the user couldn't override it, and a
+     wrapper that imports the command's file by path breaks when the package moves it. The
+     Express adapter is React Router's documented custom server and is where a real app would
+     add headers. So this example reads `HOST`, like the Vite one. Because `server.js` is
+     plain JavaScript, the root ESLint config gives `examples/*/server.js` Node's globals,
+     and `build` and `.react-router` under an example are ignored by ESLint, Prettier and the
+     copy `test.mjs` makes. The same block as the TypeScript files gives it the `no-eval`
+     rules. Leaving `react-router-serve` lost four things it does. The first is
+     `process.env.NODE_ENV ??= 'production'`, and the first version of `server.js` didn't
+     have it: React ran its development build, and Express's default error handler answered
+     a request with `Host: [` with a stack and the server's paths, because
+     `@react-router/express` builds a URL from that header before React Router's own error
+     handling starts. `server.js` now sets `NODE_ENV` before it imports
+     `@react-router/express`, with a dynamic `import()`. A static import would run first, and
+     React chooses its build when it is first imported: with the line below the imports the
+     server loaded React's development build and `react-dom/server`'s production one, and
+     every page answered 500. `server.js` also ends with an error handler that logs the
+     error and answers "Unexpected Server Error" as plain text, so the answer doesn't depend
+     on `NODE_ENV`. A user's `NODE_ENV=development npm start` is respected: React Router
+     then sends a loader's stack, and the Express handler still doesn't. The smoke test
+     sends every example a `Host` of `[` and an empty one and fails on a stack in the
+     answer. The other three losses are left out on purpose: gzip (`compression`), a request
+     log (`morgan`) and source maps in stack traces (`source-map-support`). Each is a
+     dependency, and a real app's proxy or host does the first two.
+143. The smoke test replays a recorded save to the address the page used, query string
+     included. React Router sends the save to `/_root.data?index`, and `?index` is what picks
+     the index route's action; without it the replay reached the root route and got a 405.
+     The other examples' saves have no query string, so nothing changes for them. The title
+     travels as plain JSON, so decision 133's second encoding isn't used. The viewer's proof
+     of reach holds as it does for Next.js: the action answers 200 with the 403 inside, and a
+     replay that misses the action gets a 405, or a 400 from React Router's check of the
+     `Origin` header on a page's action.

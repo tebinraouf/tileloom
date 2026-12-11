@@ -129,11 +129,15 @@ async function refused(url, status, method, pathname, body, type) {
   return answer.json;
 }
 
-/** The body of a GET whose path goes out exactly as written. `fetch` would tidy `..` away. */
-const getAsWritten = (url, pathname) =>
+/**
+ * The body of a GET whose path goes out exactly as written. `fetch` would tidy `..` away. With
+ * `host`, that is the `Host` header, which `fetch` doesn't let a caller set.
+ */
+const getAsWritten = (url, pathname, host) =>
   new Promise((resolve, reject) => {
     const { hostname, port } = new URL(url);
-    request({ hostname, port, path: pathname }, (response) => {
+    const asWritten = host !== undefined && { setHost: false, headers: { host } };
+    request({ hostname, port, path: pathname, ...asWritten }, (response) => {
       let content = '';
       response.setEncoding('utf8');
       response.on('data', (chunk) => (content += chunk));
@@ -207,14 +211,15 @@ const NOT_REPLAYED = ['host', 'origin', 'referer', 'content-length', 'cookie', '
  * was. Resolves to the status, or 0 when the server hangs up. The body is in the framework's
  * own encoding, which this test doesn't know, so the server may not read `title` as plain JSON:
  * React takes a string that starts with `$` as an escape. TanStack Start sends seroval's form,
- * and `serovalNode` writes the new title in it.
+ * and `serovalNode` writes the new title in it. The request goes to the address the page used,
+ * query string included: React Router's `?index` is what picks the page's action.
  */
 async function replay(url, save, title) {
   const headers = Object.fromEntries(
     Object.entries(save.headers).filter(([name]) => !NOT_REPLAYED.includes(name)),
   );
   try {
-    const response = await fetch(url + save.pathname, {
+    const response = await fetch(url + save.pathname + save.search, {
       method: save.method,
       headers: { ...headers, origin: url, connection: 'close' },
       // A function, so a `$` in the title isn't read as a replacement pattern.
@@ -232,7 +237,8 @@ async function replay(url, save, title) {
 
 /**
  * The dashboard checks for an example that saves through its framework's own server call (a
- * server action, a server function), which has no address to send a hand-written body to.
+ * server action, a server function, a route's action), which has no address of its own to send
+ * a hand-written body to.
  */
 async function dashboardReplayed({ page, url, step, open, dashboardFile, save }) {
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
@@ -442,7 +448,7 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await dialog.waitFor({ state: 'hidden' });
   // The page's own save, whatever carries it: PUT /api/dashboard, a server action, a server
-  // function. It is the only request the page makes here that isn't a GET.
+  // function, a route's action. It is the only request the page makes here that isn't a GET.
   const [request] = await Promise.all([
     page.waitForRequest((r) => r.method() !== 'GET'),
     save.click(),
@@ -460,10 +466,12 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
     );
   }
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
-  const { pathname } = new URL(request.url());
+  const { pathname, search } = new URL(request.url());
   const sentSave = {
     method: request.method(),
     pathname,
+    // React Router sends a save to /_root.data?index. Empty for the other examples.
+    search,
     headers: request.headers(),
     body: request.postData() ?? '',
     overHttp: request.method() === 'PUT' && pathname === '/api/dashboard',
@@ -511,6 +519,15 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
     assert.ok(
       !(await getAsWritten(url, pathname)).includes('"tileloom-example-'),
       `GET ${pathname} served a file from outside the built page`,
+    );
+  }
+  // A `Host` header no address can be made from. However the server answers, the answer doesn't
+  // say where its code is.
+  for (const host of ['[', '']) {
+    assert.doesNotMatch(
+      await getAsWritten(url, '/', host),
+      /node_modules|\bat .+:\d+:\d+/,
+      `GET / with "Host: ${host}" was answered with a stack trace`,
     );
   }
   // The dashboard's own checks depend on how this example saves.
@@ -582,7 +599,9 @@ async function viewer({ page, url, step, dashboardFile, recorded }) {
     // Next.js answers a POST without the id with the page, a 200, and never runs the action.
     // TanStack Start answers 200 with the 403 inside too; a replay that doesn't reach the
     // function gets a 403 from the CSRF check, a 405 or a 500, so a status below 400 means the
-    // function ran.
+    // function ran. React Router answers 200 with the refusal inside too; a replay that misses
+    // the action gets a 405 (no `?index`) or a 400 (the `Origin` check), so a status below 400
+    // means the action ran.
     const answered = await replay(url, recorded.save, '"Replayed"');
     assert.ok(
       answered > 0 && answered < 400,

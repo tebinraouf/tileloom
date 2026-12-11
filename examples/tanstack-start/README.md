@@ -159,6 +159,7 @@ This is an example, not a starter kit for production. It leaves these out:
 
 ## The other examples
 
-`../vite` is the same dashboard as a Vite single-page app and `../next` is it on the Next.js App
-Router. `shared/` is identical in all three, and so are the three files in `client/` other than
-`dashboard.tsx`, which the Vite example keeps in `src/`. React Router is on the roadmap.
+`../vite` is the same dashboard as a Vite single-page app, `../next` is it on the Next.js App
+Router and `../react-router` is it on React Router. `shared/` is identical in all four, and so
+are the three files in `client/` other than `dashboard.tsx`, which the Vite example keeps in
+`src/`.

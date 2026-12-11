@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/*.gen.ts',
       '**/.next',
       '**/next-env.d.ts',
+      'examples/*/build',
+      'examples/*/.react-router',
     ],
   },
   js.configs.recommended,
@@ -22,7 +24,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{ts,tsx}', 'examples/*/server.js'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {

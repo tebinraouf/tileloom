@@ -443,12 +443,13 @@ show each state.
 
 - [Website with live demos](https://tebinraouf.github.io/tileloom/)
 - [Example apps](examples/): `examples/vite` is a Vite single-page app with a small Node server,
-  `examples/next` is the same dashboard on the Next.js App Router, and
-  `examples/tanstack-start` is the same dashboard on TanStack Start. Copy one with
-  `npx degit tebinraouf/tileloom/examples/vite my-dashboard`,
-  `npx degit tebinraouf/tileloom/examples/next my-dashboard` or
-  `npx degit tebinraouf/tileloom/examples/tanstack-start my-dashboard`. A React Router example
-  is on the [roadmap](ROADMAP.md).
+  `examples/next` is the same dashboard on the Next.js App Router,
+  `examples/tanstack-start` is the same dashboard on TanStack Start, and
+  `examples/react-router` is the same dashboard on React Router 7 in framework mode. Copy one
+  with `npx degit tebinraouf/tileloom/examples/vite my-dashboard`,
+  `npx degit tebinraouf/tileloom/examples/next my-dashboard`,
+  `npx degit tebinraouf/tileloom/examples/tanstack-start my-dashboard` or
+  `npx degit tebinraouf/tileloom/examples/react-router my-dashboard`.
 - [Storybook](https://tebinraouf.github.io/tileloom/storybook/)
 - [Roadmap](ROADMAP.md)
 - [Design decisions](docs/decisions.md)

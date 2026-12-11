@@ -4,4 +4,6 @@ coverage
 pnpm-lock.yaml
 .changeset/*.md
 examples/*/data
+examples/*/build
+examples/*/.react-router
 examples/*/src/routeTree.gen.ts

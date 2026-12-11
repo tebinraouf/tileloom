@@ -22,7 +22,17 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const args = process.argv.slice(2);
 const keep = args.includes('--keep');
 const named = args.filter((arg) => !arg.startsWith('--'));
-const NOT_COPIED = ['node_modules', 'dist', '.next', 'data', 'package-lock.json', '.env'];
+// Matched by name at any depth, so an example can't have a source folder with one of these names.
+const NOT_COPIED = [
+  'node_modules',
+  'dist',
+  'build',
+  '.next',
+  '.react-router',
+  'data',
+  'package-lock.json',
+  '.env',
+];
 
 /** Runs a command and resolves to its output. A failure carries the output in its message. */
 async function run(command, commandArgs, cwd) {

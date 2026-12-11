@@ -13,8 +13,9 @@ isn't part of this repository's pnpm workspace, so you can copy one folder and r
 - [`tanstack-start`](tanstack-start/): TanStack Start. A route loader gets the dashboard from a
   server function, server routes serve the data, and a server function saves.
   `npx degit tebinraouf/tileloom/examples/tanstack-start my-dashboard`
-
-A React Router example is on the [roadmap](../ROADMAP.md).
+- [`react-router`](react-router/): React Router 7 in framework mode. A route loader gets the
+  dashboard, resource routes serve the data, and the route's action saves.
+  `npx degit tebinraouf/tileloom/examples/react-router my-dashboard`
 
 ## For contributors
 
@@ -26,8 +27,8 @@ with `.` or `_`. Every example keeps to this contract:
    app.
 3. `start` reads `PORT`, `DASHBOARD_FILE` (where the dashboard is saved) and `DEMO_USER`
    (`manager` or `viewer`), and listens on 127.0.0.1 unless told otherwise: through `HOST` where
-   the example has its own server, through the framework's flag where it doesn't (`next`:
-   `npm start -- --hostname …`; `tanstack-start`: `npm start -- --host …`).
+   the example has its own server (`vite`, `react-router`), through the framework's flag where
+   it doesn't (`next`: `npm start -- --hostname …`; `tanstack-start`: `npm start -- --host …`).
 4. It depends on each `@tileloom/*` package it uses with a range written `>=A.B.C <1`, the same
    for each, where A.B.C is no newer than the version in `packages/`. Raise A.B.C in the change
    that starts using a newer API. No `workspace:`, `file:` or `link:` dependencies, and no
