@@ -836,7 +836,7 @@ decision 87. The next three reuse all of this.
      production build as a manager, as a viewer and with a damaged saved file, fails on any
      console error or warning, page error, failed request or response from 400 up, sends the
      server bad requests by hand, and runs two fast-check properties against the endpoints.
-     Playwright is pinned to 1.63.0 in the root devDependencies.
+     Playwright is pinned to 1.66.0 in the root devDependencies (decision 129).
 105. An example is a folder under `examples/` with a `package.json`. Its contract: a
      `README.md`, `"private": true`, a `build` script that also type-checks, and a `start`
      script that serves the built app, reads `PORT`, `DASHBOARD_FILE` and `DEMO_USER`, and
@@ -865,12 +865,21 @@ decision 87. The next three reuse all of this.
      `pnpm test:examples`, which needs an `npm install` for each example and a browser. CI runs
      that as its own `examples` job on every push, next to `check`.
 110. An example's page reads the body of every response, a 204 included. Chromium 153, the
-     build Playwright 1.63.0 downloads and CI runs, reports a `fetch` whose empty body was
-     never read as cancelled (`net::ERR_ABORTED`), whatever the server, the method or the
-     status; Chromium 158 reports it finished. The smoke test of decision 104 counts a
-     cancelled request as a failure and keeps doing so, so the fix went into the example's
-     `src/api.ts`, where a copy inherits it. To test with CI's browser, use the Chromium that
-     `pnpm exec playwright install chromium` downloads, not a newer one already on the machine.
+     build Playwright 1.63.0 downloads and CI ran until decision 129, reports some finished
+     `fetch` requests as cancelled (`net::ERR_ABORTED`). It does so in two cases. In the first
+     the body is empty and the page never reads it, whatever the server, the method, the
+     status or the caching headers. The second has three parts: the response has
+     `Cache-Control: no-store`, the page reads the body through a stream reader (a
+     `getReader()` loop), and the reader gets the last data before the end of the HTTP
+     message arrives. A body read with `text()` or `json()` is reported correctly. Nothing is
+     lost in either case: the request finished and only the report is wrong. Chromium 158, 159
+     and 160 report both as finished, and CI now runs Chromium 160, the build Playwright
+     1.66.0 downloads. The smoke test of decision 104 counts a cancelled request as a failure
+     and keeps doing so, so the fix for the first case went into the example's `src/api.ts`,
+     where a copy inherits it. It stays there, because a copy may be tested with an older
+     browser. The second case was not the example's to fix (decision 129). To test with CI's
+     browser, use the Chromium that `pnpm exec playwright install chromium` downloads, not
+     another one already on the machine.
 
 ## App-level state
 
@@ -1008,3 +1017,24 @@ Decided on 2026-12-11, while building `examples/next` on Next.js 16.5.1.
      status on every example and the header only on those with `/api/dashboard`. Next.js also
      answers a malformed percent-encoding in a path with its own plain-text error where the
      Vite example answers 400; the example leaves that alone too.
+129. Playwright moved from 1.63.0 to 1.66.0, because CI's `examples` job failed now and then
+     on this example's save. The smoke test reported `net::ERR_ABORTED` for the server action's
+     POST although the save had worked. The cause is the second case of decision 110, in
+     Chromium 153. A server action's response carries `Cache-Control: no-store`, which Next.js
+     sets and writes over a replacement from `next.config.ts`. React reads the response with a
+     stream reader, and the end of the chunked message comes in a later write than the data.
+     None of the three is in the example's hands. A raw socket server with no framework showed
+     the same: with `no-store`, a reader loop and the end 5 ms after the data, Chromium 153
+     reported 60 of 60 requests as cancelled, and none without `no-store` or with `text()`. On
+     the built example it reported 4 of 300 saves as cancelled. Chromium 160, which Playwright
+     1.66.0 downloads, reported 0 of 60 and 0 of 1,150 saves, and it still reports a request
+     the page aborts as failed. Four ways out were weighed. Saving through a route handler
+     would reverse decision 125 and shape the example around one old browser. An exception in
+     the smoke test for a cancelled POST would weaken the check of decision 104 for every
+     example, and a save that really was cancelled would pass. Leaving the job to fail now and
+     then makes a red build something people rerun. Moving Playwright changes no example and
+     no check, and CI tests with a current Chromium. The cost is local: each Playwright
+     release looks for its own Chromium build, so a machine that has the old one runs
+     `pnpm exec playwright install chromium` again. 1.66.0 was the newest release and a day
+     old. If it has to be backed out, 1.65.2 with Chromium 159 passed the same raw-socket
+     check.
