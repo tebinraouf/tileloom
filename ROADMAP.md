@@ -100,6 +100,20 @@ Adoption comes first (decisions 87 to 98):
 
 Then features:
 
+App-level state (decisions 111 to 122). Built in the owner's session; the scheduled pipeline
+skips this list:
+
+- [ ] One TanStack Store per dashboard with named actions, replacing the editor store, the filter
+      store and the `useState`s in `Dashboard.tsx` (decision 118)
+- [ ] `useDashboard(selector)` (decision 117)
+- [ ] `createTileloom` and its `Provider` (decision 111)
+- [ ] Storage adapters, `<tl.Dashboard id>`, revisions and conflicts, `localStorageAdapter` and
+      `httpAdapter`, the `beforeunload` guard and `initialDashboard` (decisions 112, 113, 115, 119)
+- [ ] `useDashboards()` (decision 116)
+- [ ] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
+      (decision 114)
+- [ ] Rewrite the examples on the new API, keeping a before-and-after in the docs (decision 122)
+
 - [ ] The built `packages/react/dist/index.cjs` ends with two identical `//# sourceMappingURL`
       lines. Find which build step adds the second (likely `scripts/add-use-client.mjs`), make
       it add none, and extend `tests/build-output.test.ts` to fail on a duplicate in any entry

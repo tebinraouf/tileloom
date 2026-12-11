@@ -868,3 +868,61 @@ decision 87. The next three reuse all of this.
      cancelled request as a failure and keeps doing so, so the fix went into the example's
      `src/api.ts`, where a copy inherits it. To test with CI's browser, use the Chromium that
      `pnpm exec playwright install chromium` downloads, not a newer one already on the machine.
+
+## App-level state
+
+Decided on 2026-12-11. An app with many dashboard pages repeats the same state code on every
+page: load the dashboard, show loading and error states, save it, keep the registries stable,
+mirror filters to the URL and guard unsaved edits. The examples' `App.tsx` is mostly that code.
+These decisions move it into tileloom as layers an app opts into. The `<Dashboard dashboard=…>`
+props API stays as it is and keeps working without any of them. The designs they borrow from:
+tldraw's `persistenceKey` (persistence with no setup, a store to swap in for a real backend),
+nuqs's router adapters (URL state on every framework), Puck's `createUsePuck` (a selector hook
+into the editor's store) and TanStack Query's persisters (the library calls the app's adapter).
+
+111. Setup is split by how often it changes. `createTileloom(config)` takes the widget types,
+     data sources, actions, context schema and labels. It runs once at module level, so the
+     registries are stable by construction and data source ids are typed. It returns `Provider`, `Dashboard` and the
+     hooks below. `<tl.Provider context storage queryClient>` sits at the app root and holds what
+     can change while the app runs. The provider can narrow the registered actions for the
+     current user (`allowedActions`); it can't add any.
+112. tileloom calls a storage adapter the app gives it, with `load`, `save` and the optional
+     `list`, `create`, `rename` and `remove`. Each gets an abort signal, and `save` gets the last
+     revision (decision 113). The app's backend still holds the data, and data sources still
+     do all data fetching; tileloom only calls these functions. It ships
+     `localStorageAdapter()` and `httpAdapter(baseUrl)`. With storage set, a page is
+     `<tl.Dashboard id="sales" />`: tileloom loads it with `loadDashboard`, shows loading, error
+     and retry states, falls back with a notice when the saved JSON is unreadable, and saves.
+     Passing `dashboard` instead of `id` keeps today's behavior.
+113. `load` may return a revision (an etag or an `updatedAt`), and `save` gets the last one
+     back. An adapter that detects a conflict throws `DashboardConflictError`; tileloom keeps
+     the edits and says the dashboard changed elsewhere. An adapter that ignores revisions works
+     as before, last save wins.
+114. Filters can live in the URL: `filtersInUrl` on the provider or a dashboard, with one small
+     adapter per router as subpath exports (Next.js, TanStack Router, React Router, plain
+     `history`). Values read from the URL go through the same checks as `initialVariables`
+     (decision 57). Each adapter is tested by its framework's example.
+115. Unsaved edits: tileloom warns on tab close and reload (`beforeunload`) while a dashboard
+     has unsaved changes. In-app navigation is the app's: `useDashboard((s) => s.dirty)` feeds
+     the router's own blocker, with a snippet in each framework guide. The URL adapters don't
+     block navigation, because blocking APIs differ most between routers.
+116. `useDashboards()` lists, creates, renames and removes dashboards through the adapter,
+     cached with TanStack Query. tileloom ships no list or navigation UI; the examples show one.
+117. `useDashboard(selector)` reads one dashboard's state (dirty, saving, mode, variables, the
+     draft) and its actions (save, cancel, undo, redo, setMode), re-rendering only when the
+     selected value changes. Inside a dashboard it needs no id; elsewhere it takes one.
+118. Internally each dashboard keeps all its state in one TanStack Store with named actions,
+     replacing the separate editor store, filter store and `useState`s in `Dashboard.tsx`, which
+     then only renders. `useDashboard` reads that store. This comes first.
+119. Server rendering: on the server a framework can call the adapter itself and pass the
+     result as `initialDashboard` next to `id`, so the first paint has no loading state. The
+     two-step rendering of decision 89 is unchanged.
+120. Filters shared across dashboards (one date range kept while moving between pages) are
+     planned but come later. They need a rule for two dashboards that declare the same variable
+     differently.
+121. The new layers live in `@tileloom/react` as their own entry points where they would add
+     to the initial load (the adapters and the router bindings), so an app that doesn't use them
+     doesn't download them. The size budgets stay as they are.
+122. This is built in the owner's session in parallel with the scheduled pipeline, which keeps
+     working through the adoption list. The examples are rewritten on the new API once it ships,
+     as the before and after.
