@@ -55,6 +55,57 @@ Status: **live** or **todo**. Work top to bottom, one page or improvement per ru
 | 2   | Quickstart (`quickstart`) | todo   | Put a dashboard in my own app in about five minutes  | A dashboard reading from my API (or a mock) and saving somewhere |
 | 3   | Installation (`install`)  | todo   | Know what to install, the peer deps and the CSS file | The packages installed and the stylesheet imported               |
 
+### Frameworks
+
+Owner's priority (2026-12-11): the site must show clearly which frameworks tileloom works with,
+each with a demo, copyable snippets and a full example. This group comes right after Get started
+and before every other todo page. Work it in this order: F0, F4 and F5 now; then each of F1 to
+F3 on the first docs run after its example is green in CI on main, ahead of any other page. Only
+fixing docs that no longer match the code comes first.
+
+A framework counts as supported only when its folder under `examples/` builds and passes the
+smoke test in CI (decisions 87 to 92 in `docs/decisions.md`). Never list one before that, on
+any page.
+
+Every framework guide (F1 to F4) has, in this order:
+
+1. **What you get**, in two lines, and a **live demo** on the first screen: the example's
+   dashboard running in the page, built from the example's own `shared/` files with an
+   in-memory store in place of its server. Say in one line that the real example runs these
+   on the server.
+2. **Run the example**: the `npx degit tebinraouf/tileloom/examples/<name>` command, then
+   install and start, and an "Open in StackBlitz" link
+   (`https://stackblitz.com/github/tebinraouf/tileloom/tree/main/examples/<name>`). Before
+   shipping the link, open it and confirm the example boots there; if it doesn't, leave the
+   link out and say why in this file.
+3. **Add tileloom to an existing app**: the fewest steps from a fresh app made with the
+   framework's own starter (install, the stylesheet import, where `<Dashboard>` goes, one data
+   source, saving). Follow them yourself in a fresh project made with that starter.
+4. **How the example works**, file by file, for the files that are about the framework: where
+   data sources run, how the dashboard is loaded and saved on the server, how the signed-in
+   user reaches `context` and decides which actions are registered, and where the client
+   boundary is. Show each file as code imported from `examples/<name>/...` with `?raw`, so the
+   page shows exactly what CI tests. Never retype example code into the page.
+5. **Troubleshooting** for that framework: hydration warnings, `'use client'`, stylesheet
+   order, and anything a reviewer stumbled on.
+6. **Next** links to the other framework guides and to Save and load.
+
+| #   | Page                                   | Status | Reader's goal                                  | Running by the end                                                                                     |
+| --- | -------------------------------------- | ------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| F0  | Frameworks (`frameworks`)              | todo   | See at a glance which frameworks tileloom fits | A table of supported frameworks with the versions CI tests, what each example shows, and their links   |
+| F4  | Vite (`vite`)                          | todo   | Put a dashboard in a single-page app           | `examples/vite` running against its small server, or tileloom added to a new `npm create vite` app     |
+| F5  | Is tileloom for you? (`is-it-for-you`) | todo   | Decide in two minutes whether tileloom fits    | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo      |
+| F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app           | `examples/next` running, saving through a server action, or tileloom added to a new Next.js app        |
+| F2  | TanStack Start (`tanstack-start`)      | todo   | Put a dashboard in a TanStack Start app        | `examples/tanstack-start` running, with server functions, or tileloom added to a new Start app         |
+| F3  | React Router (`react-router`)          | todo   | Put a dashboard in a React Router 7 app        | `examples/react-router` running, with loaders and actions, or tileloom added to a new React Router app |
+
+F0 lists only frameworks whose example is green, and grows as F1 to F3 ship. Take its versions
+from the examples' `package.json` files at build time, so the table can't fall out of step
+with what CI tests. F5 needs no example. Say plainly when another kind of tool fits better.
+
+With F0, also ship a "Works with" row on the landing page, near the top: the supported
+frameworks' names as text links to their guides, plus a link to F0. Names only, no logos.
+
 ### Core concepts
 
 Each one is taught through one runnable example that grows step by step.
@@ -91,26 +142,6 @@ Storybook guide cover them.
 | 12  | Edit mode and undo (`edit-mode`)           | todo   | Control the mode, autosave, permissions          | Controlled `mode`, `onChange` autosave, read-only users        |
 | 13  | Accessibility (`accessibility`)            | todo   | Know what works with keyboard and screen readers | Keyboard move/resize walkthrough; `labels` in another language |
 | 14  | Migrate a saved dashboard (`migrations`)   | todo   | Upgrade old saved JSON                           | An old dashboard loaded through `loadDashboard`                |
-
-### Frameworks
-
-One guide per framework, written from its example app in `examples/` (decisions 87 to 92 in
-`docs/decisions.md`). A guide stays **todo** until its example exists and is green in CI: the
-feature pipeline builds the examples, and a weekly agent keeps them on current framework
-versions. Each guide opens with the one command that copies the example, then walks through its
-files: where data sources run, how the dashboard is loaded and saved on the server, and how the
-signed-in user reaches the context. Once the first of these is live, move this group up to sit
-right after Get started, and add a "Works with" row of framework links to the landing page.
-
-| #   | Page                                   | Status | Reader's goal                               | Running by the end                                                                                |
-| --- | -------------------------------------- | ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app        | `examples/next` running, saving through a server action                                           |
-| F2  | TanStack Start (`tanstack-start`)      | todo   | Put a dashboard in a TanStack Start app     | `examples/tanstack-start` running, with server functions                                          |
-| F3  | React Router (`react-router`)          | todo   | Put a dashboard in a React Router 7 app     | `examples/react-router` running, with loaders and actions                                         |
-| F4  | Vite (`vite`)                          | todo   | Put a dashboard in a single-page app        | `examples/vite` running against its small server                                                  |
-| F5  | Is tileloom for you? (`is-it-for-you`) | todo   | Decide in two minutes whether tileloom fits | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo |
-
-F5 needs no example and can be written now. Say plainly when another kind of tool fits better.
 
 ### Reference
 
