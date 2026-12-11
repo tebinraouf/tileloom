@@ -1,5 +1,17 @@
 # @tileloom/widgets
 
+## 0.9.0
+
+### Minor Changes
+
+- e61d241: The builds now start with `'use client'`, so a React Server Component can import `<Dashboard>` and the widgets without a wrapper file. `@tileloom/core` stays without it and runs on the server. In a server file, import core's functions from `@tileloom/core`, not from `@tileloom/react`. A bundler that rejects `export *` in a client module (webpack in Next.js) still needs your own `'use client'` file around `<Dashboard>`.
+
+### Patch Changes
+
+- Updated dependencies [85622e1]
+- Updated dependencies [e61d241]
+  - @tileloom/react@0.9.0
+
 ## 0.8.2
 
 ### Patch Changes

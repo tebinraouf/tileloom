@@ -1,5 +1,21 @@
 # @tileloom/react
 
+## 0.9.0
+
+### Minor Changes
+
+- 85622e1: `<Dashboard>` now renders on the server and hydrates without an error, a warning or a mismatch, on React 18 and 19. The HTML has the title, the filter bar and every tile frame in its place showing "Loading"; data sources, actions and widget components run in the browser only. There is no new prop and no width to pass: until the dashboard has measured itself, CSS places the tiles where the grid then puts them, so an app that renders only in the browser also loses its first frame laid out for 1280px.
+
+  Also fixed: in a right-to-left page the grid's tiles were pushed off screen.
+
+  What a host page might notice: `.tl-root` is now a size container (`container-type: inline-size`), so the dashboard needs a parent that gives it a width. The filter bar's one-column layout comes from a container query on the new `tl-filters` class, and its Reset button is no longer wrapped in a `<div>`. Moving a tile with the arrow keys uses code that downloads with the add-widget wizard when editing starts.
+
+- e61d241: The builds now start with `'use client'`, so a React Server Component can import `<Dashboard>` and the widgets without a wrapper file. `@tileloom/core` stays without it and runs on the server. In a server file, import core's functions from `@tileloom/core`, not from `@tileloom/react`. A bundler that rejects `export *` in a client module (webpack in Next.js) still needs your own `'use client'` file around `<Dashboard>`.
+
+### Patch Changes
+
+- @tileloom/core@0.9.0
+
 ## 0.8.2
 
 ### Patch Changes
