@@ -103,10 +103,10 @@ Then features:
 App-level state (decisions 111 to 122). Built in the owner's session; the scheduled pipeline
 skips this list:
 
-- [ ] One TanStack Store per dashboard with named actions, replacing the editor store, the filter
-      store and the `useState`s in `Dashboard.tsx` (decision 118)
-- [ ] `useDashboard(selector)` (decision 117)
+- [x] One TanStack Store per dashboard with named actions, replacing the editor store and the
+      filter store in `Dashboard.tsx` (decision 118)
 - [ ] `createTileloom` and its `Provider` (decision 111)
+- [ ] `useDashboard(selector)`, reading a dashboard's store from the provider (decision 117)
 - [ ] Storage adapters, `<tl.Dashboard id>`, revisions and conflicts, `localStorageAdapter` and
       `httpAdapter`, the `beforeunload` guard and `initialDashboard` (decisions 112, 113, 115, 119)
 - [ ] `useDashboards()` (decision 116)

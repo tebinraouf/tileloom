@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as z4 from 'zod/v4/core';
-import { useCreateStore, useSelector } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import {
   getBreakpointFromWidth,
   Responsive,
@@ -45,6 +45,7 @@ import {
 import { createActionRegistry, type AnyAction } from '@tileloom/core/actions';
 import { AlertTriangle, ListFilter, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
+import { createDashboardStore, type DashboardMode } from './dashboard-store';
 import { FilterBar } from './FilterBar';
 import { BREAKPOINT_WIDTHS, gridCells, placeLayout } from './grid-cells';
 import type { Nudge, nudgeLayout as nudgeMaths } from './keyboard-layout';
@@ -69,7 +70,7 @@ const DashboardSettingsDialog = lazy(() =>
 const STATIC = { enabled: false } as const;
 const DRAG = { enabled: true, handle: '.tl-drag-handle' } as const;
 
-export type DashboardMode = 'view' | 'edit';
+export type { DashboardMode };
 
 export interface DashboardProps {
   /** The saved dashboard JSON. Older versions are migrated before rendering. */
@@ -124,22 +125,6 @@ export interface DashboardProps {
   className?: string;
 }
 
-interface EditorState {
-  /** The edited dashboard, or `null` while nothing has changed since the last save. */
-  draft: DashboardJson | null;
-  saving: boolean;
-  saveError: boolean;
-  /** Earlier drafts, oldest first, for undo. `null` stands for the saved dashboard. */
-  past: (DashboardJson | null)[];
-  /** Undone drafts, most recently undone last, for redo. */
-  future: (DashboardJson | null)[];
-}
-
-/** Undo goes back this many changes. Older ones are dropped. */
-const HISTORY_LIMIT = 100;
-
-const IDLE: EditorState = { draft: null, saving: false, saveError: false, past: [], future: [] };
-
 /** True when a key press belongs to a text field or the wizard, not to the dashboard. */
 function typingElsewhere(target: EventTarget): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -180,7 +165,9 @@ export function Dashboard({
   className,
 }: DashboardProps) {
   const [ownClient] = useState(() => queryClient ?? new QueryClient());
-  const [uncontrolledMode, setUncontrolledMode] = useState(defaultMode);
+  // Made once, from the first render's props (decision 118).
+  const [store] = useState(() => createDashboardStore(defaultMode, seedValues(initialVariables)));
+  const uncontrolledMode = useSelector(store, (state) => state.mode);
   const currentMode = mode ?? uncontrolledMode;
   const editing = currentMode === 'edit';
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
@@ -205,19 +192,12 @@ export function Dashboard({
   const [nudgeLayout, setNudgeLayout] = useState<typeof nudgeMaths>();
   const waiting = useRef<[WidgetInstance, Nudge][]>([]);
 
-  const editor = useCreateStore<EditorState>(IDLE);
-  const draft = useSelector(editor, (state) => state.draft);
-  const saving = useSelector(editor, (state) => state.saving);
-  const saveError = useSelector(editor, (state) => state.saveError);
-  const canUndo = useSelector(editor, (state) => state.past.length > 0);
-  const canRedo = useSelector(editor, (state) => state.future.length > 0);
-
-  // What the viewer set in the filter bar, seeded from `initialVariables`. It is kept apart from
-  // the editor's store so that Save and Cancel leave it alone, and it may hold names and values
-  // the dashboard doesn't accept: they are checked against the declarations on every read.
-  const [seed] = useState(() => seedValues(initialVariables));
-  const filters = useCreateStore<Record<string, unknown>>(seed);
-  const viewerValues = useSelector(filters);
+  const draft = useSelector(store, (state) => state.draft);
+  const saving = useSelector(store, (state) => state.saving);
+  const saveError = useSelector(store, (state) => state.saveError);
+  const canUndo = useSelector(store, (state) => state.past.length > 0);
+  const canRedo = useSelector(store, (state) => state.future.length > 0);
+  const viewerValues = useSelector(store, (state) => state.filters);
 
   const types = useMemo(() => createWidgetTypeRegistry(widgetTypes), [widgetTypes]);
   const sources = useMemo(() => createDataSourceRegistry(dataSources), [dataSources]);
@@ -307,37 +287,22 @@ export function Dashboard({
   );
 
   const setMode = (next: DashboardMode) => {
-    if (mode === undefined) setUncontrolledMode(next);
+    if (mode === undefined) store.actions.setMode(next);
     onModeChange?.(next);
   };
 
   const edit = (change: (base: DashboardJson) => DashboardJson) => {
     if (!current) return;
     const next = change(current);
-    editor.setState((state) => ({
-      ...state,
-      draft: next,
-      saveError: false,
-      past: [...state.past, state.draft].slice(-HISTORY_LIMIT),
-      future: [],
-    }));
+    store.actions.edit(next);
     onChange?.(next);
   };
 
   /** Steps back (`undo`) or forward through the edit history. */
   const step = (direction: 'undo' | 'redo') => {
     if (!loaded.ok) return;
-    const { past, future, draft: shown } = editor.state;
-    const from = direction === 'undo' ? past : future;
-    if (from.length === 0) return;
-    const target = from.at(-1)!;
-    editor.setState((state) => ({
-      ...state,
-      draft: target,
-      saveError: false,
-      past: direction === 'undo' ? past.slice(0, -1) : [...past, shown],
-      future: direction === 'undo' ? [...future, shown] : future.slice(0, -1),
-    }));
+    const target = store.actions.step(direction);
+    if (target === undefined) return;
     onChange?.(target ?? loaded.dashboard);
     setAnnouncement(direction === 'undo' ? allLabels.changeUndone : allLabels.changeRedone);
   };
@@ -369,20 +334,20 @@ export function Dashboard({
 
   /** Stores what the viewer set and tells the host, when a variable's value really changed. */
   const setFilters = (next: Record<string, unknown>, message: string) => {
-    const before = variableValues(variableDefinitions, filters.state);
+    const before = variableValues(variableDefinitions, store.state.filters);
     const after = variableValues(variableDefinitions, next);
     const changed = variableDefinitions?.some(
       ({ name }) => !sameValue(valueOf(before, name), valueOf(after, name)),
     );
     if (!changed) return;
-    filters.setState(() => next);
+    store.actions.setFilters(next);
     onVariablesChange?.(after);
     announce(message);
   };
 
   const commitVariable = (variable: DashboardVariable, value: VariableValue | undefined) => {
     const { name } = variable;
-    const rest = Object.entries(filters.state).filter(([key]) => key !== name);
+    const rest = Object.entries(store.state.filters).filter(([key]) => key !== name);
     // A variable with no value has no entry, so it falls back to having none.
     setFilters(
       Object.fromEntries(value === undefined ? rest : [...rest, [name, value]]),
@@ -395,18 +360,18 @@ export function Dashboard({
     setAnnouncement('');
     setWizardOpen(false);
     setSettingsOpen((open) => (open ? false : open));
-    editor.setState(() => IDLE);
+    store.actions.stopEditing();
     setMode('view');
   };
 
   const save = async () => {
     if (!current) return;
-    editor.setState((state) => ({ ...state, saving: true, saveError: false }));
+    store.actions.saveStarted();
     try {
       await onSave?.(current);
       stopEditing();
     } catch {
-      editor.setState((state) => ({ ...state, saving: false, saveError: true }));
+      store.actions.saveFailed();
     }
   };
 

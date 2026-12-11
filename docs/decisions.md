@@ -911,9 +911,12 @@ into the editor's store) and TanStack Query's persisters (the library calls the 
 117. `useDashboard(selector)` reads one dashboard's state (dirty, saving, mode, variables, the
      draft) and its actions (save, cancel, undo, redo, setMode), re-rendering only when the
      selected value changes. Inside a dashboard it needs no id; elsewhere it takes one.
-118. Internally each dashboard keeps all its state in one TanStack Store with named actions,
-     replacing the separate editor store, filter store and `useState`s in `Dashboard.tsx`, which
-     then only renders. `useDashboard` reads that store. This comes first.
+118. Internally each dashboard keeps its state in one TanStack Store with named actions
+     (`dashboard-store.ts`): the mode when it isn't controlled, the draft and its undo history,
+     the saving status and the viewer's filter values. It replaced the separate editor and
+     filter stores. Callbacks to the host (`onChange`, `onSave`, `onVariablesChange`) stay in
+     the component. Dialog and focus state that only the component's own markup uses stays in
+     `useState`. `useDashboard` reads this store. It was built first.
 119. Server rendering: on the server a framework can call the adapter itself and pass the
      result as `initialDashboard` next to `id`, so the first paint has no loading state. The
      two-step rendering of decision 89 is unchanged.
