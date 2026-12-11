@@ -98,9 +98,15 @@ Adoption comes first (decisions 87 to 98):
       versions table and links to the examples; the stability policy and the 1.0 bar (decision
       94); a link to GitHub Discussions; and npm keywords and descriptions for the three
       packages (decisions 87, 97, 98)
-- [ ] Fetch widget data on the server: a helper that lists a dashboard's queries so a host can
-      prefetch them into its own `QueryClient` and pass it to `<Dashboard>`, shown in the
-      Next.js and TanStack Start examples (decision 89)
+- [x] Fetch widget data on the server, the library half: `dashboardQueries` in the new
+      `@tileloom/core/queries` entry lists a dashboard's queries so a host can prefetch them
+      into its own `QueryClient`, and `<Dashboard>` shows data that is already in the
+      `queryClient` it is given on its first render, on the server too (decisions 89, 147 to 151)
+- [ ] Fetch widget data on the server, shown in `examples/next` and `examples/tanstack-start`,
+      with the smoke-test assertions that the data is in the server's HTML and that the first
+      load makes no data request (decisions 89, 152). This waits until the release that
+      carries `@tileloom/core/queries` is on npm: a copy of an example installs tileloom from
+      npm, and 0.9.0 has no such entry. Until then the scheduled pipeline takes the next item
 
 Then features:
 
@@ -204,6 +210,10 @@ skips this list:
 - [ ] Make a table tile's sideways scroll reachable by keyboard. In a narrow tile (a 360px
       phone, say) the table widget's columns overflow and scroll sideways with touch or a mouse,
       but the scrolling box can't be focused, so a keyboard user can't reach the hidden columns.
+- [ ] Keep keyboard focus on a tile's Refresh button. The button is `disabled` while its tile
+      fetches again, so pressing it with Enter or Space drops focus to the page's `<body>`. Use
+      `aria-disabled` and ignore the press instead, or put focus back when the fetch ends. Found
+      while reviewing fetching data on the server; it predates that change.
 
 - [ ] Make the default focus ring easier to see on a light page. With no theme tokens set, the
       ring on the Edit button, a tile's move handle and the filter inputs is the text colour at

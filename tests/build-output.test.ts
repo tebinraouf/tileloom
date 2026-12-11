@@ -86,6 +86,36 @@ describe("@tileloom/core is built without 'use client'", () => {
   });
 });
 
+// A server component calls `dashboardQueries`, which it can't do through a client module.
+describe('@tileloom/core/queries is for server code', () => {
+  const files = entryFiles('core').filter((file) => /\/queries\.c?js$/.test(file));
+
+  it('is in the exports map, as an ES module and as CommonJS', () => {
+    expect(files).toEqual(['packages/core/dist/queries.js', 'packages/core/dist/queries.cjs']);
+  });
+
+  it.each(files)("%s has no 'use client' and no import of React or TanStack Query", (file) => {
+    const source = read(file);
+    expect(source).not.toContain('use client');
+    expect(source).not.toMatch(/(from|require\()\s*['"](react|@tanstack\/)/);
+  });
+
+  it('exports dashboardQueries and nothing else', async () => {
+    const queries = (await import(
+      fileURLToPath(new URL('packages/core/dist/queries.js', root))
+    )) as Record<string, unknown>;
+    expect(Object.keys(queries)).toEqual(['dashboardQueries']);
+  });
+
+  it('is not re-exported by @tileloom/react, where it would become a client reference', async () => {
+    const react = (await import(
+      fileURLToPath(new URL('packages/react/dist/index.js', root))
+    )) as Record<string, unknown>;
+    expect(react).not.toHaveProperty('dashboardQueries');
+    for (const file of entryFiles('react')) expect(read(file)).not.toContain('dashboardQueries');
+  });
+});
+
 describe('source maps of the entry files', () => {
   it.each(['packages/widgets/dist/kpi.js.map', 'packages/widgets/dist/kpi.cjs.map'])(
     '%s accounts for the added line',

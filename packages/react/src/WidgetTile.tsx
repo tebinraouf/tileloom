@@ -150,7 +150,7 @@ function KnownWidget({
   editing,
   ...editProps
 }: { widget: WidgetInstance; type: ReactWidgetType } & EditProps) {
-  const { labels } = useDashboardContext();
+  const { labels, live } = useDashboardContext();
   const state = useWidgetData(widget);
   // Memoized so widgets get the same options object until the options change, which keeps
   // their own memos (a chart's option, say) from rebuilding on every render.
@@ -162,8 +162,10 @@ function KnownWidget({
   }, [type.optionsSchema, widget.options]);
 
   const refreshing = state.status === 'success' && state.isRefreshing;
-  // A widget without queries, such as a form, has nothing to refresh.
+  // A widget without queries, such as a form, has nothing to refresh. Neither has a tile drawn
+  // before the measurement: the grid remounts it, and a focused button would lose its focus.
   const canRefresh =
+    live &&
     parsed.success &&
     widget.queries.length > 0 &&
     (state.status === 'success' || state.status === 'error');

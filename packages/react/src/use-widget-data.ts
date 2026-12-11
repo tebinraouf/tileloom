@@ -106,17 +106,24 @@ export function useWidgetData(widget: WidgetInstance): WidgetData {
     ]),
   ];
   if (missing.length > 0) return { status: 'waiting', missing, refetch };
-  // Until the dashboard has measured its width, and so on a server, nothing is fetched.
-  if (!live) return { status: 'loading', refetch };
-
-  const failures: QueryFailure[] = [];
-  plans.forEach(({ query, source }, index) => {
-    const error = source ? results[index]?.error : new UnknownDataSourceError(query.dataSourceId);
-    if (error) failures.push({ slot: query.slot, dataSourceId: query.dataSourceId, error });
-  });
-  if (failures.length > 0) return { status: 'error', failures, refetch };
-
-  if (results.some((result) => result.data === undefined)) return { status: 'loading', refetch };
+  if (live) {
+    const failures: QueryFailure[] = [];
+    plans.forEach(({ query, source }, index) => {
+      const error = source ? results[index]?.error : new UnknownDataSourceError(query.dataSourceId);
+      if (error) failures.push({ slot: query.slot, dataSourceId: query.dataSourceId, error });
+    });
+    if (failures.length > 0) return { status: 'error', failures, refetch };
+  }
+  // Until the dashboard has measured its width, and so on a server, nothing is fetched. A widget
+  // is drawn that early only from data the cache already has for every one of its queries, such
+  // as data fetched on the server (decision 147). One without queries waits, and so does one
+  // whose data source isn't registered: its error comes with the measurement.
+  if (
+    results.some((result) => result.data === undefined) ||
+    (!live && (!plans.length || plans.some(({ source }) => !source)))
+  ) {
+    return { status: 'loading', refetch };
+  }
 
   const data: Record<string, ShapedResult[]> = {};
   plans.forEach(({ query }, index) => {

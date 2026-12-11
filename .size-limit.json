@@ -27,6 +27,13 @@
     "limit": "1.5 kB"
   },
   {
+    "name": "@tileloom/core/queries",
+    "path": "packages/core/dist/queries.js",
+    "import": "*",
+    "ignore": ["zod"],
+    "limit": "4.6 kB"
+  },
+  {
     "name": "@tileloom/react (own code, deps excluded, wizard included)",
     "path": "packages/react/dist/index.js",
     "import": "*",

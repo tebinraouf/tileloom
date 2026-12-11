@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import * as z from 'zod';
 import {
@@ -8,6 +9,7 @@ import {
   type DashboardVariable,
 } from '@tileloom/core';
 import { defineAction } from '@tileloom/core/actions';
+import { dashboardQueries, type DashboardQuery } from '@tileloom/core/queries';
 import type { DashboardProps } from '../Dashboard';
 import { formWidget } from '../form-widget';
 import { defineWidgetType, type WidgetProps } from '../widget-type';
@@ -291,4 +293,22 @@ export function fixtures() {
     ],
   } satisfies Partial<DashboardProps>;
   return { base, spies };
+}
+
+/**
+ * What a server does before it renders: runs the dashboard's queries, or those `only` picks,
+ * into a new client. It uses data sources of its own, so the spies of the page's stay clean.
+ */
+export async function prefetch(
+  props: ServerCase['props'],
+  only: (query: DashboardQuery) => boolean = () => true,
+  queryClient = new QueryClient(),
+): Promise<QueryClient> {
+  const queries = dashboardQueries(props.dashboard, {
+    dataSources: fixtures().base.dataSources,
+    context: props.context,
+    initialVariables: props.initialVariables,
+  });
+  await Promise.all(queries.filter(only).map((query) => queryClient.prefetchQuery(query)));
+  return queryClient;
 }

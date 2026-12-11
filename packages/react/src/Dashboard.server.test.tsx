@@ -3,10 +3,12 @@
 import { Writable } from 'node:stream';
 import type { ReactNode } from 'react';
 import { renderToPipeableStream, renderToString } from 'react-dom/server';
+import { QueryClient } from '@tanstack/react-query';
+import { dashboardQueries } from '@tileloom/core/queries';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { Dashboard } from './Dashboard';
-import { cases, fixtures } from './test/ssr-fixtures';
+import { cases, fixtures, prefetch } from './test/ssr-fixtures';
 
 /** Waits for everything, as a crawler or a static build would, so a suspended tile would show. */
 function renderToStream(node: ReactNode): Promise<string> {
@@ -202,5 +204,130 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
         expect(ids).toContain(element.getAttribute(attribute));
       }
     }
+  });
+
+  describe('with data fetched before rendering', () => {
+    const named = (start: string) => cases.find(({ name }) => name.startsWith(start))!;
+    const tile = (page: Document, id: string) =>
+      page.querySelector(`[data-tl-widget="${id}"] > article`)!;
+    /** Renders with a client that `fill` filled, and fails on a warning or a data source call. */
+    async function draw(state: (typeof cases)[number], fill = prefetch) {
+      const { base, spies } = fixtures();
+      const queryClient = await fill(state.props);
+      const html = await render(<Dashboard {...base} {...state.props} queryClient={queryClient} />);
+      expect(error).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+      for (const spy of Object.values(spies)) expect(spy).not.toHaveBeenCalled();
+      // Around a widget React writes the marks of a boundary it finished (`$`). None is
+      // pending (`$?`) or left for the browser (`$!`), which is what hydration would report.
+      expect(html).not.toMatch(/<!--\$[?!]/);
+      expect(html).not.toContain('<template');
+      return { html, page: new JSDOM(html).window.document };
+    }
+
+    it.each([named('view mode'), named('edit mode from defaultMode'), named('filters')])(
+      'draws $name with its data, not busy and with none of its own buttons in a tile',
+      async (state) => {
+        const { page } = await draw(state);
+        const root = page.querySelector('section.tl-root')!;
+        for (const text of state.loaded!) expect(root.textContent).toContain(text);
+        expect(root.textContent).not.toContain('Loading');
+        expect(root.querySelector('[role="status"]')).toBeNull();
+        expect(root.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+        expect(root.querySelectorAll('.tl-grid [aria-busy="false"]')).toHaveLength(
+          state.tiles!.length,
+        );
+        // No refresh button and no edit controls until the grid takes over. These widgets have no
+        // controls of their own; one that has is in Dashboard.hydrate.test.tsx.
+        expect(root.querySelectorAll(`.tl-grid :is(${FOCUSABLE})`)).toHaveLength(0);
+        expect(root.querySelector('.react-grid-layout')).toBeNull();
+        expect(root.querySelector('[aria-live]')!.textContent).toBe('');
+      },
+    );
+
+    it('keeps a tile on "Loading" when its data is not there, next to one that has it', async () => {
+      const state = named('view mode');
+      const { page } = await draw(state, (props) =>
+        prefetch(props, (query) => query.dataSourceId === 'revenue'),
+      );
+      expect(tile(page, 'revenue').textContent).toBe('Revenue$100');
+      expect(tile(page, 'orders').textContent).toBe('OrdersLoading');
+      expect(tile(page, 'orders').querySelector('[aria-busy="true"]')).not.toBeNull();
+    });
+
+    it('keeps a widget with several queries on "Loading" until all of them are there', async () => {
+      const { dashboard } = named('view mode').props;
+      const both = {
+        ...dashboard.widgets[0]!,
+        queries: [
+          ...dashboard.widgets[0]!.queries,
+          { slot: 'primary', dataSourceId: 'orders', params: { region: 'north' } },
+        ],
+      };
+      const props = { dashboard: { ...dashboard, widgets: [both, dashboard.widgets[1]!] } };
+      const partly = await draw({ name: 'two queries', props, text: [] }, (seeded) =>
+        prefetch(seeded, (query) => query.dataSourceId === 'orders'),
+      );
+      expect(tile(partly.page, 'revenue').textContent).toBe('RevenueLoading');
+      expect(tile(partly.page, 'orders').textContent).toBe('Orders$7');
+      const whole = await draw({ name: 'two queries', props, text: [] });
+      expect(tile(whole.page, 'revenue').textContent).toBe('Revenue$100');
+    });
+
+    it('keeps a form tile on "Loading": it has no data to wait for and its code is lazy', async () => {
+      const { page } = await draw(named('a form tile'));
+      expect(tile(page, 'revenue').textContent).toBe('Revenue$100');
+      expect(tile(page, 'form').textContent).toBe('New orderLoading');
+    });
+
+    it('keeps a tile on "Loading" when its data source is not registered, data or not', async () => {
+      const state = named('a data source that is not registered');
+      const { page } = await draw(state, async () => {
+        const client = new QueryClient();
+        client.setQueryData(['tileloom', 'gone', {}], { shape: 'scalar', data: { value: 1 } });
+        return client;
+      });
+      expect(tile(page, 'gone').textContent).toBe('GoneLoading');
+    });
+
+    it('shows "No data" for an empty result', async () => {
+      const state = named('view mode without the Edit button');
+      const { page } = await draw(state, async (props) => {
+        const client = new QueryClient();
+        for (const { queryKey } of dashboardQueries(props.dashboard, fixtures().base)) {
+          client.setQueryData(queryKey, { shape: 'scalar', data: { value: null } });
+        }
+        return client;
+      });
+      expect(tile(page, 'revenue').textContent).toBe('RevenueNo data');
+      expect(tile(page, 'revenue').querySelector('[aria-busy="false"]')).not.toBeNull();
+    });
+
+    it('leaves a query that failed for the browser, with nothing said about the failure', async () => {
+      const state = named('view mode');
+      const { html, page } = await draw(state, async (props) => {
+        const { base, spies } = fixtures();
+        spies.orders.mockRejectedValue(new Error('database password is hunter2'));
+        const client = new QueryClient();
+        const queries = dashboardQueries(props.dashboard, base);
+        await Promise.all(queries.map((query) => client.prefetchQuery(query)));
+        return client;
+      });
+      expect(tile(page, 'revenue').textContent).toBe('Revenue$100');
+      expect(tile(page, 'orders').textContent).toBe('OrdersLoading');
+      expect(html).not.toContain('hunter2');
+      expect(page.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('still says what a tile waits for when another tile has its data', async () => {
+      const state = named('a tile waiting');
+      const { page } = await draw({
+        ...state,
+        props: { ...state.props, context: undefined },
+      });
+      expect(tile(page, 'store').textContent).toBe('StoreWaiting for storeId');
+      const { base } = fixtures();
+      expect(dashboardQueries(state.props.dashboard, base)).toEqual([]);
+    });
   });
 });

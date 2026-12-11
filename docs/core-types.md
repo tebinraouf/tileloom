@@ -5,7 +5,8 @@ before 0.1.0. The source of truth is `packages/core/src`; each section names its
 questions are at the end.
 
 `core` has no UI code and no runtime dependency besides Zod. Everything here also comes
-re-exported from `@tileloom/react`. In core itself, actions are only at `@tileloom/core/actions`.
+re-exported from `@tileloom/react`, except `@tileloom/core/queries`. In core itself, actions are
+only at `@tileloom/core/actions`.
 
 ## Result shapes (`results.ts`)
 
@@ -317,6 +318,40 @@ type ActionOutcome<R> =
   right.
 - `addToLayout(layout, id, size?)` and `removeFromLayout(layout, id)` update every stored
   breakpoint and return a new object.
+
+## A dashboard's queries (`queries.ts`)
+
+Exported from `@tileloom/core/queries` only (decision 147). `@tileloom/react` does not re-export
+it: that package is a client module, and this function is for server code.
+
+```ts
+interface DashboardQueriesOptions {
+  dataSources: readonly AnyDataSource[];
+  context?: Readonly<Record<string, unknown>>; // default {}
+  initialVariables?: Readonly<Record<string, VariableValue>>; // default: the declared defaults
+}
+
+interface DashboardQuery {
+  queryKey: readonly ['tileloom', string, Record<string, unknown>];
+  queryFn: (context?: { signal?: AbortSignal }) => Promise<ShapedResult>;
+  dataSourceId: string;
+}
+
+function dashboardQueries(dashboard: Dashboard, options: DashboardQueriesOptions): DashboardQuery[];
+```
+
+- One entry per distinct request, in widget order, in the shape TanStack Query's `prefetchQuery`
+  takes. `queryKey` is the key `<Dashboard>` reads the result under: the data source id and the
+  params after bindings resolve, before `paramsSchema` fills its defaults.
+- The dashboard goes through `loadDashboard` first. An invalid one gives `[]`.
+- Left out: a query whose data source isn't in `dataSources`, one with a binding that has no
+  value yet, and one whose params can't be written as JSON.
+- Nothing in the dashboard, `context` or `initialVariables` makes it throw. `initialVariables` is
+  read as the `<Dashboard>` prop is: own keys only, and a value that doesn't fit its variable
+  falls back to the declared default.
+- `queryFn` is `executeQuery` without result validation, and rejects with its errors.
+- Widget types aren't known here, so a widget of an unregistered type has its queries listed
+  although the browser never runs them.
 
 ## Editing (`edit.ts`)
 

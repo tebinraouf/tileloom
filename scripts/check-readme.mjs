@@ -1,12 +1,13 @@
-// Checks two generated parts of the README. Run with --write to update them.
-// 1. The quickstart is a copy of apps/playground/src/examples/quickstart.tsx, which the
-//    playground's typecheck compiles.
+// Checks the generated parts of the README. Run with --write to update them.
+// 1. The quickstart and the two "Fetching data on the server" snippets are copies of files in
+//    apps/playground/src/examples, which the playground's typecheck compiles.
 // 2. The Works with table has the versions pinned in each example's package.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { listExamples } from './examples/check.mjs';
 
 const readmePath = new URL('../README.md', import.meta.url);
-const examplePath = new URL('../apps/playground/src/examples/quickstart.tsx', import.meta.url);
+// Each README block of this name is a copy of the file of the same name.
+const SNIPPETS = ['quickstart.tsx', 'prefetch-server.ts', 'prefetch-client.tsx'];
 const write = process.argv.includes('--write');
 
 // One row of the Works with table per folder under examples/, in this order: the link text, and
@@ -108,15 +109,19 @@ let readme = readFileSync(readmePath, 'utf8');
 const problems = [];
 const updates = [];
 
-const example = readFileSync(examplePath, 'utf8').trimEnd();
-const quickstart = findBlock(readme, 'quickstart', `\n\n\`\`\`tsx\n${example}\n\`\`\`\n\n`);
-if (!quickstart) process.exit(1);
-if (quickstart.before !== quickstart.content) {
-  updates.push(quickstart);
-  problems.push(
-    'The README quickstart differs from apps/playground/src/examples/quickstart.tsx.\n' +
-      'Edit the example, then run `pnpm check:readme --write`.',
-  );
+for (const file of SNIPPETS) {
+  const path = `apps/playground/src/examples/${file}`;
+  const [name, language] = file.split('.');
+  const example = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').trimEnd();
+  const block = findBlock(readme, name, `\n\n\`\`\`${language}\n${example}\n\`\`\`\n\n`);
+  if (!block) process.exit(1);
+  if (block.before !== block.content) {
+    updates.push(block);
+    problems.push(
+      `The README's ${name} snippet differs from ${path}.\n` +
+        'Edit the example, then run `pnpm check:readme --write`.',
+    );
+  }
 }
 
 const unfixable = [];
@@ -150,7 +155,7 @@ if (
 }
 
 if (updates.length === 0) {
-  console.log('README quickstart matches the type-checked example.');
+  console.log('README snippets match the type-checked examples.');
   console.log("README Works with table matches the examples' package.json files.");
 } else if (write) {
   // Later blocks first, so the earlier ones' positions stay right.

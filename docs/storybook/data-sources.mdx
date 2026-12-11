@@ -78,3 +78,73 @@ To share a cache with the rest of your app, pass your own client: `<Dashboard qu
 
 Results are always shown as text. tileloom never renders a data source's output as HTML or runs
 it as code.
+
+## Fetching data on the server
+
+By default the tiles load their data in the browser. To send the data with the page, run the
+dashboard's queries on the server and hand the results to `<Dashboard>` through `queryClient`.
+
+`dashboardQueries` lists the requests a dashboard makes, each with the key `<Dashboard>` will
+look under. It comes from `@tileloom/core/queries`, which a server file can import; it is not in
+`@tileloom/react`.
+
+```ts
+// On the server, once per request.
+import { dehydrate, QueryClient } from '@tanstack/react-query';
+import { dashboardQueries } from '@tileloom/core/queries';
+
+// One client per request: its data is this user's.
+const queryClient = new QueryClient();
+const queries = dashboardQueries(dashboard, { dataSources: serverDataSources, context });
+// A query that fails is left out; its tile loads in the browser instead.
+await Promise.all(queries.map((query) => queryClient.prefetchQuery(query)));
+const prefetched = dehydrate(queryClient); // plain JSON for the browser
+```
+
+```tsx
+// In the browser.
+import { hydrate, QueryClient } from '@tanstack/react-query';
+
+const [queryClient] = useState(() => {
+  // Data that came with the page counts as fresh for a minute. Without a staleTime every tile
+  // would fetch again as soon as the page hydrates.
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+  hydrate(client, prefetched);
+  return client;
+});
+
+<Dashboard queryClient={queryClient} … />;
+```
+
+Four things to know.
+
+- Give `dashboardQueries` the same `dashboard`, `context` and `initialVariables` you give
+  `<Dashboard>`. If they differ, the keys differ, and the tile loads in the browser as if nothing
+  had been fetched.
+- The data sources you pass on the server are your own server code: the same ids and the same
+  results as the browser's, read straight from your database, with the same permission checks.
+  Import `defineDataSource` from `@tileloom/core` there.
+- Make a new `QueryClient` for every request. One shared between requests would show one user's
+  data to the next.
+- Set a `staleTime` on the browser's client. Without one, every tile fetches again as soon as the
+  page hydrates.
+
+A query that fails on the server is skipped, and its tile loads in the browser, where it is
+fetched again; if it fails there too, the usual error shows with Try again. The page waits for
+the slowest query; to leave one out, filter the list by `dataSourceId`. Queries that wait for a
+context value or a filter aren't in the list.
+
+The page now has the user's data in its HTML. If that data differs from one user to the next,
+don't let a shared cache or a CDN store the page.
+
+Your widgets now render on the server too. A component that reads `window` or `document` should
+do it in an effect. Charts draw once the page hydrates. If you fetch on the server, pass the same
+`locale` to `createKpiWidget` and the other widget builders on both sides, or numbers change
+format when the page hydrates. A widget's own buttons, such as a table's column headers, are in
+the HTML and can be reached with Tab before the scripts arrive; whichever has focus keeps it
+when the dashboard takes over.
+
+The same client works without a server: a single-page app that fills it before rendering, or
+comes back to a dashboard it has already shown, gets the data in the first frame. The
+[Data ready before render](?path=/story/dashboard-view-mode--data-ready-before-render) story does
+that.

@@ -59,6 +59,16 @@
         "default": "./dist/actions.cjs"
       }
     },
+    "./queries": {
+      "import": {
+        "types": "./dist/queries.d.ts",
+        "default": "./dist/queries.js"
+      },
+      "require": {
+        "types": "./dist/queries.d.cts",
+        "default": "./dist/queries.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

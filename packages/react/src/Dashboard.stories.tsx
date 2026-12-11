@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { QueryClient } from '@tanstack/react-query';
 import { fn } from 'storybook/test';
 import * as z from 'zod';
 import {
@@ -6,7 +7,9 @@ import {
   bindVariable,
   defineDataSource,
   type Dashboard as DashboardJson,
+  type ShapedResult,
 } from '@tileloom/core';
+import { dashboardQueries } from '@tileloom/core/queries';
 import preview from '../../../.storybook/preview';
 import { Dashboard } from './Dashboard';
 import { defineWidgetType, type WidgetProps } from './widget-type';
@@ -21,6 +24,19 @@ const wait = (ms: number, signal: AbortSignal) =>
     });
   });
 
+const revenueOf = (region: unknown) => ({ value: region === 'eu' ? 48210 : 61930, unit: 'USD' });
+const SIGNUPS = {
+  columns: [
+    { key: 'plan', label: 'Plan', type: 'string' as const },
+    { key: 'count', label: 'Signups', type: 'number' as const },
+  ],
+  rows: [
+    { plan: 'Starter', count: 412 },
+    { plan: 'Team', count: 138 },
+    { plan: 'Enterprise', count: 9 },
+  ],
+};
+
 const revenue = defineDataSource({
   id: 'revenue',
   name: 'Revenue',
@@ -30,7 +46,7 @@ const revenue = defineDataSource({
   }),
   async query({ region }, { signal }) {
     await wait(400, signal);
-    return { value: region === 'eu' ? 48210 : 61930, unit: 'USD' };
+    return revenueOf(region);
   },
 });
 
@@ -40,17 +56,7 @@ const signups = defineDataSource({
   returns: 'table',
   async query(_, { signal }) {
     await wait(700, signal);
-    return {
-      columns: [
-        { key: 'plan', label: 'Plan', type: 'string' },
-        { key: 'count', label: 'Signups', type: 'number' },
-      ],
-      rows: [
-        { plan: 'Starter', count: 412 },
-        { plan: 'Team', count: 138 },
-        { plan: 'Enterprise', count: 9 },
-      ],
-    };
+    return SIGNUPS;
   },
 });
 
@@ -174,6 +180,32 @@ export const MissingContext = meta.story({
 
 export const Empty = meta.story({
   args: { dashboard: { version: 2, layout: { lg: [] }, widgets: [] } },
+});
+
+/**
+ * The query cache has every tile's data before the dashboard first renders, as it does when a
+ * server fetched it or when a single-page app comes back to a dashboard it has shown before.
+ * `dashboardQueries` from `@tileloom/core/queries` lists the keys to fill. No tile shows
+ * "Loading", not even in the first frame, and nothing is requested while the data is fresh.
+ */
+export const DataReadyBeforeRender = meta.story({
+  name: 'Data ready before render',
+  render: function DataReadyStory(args) {
+    const [queryClient] = useState(() => {
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+      // A server would run each query (`client.prefetchQuery(query)`). The sample data is at
+      // hand here, so it goes straight in.
+      for (const { queryKey, dataSourceId } of dashboardQueries(args.dashboard, args)) {
+        const result: ShapedResult =
+          dataSourceId === 'revenue'
+            ? { shape: 'scalar', data: revenueOf(queryKey[2].region) }
+            : { shape: 'table', data: SIGNUPS };
+        client.setQueryData(queryKey, result);
+      }
+      return client;
+    });
+    return <Dashboard {...args} queryClient={queryClient} />;
+  },
 });
 
 const orders = defineDataSource({

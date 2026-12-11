@@ -365,12 +365,103 @@ hydrateRoot(
 );
 ```
 
-The HTML has the title, the filter bar and every tile in its place showing "Loading". Data
-sources are called in the browser, after hydration. Widget components and actions don't run on
-the server either. There is nothing to configure and no width to pass: until the dashboard has
+The HTML has the title, the filter bar and every tile in its place. A tile shows "Loading" unless
+its data was fetched on the server (next section). Data sources and actions are never called
+while rendering. There is nothing to configure and no width to pass: until the dashboard has
 measured itself, CSS places the tiles, at the same spots the grid then uses, so nothing jumps
 when the scripts arrive. The dashboard needs a parent that gives it a width; it doesn't size its
 parent.
+
+### Fetching data on the server
+
+By default the tiles load their data in the browser. To send the data with the page, run the
+dashboard's queries on the server and hand the results to `<Dashboard>` through `queryClient`.
+
+`dashboardQueries` lists the requests a dashboard makes, each with the key `<Dashboard>` will
+look under. The snippets use TanStack Query directly, so add `@tanstack/react-query` to your app,
+at a version in the range `@tileloom/react` depends on, so that one copy is installed.
+
+<!-- prefetch-server:start -->
+
+```ts
+// On the server, once per request.
+import { dehydrate, QueryClient, type DehydratedState } from '@tanstack/react-query';
+import type { AnyDataSource, Dashboard } from '@tileloom/core';
+import { dashboardQueries } from '@tileloom/core/queries';
+
+export async function prefetchDashboard(
+  dashboard: Dashboard,
+  // Your server's data sources: the ids the browser's have, reading your database directly.
+  dataSources: readonly AnyDataSource[],
+  context: Record<string, unknown>,
+): Promise<DehydratedState> {
+  // One client per request: its data is this user's.
+  const queryClient = new QueryClient();
+  const queries = dashboardQueries(dashboard, { dataSources, context });
+  // A query that fails is left out; its tile loads in the browser instead.
+  await Promise.all(queries.map((query) => queryClient.prefetchQuery(query)));
+  // Plain JSON. Send it to the browser the way your framework sends props or loader data.
+  return dehydrate(queryClient);
+}
+```
+
+<!-- prefetch-server:end -->
+
+In the browser, put what the server sent into the client you pass to `<Dashboard>`. In Next.js
+this is a client component, and the server component gives it `prefetched` as a prop:
+
+<!-- prefetch-client:start -->
+
+```tsx
+'use client';
+import { useState } from 'react';
+import { hydrate, QueryClient, type DehydratedState } from '@tanstack/react-query';
+import { Dashboard, type DashboardProps } from '@tileloom/react';
+
+export function PrefetchedDashboard({
+  prefetched,
+  ...props
+}: DashboardProps & { prefetched: DehydratedState }) {
+  const [queryClient] = useState(() => {
+    // Data that came with the page counts as fresh for a minute. Without a staleTime every tile
+    // would fetch again as soon as the page hydrates.
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+    hydrate(client, prefetched);
+    return client;
+  });
+  return <Dashboard {...props} queryClient={queryClient} />;
+}
+```
+
+<!-- prefetch-client:end -->
+
+Four things to know.
+
+- Give `dashboardQueries` the same `dashboard`, `context` and `initialVariables` you give
+  `<Dashboard>`. If they differ, the keys differ, and the tile loads in the browser as if nothing
+  had been fetched.
+- The data sources you pass on the server are your own server code: the same ids and the same
+  results as the browser's, read straight from your database, with the same permission checks.
+  Import `defineDataSource` from `@tileloom/core` there.
+- Make a new `QueryClient` for every request. One shared between requests would show one user's
+  data to the next.
+- Set a `staleTime` on the browser's client. Without one, every tile fetches again as soon as the
+  page hydrates.
+
+A query that fails on the server is skipped, and its tile loads in the browser, where it is
+fetched again; if it fails there too, the usual error shows with Try again. The page waits for
+the slowest query; to leave one out, filter the list by `dataSourceId`. Queries that wait for a
+context value or a filter aren't in the list.
+
+The page now has the user's data in its HTML. If that data differs from one user to the next,
+don't let a shared cache or a CDN store the page.
+
+Your widgets now render on the server too. A component that reads `window` or `document` should
+do it in an effect. Charts draw once the page hydrates. If you fetch on the server, pass the same
+`locale` to `createKpiWidget` and the other widget builders on both sides, or numbers change
+format when the page hydrates. A widget's own buttons, such as a table's column headers, are in
+the HTML and can be reached with Tab before the scripts arrive; whichever has focus keeps it
+when the dashboard takes over.
 
 ## Actions
 

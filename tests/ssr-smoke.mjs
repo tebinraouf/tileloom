@@ -6,8 +6,12 @@
 // With `--stream` the server uses renderToPipeableStream and the script stops before the browser
 // part: React's streaming renderer and its browser renderer can't share a process without a
 // "multiple renderers" warning that no real app would see.
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
-import { createElement as h, version } from 'react';
+import { pathToFileURL } from 'node:url';
+import { createElement as h, Fragment, lazy, version } from 'react';
 import { renderToPipeableStream, renderToString } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import {
@@ -17,6 +21,21 @@ import {
   defineWidgetType,
   formWidget,
 } from '../packages/react/dist/index.js';
+import { dashboardQueries } from '../packages/core/dist/queries.js';
+
+// The TanStack Query that the built @tileloom/react loads, as the ES module it imports. This
+// folder has none of its own, and a second copy would be a different `QueryClient`.
+const queryPackage = createRequire(
+  new URL('../packages/react/package.json', import.meta.url),
+).resolve('@tanstack/react-query/package.json');
+const { dehydrate, hydrate, QueryClient } = await import(
+  pathToFileURL(
+    join(
+      dirname(queryPackage),
+      JSON.parse(readFileSync(queryPackage, 'utf8')).exports['.'].import.default,
+    ),
+  ).href
+);
 
 const streaming = process.argv.includes('--stream');
 const problems = [];
@@ -50,12 +69,22 @@ const createOrder = defineAction({
     calls.run += 1;
   },
 });
+// A control of its own, like the table widget's sort buttons.
+const Kpi = ({ data }) =>
+  h(
+    Fragment,
+    null,
+    h('p', null, `value ${data.primary[0].data.value}`),
+    h('button', { type: 'button' }, 'Details'),
+  );
 const kpi = defineWidgetType({
   type: 'kpi',
   name: 'KPI',
   inputs: { primary: { shapes: ['scalar'] } },
-  component: ({ data }) => h('p', null, `value ${data.primary[0].data.value}`),
+  component: Kpi,
 });
+// The same widget as a host that splits its code would register it.
+const lazyKpi = { ...kpi, component: lazy(async () => ({ default: Kpi })) };
 
 const dashboard = {
   version: 2,
@@ -138,11 +167,41 @@ for (const [name, html] of Object.entries({ servedView, servedEdit })) {
   if (/<div class="tl-grid"[^]*<button/.test(html)) problems.push(`${name}: a button in a tile`);
 }
 if (calls.revenue || calls.run) problems.push('a data source or action ran on the server');
+
+// The same page with its data fetched first, as a host does with @tileloom/core/queries.
+const fetched = new QueryClient();
+const queries = dashboardQueries(dashboard, {
+  dataSources: [revenue],
+  initialVariables: { search: 'tea' },
+});
+if (queries.length !== 1) problems.push(`dashboardQueries listed ${queries.length} queries, not 1`);
+await Promise.all(queries.map((query) => fetched.prefetchQuery(query)));
+if (calls.revenue !== 1) problems.push(`prefetching ran the data source ${calls.revenue} times`);
+const servedData = await render(page({ queryClient: fetched }));
+if (!servedData.includes('value 100')) problems.push('servedData: no data in the HTML');
+if ((servedData.match(/Loading/g)?.length ?? 0) !== 1) {
+  problems.push('servedData: expected "Loading" once, in the form tile');
+}
+if (/<!--\$[?!]/.test(servedData)) problems.push('servedData: an unfinished Suspense boundary');
+// The widget's own button is there. tileloom's Refresh comes when the grid takes over.
+const inTiles = servedData.match(/<div class="tl-grid"[^]*/)?.[0] ?? '';
+if ((inTiles.match(/<button/g)?.length ?? 0) !== 1 || !inTiles.includes('Details</button>')) {
+  problems.push("servedData: expected the widget's own button in a tile, and no other");
+}
+// A widget made with React.lazy: a streaming renderer waits for its code, and renderToString
+// leaves the tile on "Loading" without throwing.
+const servedLazy = await render(page({ queryClient: fetched, widgetTypes: [lazyKpi, formWidget] }));
+if (servedLazy.includes('value 100') !== streaming) {
+  problems.push(`servedLazy: the lazy widget ${streaming ? "isn't" : 'is'} in the HTML`);
+}
+if (calls.revenue !== 1) problems.push('rendering with fetched data ran the data source');
+// What the server hands to the browser, through JSON as a framework sends it.
+const handedOver = JSON.parse(JSON.stringify(dehydrate(fetched)));
 if (streaming) finish(serverCanary);
 
 // In the browser.
 const dom = new JSDOM(
-  `<!doctype html><div id="view">${servedView}</div><div id="edit">${servedEdit}</div><div id="canary">${servedCanary}</div>`,
+  `<!doctype html><div id="view">${servedView}</div><div id="edit">${servedEdit}</div><div id="data">${servedData}</div><div id="canary">${servedCanary}</div>`,
   { pretendToBeVisual: true },
 );
 for (const name of [
@@ -158,6 +217,7 @@ for (const name of [
   'requestAnimationFrame',
   'cancelAnimationFrame',
   'getComputedStyle',
+  'CSS',
 ]) {
   Object.defineProperty(globalThis, name, {
     value: dom.window[name],
@@ -206,6 +266,36 @@ if (calls.revenue - before !== 2) {
 if (calls.run) problems.push('an action ran without a submit');
 if (container('edit').querySelectorAll('.tl-drag-handle').length !== 2) {
   problems.push('edit mode has no move handles after hydration');
+}
+
+// The page that came with its data: the browser's client is filled from what the server sent,
+// and while that is fresh no request goes out.
+const received = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+hydrate(received, handedOver);
+const ran = calls.revenue;
+// A viewer can reach the widget's button with Tab before the scripts arrive. The grid mounts the
+// tile again when it takes over, and focus has to end up on the same button of the new tile.
+const details = () => container('data').querySelector('[data-tl-widget="revenue"] p + button');
+const reached = details();
+reached.focus();
+// A mismatch with the server's HTML would be reported as it is for the other two.
+hydrateRoot(container('data'), page({ queryClient: received }), report('data'));
+await until(
+  () =>
+    container('data').querySelector('.react-grid-layout') &&
+    container('data').textContent.includes('value 100') &&
+    container('data').textContent.includes('Create order'),
+  'the grid, the data and the form in "data"',
+);
+await settle(50);
+if (reached.isConnected)
+  problems.push('data: the tile was not mounted again, so focus proves nothing');
+if (dom.window.document.activeElement !== details()) {
+  problems.push("data: focus left the widget's button when the grid took over");
+}
+if (calls.revenue !== ran) problems.push('data: the browser fetched what the server had sent');
+if (container('data').querySelectorAll('[aria-busy="true"]').length) {
+  problems.push('data: a tile is busy after hydration');
 }
 
 finish(serverCanary && browserCanary);

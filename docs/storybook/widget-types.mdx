@@ -82,6 +82,28 @@ longer match the schema, the tile says so instead of rendering.
 The component fills the tile's body. Style it with your own CSS or classes; the tile, its title
 and its controls come from tileloom.
 
+When a host fetches data on the server, your component renders there as well. Keep `window` and
+`document` out of the render itself; effects only run in the browser. A component made with
+`React.lazy` is drawn on the server by a streaming renderer; with `renderToString` its tile says
+"Loading" until the browser has the code.
+
+If your component has controls of its own (buttons, links, inputs), expect this on a page that
+came with its data:
+
+- The controls are in the server's HTML. A viewer can reach them with Tab before your code has
+  loaded, and they do nothing until it has, like any server-rendered button.
+- Your component is mounted twice. `<Dashboard>` first draws the tiles in a plain CSS grid, and
+  mounts them again when it has measured its width and the real grid takes over. That happens
+  right after hydration, and also on the first render of an app that only renders in the
+  browser. Effects run, clean up and run again, and state from the first mount is gone.
+- Focus is carried over. If one of your controls has focus at that moment, `<Dashboard>`
+  focuses the element at the same place in the new tile: the same position among the elements
+  your component renders. Render the same elements in the same order for the same data and the
+  viewer stays on the same control. If the element isn't there after ten frames, focus is left
+  where it is.
+- tileloom's own tile buttons (refresh, and move, edit and remove while editing) are not in the
+  server's HTML. They appear when the real grid takes over.
+
 ## Text and locale
 
 The built-in widgets are made by factories so you can translate them and fix their number

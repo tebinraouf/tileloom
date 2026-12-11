@@ -767,7 +767,8 @@ Decided on 2026-12-10, while building the first step of decision 89.
   The saved layout keeps the entry until someone moves or resizes a tile at that breakpoint.
   A breakpoint override that leaves a widget out can still only come from hand-written JSON;
   CSS places that tile automatically and it moves when the grid takes over.
-- Nothing runs before the measurement: no data source, no action and no widget component.
+- Nothing is fetched or run before the measurement: no data source and no action, and no
+  widget component unless its data is already in the cache (decision 149).
   `useWidgetData` answers "loading" (or "waiting", which needs no request) and passes TanStack
   Query a `skipToken`. A form tile, whose component is `React.lazy`, shows "Loading" as well;
   rendering it at once made `renderToString` hand a Suspense boundary to the browser, which
@@ -798,9 +799,10 @@ Decided on 2026-12-10, while building the first step of decision 89.
   (`tests/react-18`), and a `module.registerHooks` resolve hook sends every `react` and
   `react-dom` import and require to it, including those of tileloom's dependencies, so only
   one React is loaded. That hook needs Node 22.15.
-- Left for the second step of decision 89: data fetched on the server. Until then a tile shows
-  "Loading" for the pre-measure commit even when the `queryClient` passed in already has its
-  data.
+- Data fetched on the server was left for the second step of decision 89. It is decisions 147
+  to 152, and it changed two things said above: a widget component does render before the
+  measurement when the `queryClient` already has all of its data, and such a tile no longer
+  shows "Loading" for the pre-measure commit.
 
 ## Example apps
 
@@ -1247,3 +1249,162 @@ Decided on 2026-12-11, while building `examples/react-router` on `react-router` 
 146. npm shows each package's own README, not the root one. The core and react READMEs say what
      the package is and link to the root README's Works with and Stability sections, the docs
      and Discussions, with absolute links because relative ones don't resolve on npm.
+
+## Fetching widget data on the server
+
+Decided on 2026-12-11, for the second step of decision 89.
+
+147. `dashboardQueries` lives at a new entry point, `@tileloom/core/queries`, and nowhere else.
+     Not in `@tileloom/react`: its entry starts with `'use client'` (decision 88), so Next.js
+     would hand a server component a client reference it can't call, and a test fails if the
+     react build ever mentions the name. Not in core's main entry: `@tileloom/core` with
+     zod/mini is 11.96 kB of its 12 kB. Like `/actions` and `/forms` it carries its own copy of
+     what it shares with the main entry (decision 65), `loadDashboard` included, and has its own
+     size budget: 4.37 kB measured, 4.6 kB allowed. It is called `queries`, not `server`,
+     because it works in a browser loader too.
+148. It returns descriptors and fetches nothing: `{ queryKey, queryFn, dataSourceId }`, the
+     shape TanStack Query's `prefetchQuery` takes. Core has no TanStack dependency and doesn't
+     gain one, and the host keeps the choices: `prefetchQuery`, `fetchQuery` with logging,
+     leaving a slow source out by `dataSourceId`, or not awaiting. There is no new prop on
+     `<Dashboard>`; the data arrives through `queryClient`, which was already there
+     (decision 24).
+
+- One entry per distinct request, in widget order. Two requests are the same when TanStack
+  Query would file them under one cache entry, so the helper writes the key the way `hashKey`
+  does (JSON with the keys of plain objects sorted) to tell. A key that JSON can't hold, such
+  as a BigInt from `context`, is left out: TanStack Query couldn't file it either.
+- Left out as well: a query whose data source isn't in the list, and one with a binding that
+  has no value yet. The browser shows "Waiting for ..." for the latter without a request.
+- The dashboard goes through `loadDashboard` first, as in the component, so an older version
+  is migrated and an invalid one gives an empty list. Nothing in the dashboard JSON, `context`
+  or `initialVariables` makes it throw. `initialVariables` is read as the prop is: own keys
+  only, and a value that doesn't fit its variable falls back to the declared default. Two data
+  sources with one id do throw, as they do in `<Dashboard>`; that is the host's code, not data.
+- `queryFn` is `executeQuery` with result validation off. The browser still validates in
+  development when it fetches again.
+- Widget types aren't an argument, so a widget whose type isn't registered has its queries
+  listed although the browser never runs them. That costs a request on the server and shows
+  nothing wrong.
+- The key is built in two places: here, and in `useWidgetData` in `@tileloom/react`, which also
+  has its own `variableValues`. Sharing the code needs a public export that both packages can
+  reach. Core's main entry is the only candidate, and adding `variableValues` to it put the
+  zod/mini bundle 28 B over its budget. It would also have added an export to
+  `@tileloom/react`, which must re-export all of core's main entry (decision 99). Importing
+  from `@tileloom/core/queries` in the react package would put a second copy of the dashboard
+  schema in every browser bundle. So the dozen lines are written twice, and a fast-check test
+  in `packages/react` (`dashboard-queries.test.tsx`) holds them together: for generated
+  dashboards, context and starting values, including version 1 dashboards, hostile names,
+  inherited values and date ranges with extra keys, the keys `dashboardQueries` lists hash to
+  exactly the keys a rendered `<Dashboard>` registers for the queries that can run.
+- That test is only worth what its generators reach. Its first version declared a select
+  variable with a numeric option, which made the dashboard invalid, and bound params to names
+  that were seldom declared, so `initialVariables` changed a listed key in about one case of
+  200 and five deliberate mistakes in the two copies went unnoticed. The generators now pick
+  bindings from the variables a dashboard may declare and starting values that usually fit, and
+  the test fails unless a declared variable reached a key in more than 60 of 300 cases and
+  `initialVariables` changed one in more than 25. Example tests next to it pin each rule (the
+  default, `''` for a text variable, a value that doesn't fit, an inherited value) one at a
+  time.
+
+149. Before the measurement (decision 100), a tile draws its widget when the query cache
+     already has data for every one of its queries. Nothing is fetched that early; that
+     rule stays. Three cases keep "Loading":
+
+- A widget with no queries, such as a form tile. Its component is lazy, and decision 100
+  found what rendering it at once does to `renderToString`.
+- A widget with a data source that isn't registered, whether or not its key has data.
+  Otherwise the data would show and then turn into the "isn't registered" error.
+- A widget with only some of its data. The browser then fetches only what is missing.
+
+  The first version also kept "Loading" for placeholder data from an earlier key. A key can
+  only change that early in the instant between the first commit and the measurement, and
+  there the tile's last data is what a live tile shows too, so the check went.
+
+  A failed refetch held in the cache is not shown as an error before the measurement either:
+  the error and its Try again button come with the grid.
+
+150. None of tileloom's own tile buttons before the measurement: no refresh button, and no
+     move, edit or remove. The header has a fixed minimum height, so nothing moves when they
+     arrive. A widget's own controls are another matter. A table that came with its data has a
+     sort button in each column header, and a host widget can have any control, so the
+     pre-measure grid can hold things that take focus. (The first version of this decision
+     said it couldn't. The review found the table widget's buttons.) The tiles are mounted
+     again when react-grid-layout takes over, so a control that had focus would leave it on
+     `<body>`. `<Dashboard>` puts it back:
+
+- The grid drawn before the measurement has a ref. React calls it with `null` while the old
+  tiles are still in the document, and that is when `<Dashboard>` notes which tile has focus
+  and the place of the focused element among the elements of that tile's body. After the
+  commit it focuses the element at the same place in the new tile. It looks for it over ten
+  frames, as it already did for the move handle of a newly added widget (one effect does
+  both), and then gives up, so a later render can't move focus from wherever the viewer is by
+  then.
+- The place is counted inside the tile's body, not the whole tile, because the header gains
+  the refresh button at the hand-over. Other tiles don't count, because theirs change too:
+  "Loading" can become an error with a Try again button in the same commit.
+- A widget that draws the same elements for the same data gets focus back on the same
+  control. One that draws something else right after mounting gets it on whatever is at that
+  place, or nowhere. The widget-types guide says so.
+- Only a tile of this dashboard counts, so two dashboards on a page with the same widget ids
+  don't take each other's focus.
+- Rejected: `inert` on the pre-measure tiles, which would also hide the data from screen
+  readers, the point of sending it. Keeping the tiles mounted across the hand-over, which
+  needs the two grids to share a tree and so undoes decision 100. A ref on every tile that
+  restores focus inside the commit, which was more exact by a frame and cost about 160 B when
+  the initial-load budget had 130 B left; reusing the effect cost about 125 B.
+- This rests on React calling a ref with `null` before it removes the element. React 18 and 19
+  do. The hydration tests and `tests/ssr-smoke.mjs`, which runs on both, fail if a later
+  version stops.
+- A screen reader hears the control announced once more when focus lands on the new element.
+  Not checked with a real screen reader.
+
+- A prefetched tile is `aria-busy="false"` from the first byte and has no status message.
+  tileloom's live region stays empty through server render, hydration and the hand-over, so
+  nothing announces "data loaded".
+- The widget is still wrapped in its Suspense boundary on the server, so the HTML of a
+  prefetched tile has the marks of a finished boundary (`<!--$-->`). Hydration accepts them on
+  React 18 and 19 without a recoverable error. Taking the boundary away before the measurement
+  would make a host widget that suspends, a `React.lazy` chart for one, throw out of
+  `renderToString`. With the boundary such a tile says "Loading" in `renderToString` output and
+  is drawn by a streaming renderer. `tests/ssr-smoke.mjs` checks both on React 18 and 19.
+- Host widget components now run on the server when their data was prefetched. One that reads
+  `window` or `document` while rendering throws there. This only reaches hosts that start
+  prefetching, and the widget-types guide and the changeset say so.
+- Tables and lists over 100 rows are virtualized, and a server can't know which rows are in
+  view: the HTML has the table's header and row count, or the empty list, and the rows come
+  with hydration. A test renders both at 150 rows without a DOM and without a warning.
+- The KPI, list and table format numbers with the runtime's locale unless given one. When the
+  server's and the browser's differ, a number changes format once at hydration, with no error.
+  The docs tell a host that prefetches to pass the same `locale` on both sides. No code
+  changed for it.
+- With TanStack Query's default `staleTime` of 0 every tile fetches again the moment it goes
+  live, with its data still on screen. tileloom doesn't set a `staleTime`: the client is the
+  host's (decision 24). The docs set 60 seconds on the browser's client.
+
+151. A query that failed on the server is never sent to the browser: no message and no error
+     object. `prefetchQuery` doesn't throw and `dehydrate` skips failed queries by default, so
+     this takes no host code. The tile says "Loading" in the HTML and the browser runs the
+     query with its usual retries. A host that wants a server log uses
+     `queryClient.fetchQuery(query).catch(log)`.
+
+152. The work was split in two, and this half is the library: the entry point, the first-render
+     change, tests, README, Storybook and the changeset. The examples don't use it yet. A
+     `degit` copy of an example installs tileloom from npm, and 0.9.0 there has no
+     `@tileloom/core/queries`, so an example that imported it would fail to build for everyone
+     who copied it before the next release. The README section therefore doesn't point at the
+     examples, and its two snippets are generic files in `apps/playground/src/examples` that
+     the playground's typecheck compiles and `pnpm check:readme` compares, as it does the
+     quickstart. Planned for the examples, once that release is on npm:
+
+- `examples/next` hands over `dehydrate(queryClient)` from the server component and calls
+  `hydrate` in the client component, the pattern TanStack Query's own Next.js guide teaches.
+- `examples/tanstack-start` returns key and data pairs from its server function and calls
+  `setQueryData`. The designer's prototype found that Start's server-function types refuse
+  `DehydratedState`: `tsc` reports `TS2345`, "Type may not be serializable", from its
+  `unknown` fields. `{ queryKey: JsonValue[]; data: ShapedResult }[]` type-checks and works.
+- Each example gets `@tanstack/react-query` as a direct dependency, with an exact version
+  inside `@tileloom/react`'s range, as decision 102 asks. `scripts/examples/test.mjs` is to
+  fail on a second installed copy.
+- The smoke test is to know which examples prefetch by name, a set passed from `test.mjs`,
+  and not detect it from the HTML. Otherwise a broken prefetch would pass as "an example that
+  doesn't prefetch".

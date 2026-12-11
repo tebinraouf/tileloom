@@ -116,7 +116,11 @@ export interface DashboardProps {
    * on mount. Filter values are never part of the saved dashboard.
    */
   onVariablesChange?: (variables: Record<string, VariableValue>) => void;
-  /** Share a TanStack Query cache with your app. Without it the dashboard creates its own. */
+  /**
+   * Share a TanStack Query cache with your app. Without it the dashboard creates its own. Data
+   * already in it is shown on the first render, which is how data fetched on the server reaches
+   * the tiles (see `dashboardQueries` in `@tileloom/core/queries`).
+   */
   queryClient?: QueryClient;
   /** Override any user-facing string. */
   labels?: Partial<Labels>;
@@ -185,8 +189,10 @@ export function Dashboard({
   // The Edit filters dialog while it's open. Before that: 0 while its code loads (decision 72),
   // false when that failed, and undefined otherwise.
   const [FilterEditor, setFilterEditor] = useState<typeof EditFiltersDialog | 0 | false>();
-  // A tile to focus once it has rendered, so a new widget can be placed with the keyboard.
-  const focusTile = useRef<string | null>(null);
+  // What to focus in a tile once it has rendered: a selector inside the dashboard and which of
+  // its matches. A new widget's move handle, so it can be placed with the keyboard, or the
+  // control that had focus when the grid took over (decision 150).
+  const focusTile = useRef<[selector: string, match: number] | null>(null);
   // The keyboard's move and resize maths, once it has arrived with the wizard (decision 14), and
   // the keys pressed before that.
   const [nudgeLayout, setNudgeLayout] = useState<typeof nudgeMaths>();
@@ -455,7 +461,7 @@ export function Dashboard({
     const added = next.widgets.at(-1)!;
     edit(() => next);
     setWizardOpen(false);
-    focusTile.current = added.id;
+    focusTile.current = [`[data-tl-widget="${CSS.escape(added.id)}"] .tl-drag-handle`, 0];
     setAnnouncement(
       allLabels.widgetAdded(added.title ?? types.get(added.type)?.name ?? added.type),
     );
@@ -470,19 +476,18 @@ export function Dashboard({
   // react-grid-layout renders a new tile a frame or two after the dashboard does, so look for
   // it over a few frames.
   useEffect(() => {
-    const id = focusTile.current;
-    if (!id) return;
+    if (!focusTile.current) return;
+    const [selector, match] = focusTile.current;
     let frame = 0;
     let tries = 0;
     const attempt = () => {
-      const handle = containerRef.current?.querySelector<HTMLElement>(
-        `[data-tl-widget="${CSS.escape(id)}"] .tl-drag-handle`,
-      );
-      if (handle) {
-        focusTile.current = null;
-        handle.focus();
-      } else if (++tries < 10) {
+      const target = containerRef.current?.querySelectorAll<HTMLElement>(selector)[match];
+      if (!target && ++tries < 10) {
         frame = requestAnimationFrame(attempt);
+      } else {
+        // Found, or given up on: a later render must not move focus from where it is by then.
+        focusTile.current = null;
+        target?.focus();
       }
     };
     attempt();
@@ -510,6 +515,21 @@ export function Dashboard({
       )
       // Unless editing stopped in the meantime.
       .then((next) => setFilterEditor((now: typeof FilterEditor) => (now === 0 ? next : now)));
+  };
+
+  // The ref of the grid drawn before the measurement. react-grid-layout mounts every tile again
+  // when it takes over, so a control of a widget's own that has focus, such as a sort button in a
+  // table that came with its data, would leave it on `<body>`. React calls this with `null`
+  // while the old tiles are still in the document, which is the moment to note where focus is:
+  // in which tile, and at which place among the elements of its body (decision 150).
+  const keepFocus = (grid: HTMLElement | null) => {
+    const active = document.activeElement;
+    const id = active?.closest<HTMLElement>('[data-tl-widget]')?.dataset.tlWidget;
+    if (grid || !id) return;
+    const selector = `[data-tl-widget="${CSS.escape(id)}"] [aria-busy] *`;
+    // Not found when focus is in another dashboard's tile, or when this dashboard is going away.
+    const match = [...(containerRef.current?.querySelectorAll(selector) ?? [])].indexOf(active!);
+    if (match >= 0) focusTile.current = [selector, match];
   };
 
   let content;
@@ -540,7 +560,7 @@ export function Dashboard({
     );
   } else {
     // The same tiles before and after the width is known. Before, and so in the HTML a server
-    // sends, they sit in a CSS grid with nothing to press in them; then react-grid-layout takes
+    // sends, they sit in a CSS grid without tileloom's own buttons; then react-grid-layout takes
     // over in the same places (decision 100).
     const tiles = current!.widgets.map((widget) => (
       <div
@@ -575,7 +595,7 @@ export function Dashboard({
         {tiles}
       </Responsive>
     ) : (
-      <div className="tl-grid" style={{ gridAutoRows: rowHeight }}>
+      <div className="tl-grid" style={{ gridAutoRows: rowHeight }} ref={keepFocus}>
         {tiles}
       </div>
     );
