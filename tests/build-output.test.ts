@@ -183,23 +183,31 @@ describe('@tileloom/react re-exports core by name', () => {
     expect(missing, 'add these to the core re-exports in packages/react/src/index.ts').toEqual([]);
   });
 
-  it('offers every type @tileloom/core and @tileloom/core/actions export', () => {
-    const exportsOf = (path: string): Set<string> => {
-      const file = fileURLToPath(new URL(path, root));
-      const program = ts.createProgram([file], { strict: true, skipLibCheck: true });
+  // One TypeScript program reads the three declaration files; it takes a few seconds on CI.
+  it(
+    'offers every type @tileloom/core and @tileloom/core/actions export',
+    { timeout: 30_000 },
+    () => {
+      const files = ['react/dist/index.d.ts', 'core/dist/index.d.ts', 'core/dist/actions.d.ts'].map(
+        (path) => fileURLToPath(new URL(`packages/${path}`, root)),
+      );
+      const program = ts.createProgram(files, { strict: true, skipLibCheck: true });
       const checker = program.getTypeChecker();
-      const module = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
-      return new Set(checker.getExportsOfModule(module).map((symbol) => symbol.name));
-    };
-    const react = exportsOf('packages/react/dist/index.d.ts');
-    const core = [
-      ...exportsOf('packages/core/dist/index.d.ts'),
-      ...exportsOf('packages/core/dist/actions.d.ts'),
-    ];
-    // Core's `Dashboard` type is offered as `DashboardJson`; `Dashboard` is the component.
-    const missing = core.filter(
-      (name) => !react.has(name === 'Dashboard' ? 'DashboardJson' : name),
-    );
-    expect(missing, 'add these to the core re-exports in packages/react/src/index.ts').toEqual([]);
-  });
+      const [react, ...core] = files.map(
+        (file) =>
+          new Set(
+            checker
+              .getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)!)!)
+              .map((symbol) => symbol.name),
+          ),
+      );
+      // Core's `Dashboard` type is offered as `DashboardJson`; `Dashboard` is the component.
+      const missing = core
+        .flatMap((names) => [...names])
+        .filter((name) => !react!.has(name === 'Dashboard' ? 'DashboardJson' : name));
+      expect(missing, 'add these to the core re-exports in packages/react/src/index.ts').toEqual(
+        [],
+      );
+    },
+  );
 });
