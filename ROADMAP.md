@@ -72,7 +72,7 @@ Adoption comes first (decisions 87 to 98):
 - [x] Start the `@tileloom/react` and `@tileloom/widgets` builds with `'use client'`, so
       `<Dashboard>` can be imported into a Next.js server component. Core's build stays without
       it. A test reads the built files and fails if the line is missing (decision 88)
-- [ ] Let `@tileloom/react` be imported into a Next.js server component when the bundler is
+- [x] Let `@tileloom/react` be imported into a Next.js server component when the bundler is
       webpack: name the re-exports of `@tileloom/core` and `@tileloom/core/actions` in the
       entry instead of `export *`, which webpack rejects in a client boundary ("unsupported to
       use "export \*" in a client boundary"). The owner chose this and raised the initial-load
@@ -99,6 +99,10 @@ Adoption comes first (decisions 87 to 98):
       Next.js and TanStack Start examples (decision 89)
 
 Then features:
+
+- [ ] The built `packages/react/dist/index.cjs` ends with two identical `//# sourceMappingURL`
+      lines. Find which build step adds the second (likely `scripts/add-use-client.mjs`), make
+      it add none, and extend `tests/build-output.test.ts` to fail on a duplicate in any entry
 
 - [x] Property-based tests with fast-check for core: dashboard validation and migrations,
       layout placement, context bindings (OpenSSF Scorecard counts these as fuzzing)

@@ -726,6 +726,12 @@ component, there were no example apps, and ten versions had gone out in one day.
     `'use client'` wrapper works on webpack as it did before.
     On 2026-12-11 the owner chose to name the re-exports and raised the initial-load budget
     from 14 kB to 14.5 kB for it, so a Next.js app on webpack needs no wrapper.
+    Built, the initial load measures 14.16 kB. `tests/build-output.test.ts` fails if a built
+    react entry uses `export *` (or, in the CJS build, the loop tsup turns it into), or if a value or type that core or
+    `@tileloom/core/actions` exports is missing from `@tileloom/react`, so a new core export
+    can't be forgotten. Checked in a fresh Next.js 16.5.1 app: a server component that renders
+    `<Dashboard>` fails `next build --webpack` with 0.9.0 and builds with this change, and the
+    Turbopack build still passes.
 
 ## Server rendering
 

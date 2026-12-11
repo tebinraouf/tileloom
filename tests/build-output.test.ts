@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 type ExportsMap = Record<
@@ -156,5 +157,49 @@ describe('scripts/add-use-client.mjs', () => {
     } finally {
       rmSync(dir, { recursive: true });
     }
+  });
+});
+
+// webpack in Next.js rejects `export *` in a client module ("unsupported to use "export *" in a
+// client boundary"), so the react entry names everything it re-exports from core (decision 99).
+describe('@tileloom/react re-exports core by name', () => {
+  it.each(entryFiles('react'))('%s has no export *', (file) => {
+    const source = read(file);
+    expect(source, `${file} must not use export * (decision 99)`).not.toMatch(/export \*/);
+    // In the CJS build tsup turns `export *` into a loop that copies each key onto `exports`.
+    expect(source, `${file} must not re-export a whole module (decision 99)`).not.toMatch(
+      /Object\.defineProperty\(exports, k,/,
+    );
+  });
+
+  it.each(['index', 'actions'])('offers every value @tileloom/core/%s exports', async (entry) => {
+    const core = (await import(
+      fileURLToPath(new URL(`packages/core/dist/${entry}.js`, root))
+    )) as Record<string, unknown>;
+    const react = (await import(
+      fileURLToPath(new URL('packages/react/dist/index.js', root))
+    )) as Record<string, unknown>;
+    const missing = Object.keys(core).filter((name) => react[name] !== core[name]);
+    expect(missing, 'add these to the core re-exports in packages/react/src/index.ts').toEqual([]);
+  });
+
+  it('offers every type @tileloom/core and @tileloom/core/actions export', () => {
+    const exportsOf = (path: string): Set<string> => {
+      const file = fileURLToPath(new URL(path, root));
+      const program = ts.createProgram([file], { strict: true, skipLibCheck: true });
+      const checker = program.getTypeChecker();
+      const module = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
+      return new Set(checker.getExportsOfModule(module).map((symbol) => symbol.name));
+    };
+    const react = exportsOf('packages/react/dist/index.d.ts');
+    const core = [
+      ...exportsOf('packages/core/dist/index.d.ts'),
+      ...exportsOf('packages/core/dist/actions.d.ts'),
+    ];
+    // Core's `Dashboard` type is offered as `DashboardJson`; `Dashboard` is the component.
+    const missing = core.filter(
+      (name) => !react.has(name === 'Dashboard' ? 'DashboardJson' : name),
+    );
+    expect(missing, 'add these to the core re-exports in packages/react/src/index.ts').toEqual([]);
   });
 });

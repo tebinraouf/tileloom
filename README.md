@@ -305,10 +305,7 @@ And props that go from a server component to `<Dashboard>` have to be serializab
 JSON and `context` are. Data sources, a `contextSchema` and callbacks like `onSave` aren't, so
 define them in a file that starts with `'use client'` and import them from it.
 
-Some bundlers reject `export *` in a client module, and `@tileloom/react` re-exports core that
-way. webpack in Next.js is one: it stops with "unsupported to use "export \*" in a client
-boundary". There, keep rendering `<Dashboard>` from your own `'use client'` file, which works as
-it did before.
+This works with both of Next.js's bundlers, Turbopack and webpack (`next build --webpack`).
 
 ### Server rendering
 
