@@ -23,7 +23,8 @@ export async function api<T>(
       body: JSON.stringify(json),
     }),
   });
-  if (response.status === 204) return undefined as T;
+  // Every answer is read to its end, a 204 with no body included. Chrome 153 reports a fetch
+  // whose empty body was never read as cancelled (net::ERR_ABORTED), which fails a browser test.
   // JSON.parse only: what the server sends is data.
   const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) throw new ApiError(response.status, body);

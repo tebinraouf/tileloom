@@ -853,3 +853,10 @@ decision 87. The next three reuse all of this.
 109. `pnpm verify` runs `pnpm check:examples`, which only reads files. It doesn't run
      `pnpm test:examples`, which needs an `npm install` for each example and a browser. CI runs
      that as its own `examples` job on every push, next to `check`.
+110. An example's page reads the body of every response, a 204 included. Chromium 153, the
+     build Playwright 1.63.0 downloads and CI runs, reports a `fetch` whose empty body was
+     never read as cancelled (`net::ERR_ABORTED`), whatever the server, the method or the
+     status; Chromium 158 reports it finished. The smoke test of decision 104 counts a
+     cancelled request as a failure and keeps doing so, so the fix went into the example's
+     `src/api.ts`, where a copy inherits it. To test with CI's browser, use the Chromium that
+     `pnpm exec playwright install chromium` downloads, not a newer one already on the machine.

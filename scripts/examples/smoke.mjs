@@ -52,7 +52,9 @@ function watch(page, step) {
   page.on('requestfinished', (request) => open.delete(request));
   page.on('requestfailed', (request) => {
     open.delete(request);
-    problem(`request failed: ${sent(request)} (${request.failure()?.errorText})`);
+    problem(
+      `request failed: ${sent(request)} (${request.failure()?.errorText ?? 'no reason given'})`,
+    );
   });
   page.on('response', (response) => {
     responses.push(response);
@@ -223,11 +225,13 @@ async function manager({ page, url, step, responses, open, dashboardFile }) {
   // `saved.finished()` would say when, but it never settles for a request that fails.
   await until(() => !open.has(saved.request()), 'the save request to finish');
   const failure = saved.request().failure();
-  assert.equal(
-    failure,
-    null,
-    `The save was answered 204 but the request then failed: ${failure?.errorText}`,
-  );
+  if (failure) {
+    // Seen with Chromium 153 when the page never read the answer's empty body.
+    assert.fail(
+      `The save was answered 204 but the request then failed: ${failure.errorText ?? 'no reason given'}. ` +
+        'Does the page read the body of every response, a 204 included?',
+    );
+  }
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
   await quiet(open, 'the reload');
   await page.reload();
@@ -411,7 +415,7 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
       }
       const server = await start(pass.env);
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-      let current = 'start';
+      let current = 'the page opens';
       const { problems, responses, open } = watch(page, () => current);
       // Set when the failure text already lists `problems`, so they aren't printed twice.
       let listed = false;
