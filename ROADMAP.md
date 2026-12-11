@@ -181,6 +181,19 @@ skips this list:
       title as an `<h2>` and each tile title as an `<h3>`, so a dashboard placed under a page's
       own `<h2>` or `<h3>` section (or several dashboards on one page) breaks the page's heading
       outline for screen-reader users, and nothing can be passed to fix it.
+- [ ] Keep keyboard focus when a toolbar button goes away. A keyboard user who presses Edit
+      (or Save or Cancel) with Enter finds focus back on the page's `<body>`, because the button
+      they pressed is replaced, so a screen reader loses its place in the dashboard. Found while
+      writing the Forms and actions docs page.
+- [ ] A form tile's submit button ignores a click while a field message is showing. Type 50 in
+      a number field limited to 20 and press Enter ("Must be at most 20" appears), correct it to
+      2, then click the button: the field's blur removes the message, the button moves up 22px
+      under the pointer, and the click never lands. The second click works. Reserve room for the
+      message or keep the button still. Found by a docs reviewer following the Forms and actions
+      page.
+- [ ] Make a table tile's sideways scroll reachable by keyboard. In a narrow tile (a 360px
+      phone, say) the table widget's columns overflow and scroll sideways with touch or a mouse,
+      but the scrolling box can't be focused, so a keyboard user can't reach the hidden columns.
 
 ## Later
 

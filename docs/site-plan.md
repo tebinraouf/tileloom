@@ -126,15 +126,11 @@ the Edit filters dialog (0.8.0) in its own section. If the dialog learns to reor
 a prop to hide it appears, update that section and the first item under "What variables don't
 do".
 
-Actions (`@tileloom/core/actions`, 0.6.0) and the form tile that runs one (`formWidget`, 0.7.0)
-have no page yet. That guide (`actions`, in Guides) is the next run's work, ahead of the
-Quickstart: a shipped feature with no page comes before new pages. Until then the README and the
-Storybook guide cover them.
-
 ### Guides
 
 | #   | Page                                       | Status | Reader's goal                                    | Running by the end                                             |
 | --- | ------------------------------------------ | ------ | ------------------------------------------------ | -------------------------------------------------------------- |
+| 7b  | Forms and actions (`actions`)              | live   | Let viewers change data from a dashboard         | A form tile that adds an order, a refusal, a bound input       |
 | 8   | Save and load dashboards (`save-and-load`) | todo   | Persist dashboards and load them safely          | localStorage, then a fake API with a failing save              |
 | 9   | Connect a real API (`connect-an-api`)      | todo   | Write sources for REST, with abort and errors    | A source calling a public API, with error and retry            |
 | 10  | Add a custom widget (`custom-widget`)      | todo   | Build a widget type with options                 | A custom widget that shows up in the wizard                    |
@@ -142,6 +138,12 @@ Storybook guide cover them.
 | 12  | Edit mode and undo (`edit-mode`)           | todo   | Control the mode, autosave, permissions          | Controlled `mode`, `onChange` autosave, read-only users        |
 | 13  | Accessibility (`accessibility`)            | todo   | Know what works with keyboard and screen readers | Keyboard move/resize walkthrough; `labels` in another language |
 | 14  | Migrate a saved dashboard (`migrations`)   | todo   | Upgrade old saved JSON                           | An old dashboard loaded through `loadDashboard`                |
+
+Forms and actions was written out of order because actions (0.6.0) and the form tile (0.7.0)
+shipped with no page on the site. Its three demos share one in-memory order list, so an order
+placed in one demo shows in another only after that demo reloads its tiles. Update the page's
+"What actions don't do" list when the roadmap's host-supplied input components, row actions or
+optimistic updates ship.
 
 ### Reference
 
@@ -186,3 +188,7 @@ Do one of these in a run when it matters more than the next page.
 - 2026-12-10: Filters and variables page covers the Edit filters dialog: a walkthrough that adds
   a filter in the live demo and binds a new bar chart to it in the wizard, and what the dialog
   can't do.
+- 2026-12-11: Forms and actions page (three runnable steps: a form tile that adds an order; a
+  refusal with `ActionError`, a crash and a confirmation; an input bound to a filter, plus a
+  walkthrough that adds a second form in the wizard) and `runAction` outside a dashboard. The
+  README and Storybook's actions guide link to it.

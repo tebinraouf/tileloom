@@ -32,6 +32,15 @@ export const DOCS: readonly DocEntry[] = [
       'filter bar $var bindVariable select date range dateRange text number search region period initialVariables onVariablesChange url reload reset wizard edit filters dialog add remove default dropdown',
     component: lazy(() => import('./pages/VariablesPage')),
   },
+  {
+    slug: 'actions',
+    title: 'Forms and actions',
+    summary: 'Define an action, get a form tile, and have the tiles that show the data reload.',
+    section: 'Guides',
+    keywords:
+      'form tile formWidget defineAction ActionError runAction inputSchema invalidates confirm write mutate mutation create submit post button validation inputs $ctx $var wizard refetch',
+    component: lazy(() => import('./pages/ActionsPage')),
+  },
 ];
 
 export const FIRST_DOC = DOCS[0]!.slug;
