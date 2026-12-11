@@ -18,8 +18,9 @@ Open http://127.0.0.1:3000. You need Node 22 or newer.
 
 `npm run build` and `npm start` run the production build on the same address.
 
-The copy has no `.gitignore`. If you keep it in git, ignore `node_modules`, `.next` and
-`next-env.d.ts`, and also `AGENTS.md`, which `next dev` writes, unless you want that file.
+The copy has no `.gitignore`. If you keep it in git, ignore `node_modules`, `.next`,
+`next-env.d.ts` and `data` (the saved dashboard), and also `AGENTS.md`, which `next dev` writes,
+unless you want that file.
 
 The app reads these environment variables:
 

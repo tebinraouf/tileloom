@@ -205,6 +205,12 @@ skips this list:
       phone, say) the table widget's columns overflow and scroll sideways with touch or a mouse,
       but the scrolling box can't be focused, so a keyboard user can't reach the hidden columns.
 
+- [ ] Make the default focus ring easier to see on a light page. With no theme tokens set, the
+      ring on the Edit button, a tile's move handle and the filter inputs is the text colour at
+      45% (`--color-ring` in `styles.css`), which on a white card with near-black text measures
+      about 2.9:1, under the 3:1 WCAG asks of a focus indicator. Found by a reviewer tabbing
+      through the demo on the Frameworks docs page; in dark mode it measured about 4.4:1
+
 ## Later
 
 - Waiting on the owner: parts of the Edit filters design that didn't fit its 4.5 kB chunk

@@ -449,7 +449,9 @@ show each state.
   with `npx degit tebinraouf/tileloom/examples/vite my-dashboard`,
   `npx degit tebinraouf/tileloom/examples/next my-dashboard`,
   `npx degit tebinraouf/tileloom/examples/tanstack-start my-dashboard` or
-  `npx degit tebinraouf/tileloom/examples/react-router my-dashboard`.
+  `npx degit tebinraouf/tileloom/examples/react-router my-dashboard`. The
+  [Frameworks page](https://tebinraouf.github.io/tileloom/docs/frameworks) lists the versions
+  the examples are tested with and runs their dashboard live.
 - [Storybook](https://tebinraouf.github.io/tileloom/storybook/)
 - [Roadmap](ROADMAP.md)
 - [Design decisions](docs/decisions.md)

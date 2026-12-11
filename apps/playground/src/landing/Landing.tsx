@@ -5,7 +5,7 @@ import { CodeBlock } from './CodeBlock';
 import { HeroLoom } from './HeroLoom';
 import { LayoutDemo } from './LayoutDemo';
 import { LiveDemo } from './LiveDemo';
-import { FIRST_DOC } from '../docs/registry';
+import { FIRST_DOC, FRAMEWORKS } from '../docs/registry';
 
 const REPO = 'https://github.com/tebinraouf/tileloom';
 const STORYBOOK = `${import.meta.env.BASE_URL}storybook/`;
@@ -210,6 +210,30 @@ export function Landing() {
                 Read the docs
               </Link>
             </div>
+            <p className="mt-6 text-sm text-stone-600 dark:text-stone-300">
+              Works with{' '}
+              {FRAMEWORKS.map((framework) => (
+                <span key={framework.id}>
+                  <Link
+                    to="/docs/$slug"
+                    params={{ slug: 'frameworks' }}
+                    hash={framework.id}
+                    className="font-medium text-stone-900 underline underline-offset-2 hover:text-amber-800 dark:text-stone-100 dark:hover:text-amber-300"
+                  >
+                    {framework.name}
+                  </Link>
+                  {', '}
+                </span>
+              ))}
+              each with a tested example app.{' '}
+              <Link
+                to="/docs/$slug"
+                params={{ slug: 'frameworks' }}
+                className="font-medium text-stone-900 underline underline-offset-2 hover:text-amber-800 dark:text-stone-100 dark:hover:text-amber-300"
+              >
+                All frameworks
+              </Link>
+            </p>
           </div>
           <div className="flex justify-center">
             <HeroLoom />

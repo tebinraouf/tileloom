@@ -91,7 +91,7 @@ export function H2({ id, children }: { id: string; children: string }) {
       <a
         href={`#${id}`}
         aria-label={`Link to “${children}”`}
-        className={`text-stone-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 ${FOCUS}`}
+        className={`text-stone-600 opacity-0 dark:text-stone-400 group-hover:opacity-100 focus-visible:opacity-100 ${FOCUS}`}
       >
         #
       </a>

@@ -4,7 +4,14 @@
     "noEmit": true,
     "declaration": false,
     "declarationMap": false,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // The docs run files from examples/*/shared, which import each other with `.ts` and resolve
+    // `zod` and `@tileloom/core` from their own folder. Here they resolve from this app.
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "zod": ["./node_modules/zod"],
+      "@tileloom/core": ["./node_modules/@tileloom/core"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

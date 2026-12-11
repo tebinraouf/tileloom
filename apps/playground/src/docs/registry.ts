@@ -24,6 +24,15 @@ export const DOCS: readonly DocEntry[] = [
     component: lazy(() => import('./pages/TryItPage')),
   },
   {
+    slug: 'frameworks',
+    title: 'Frameworks',
+    summary: 'Which frameworks have an example app that CI builds and tests, and how to run one.',
+    section: 'Frameworks',
+    keywords:
+      'vite next nextjs next.js app router tanstack start react router remix ssr server components use client supported versions node degit example compatibility works with',
+    component: lazy(() => import('./pages/FrameworksPage')),
+  },
+  {
     slug: 'variables',
     title: 'Filters and variables',
     summary: 'Declare a variable, get a filter bar, and have every bound tile reload on a change.',
@@ -46,6 +55,17 @@ export const DOCS: readonly DocEntry[] = [
 export const FIRST_DOC = DOCS[0]!.slug;
 
 export const REPO = 'https://github.com/tebinraouf/tileloom';
+
+/**
+ * The frameworks with an example app under examples/ that is green in CI, in the order the
+ * site shows them. `id` is the heading on the Frameworks page that says how to run the example.
+ * Add one here only when its example passes the smoke test on main.
+ */
+export const FRAMEWORKS = [
+  { id: 'vite', name: 'Vite', folder: 'vite' },
+  { id: 'nextjs', name: 'Next.js', folder: 'next' },
+  { id: 'tanstack-start', name: 'TanStack Start', folder: 'tanstack-start' },
+] as const;
 
 /** Places outside the docs that the sidebar links to. */
 export const RESOURCES: readonly { label: string; href: string; external: boolean }[] = [

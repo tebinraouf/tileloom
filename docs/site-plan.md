@@ -92,7 +92,7 @@ Every framework guide (F1 to F4) has, in this order:
 
 | #   | Page                                   | Status | Reader's goal                                  | Running by the end                                                                                     |
 | --- | -------------------------------------- | ------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| F0  | Frameworks (`frameworks`)              | todo   | See at a glance which frameworks tileloom fits | A table of supported frameworks with the versions CI tests, what each example shows, and their links   |
+| F0  | Frameworks (`frameworks`)              | live   | See at a glance which frameworks tileloom fits | A table of supported frameworks with the versions CI tests, what each example shows, and their links   |
 | F4  | Vite (`vite`)                          | todo   | Put a dashboard in a single-page app           | `examples/vite` running against its small server, or tileloom added to a new `npm create vite` app     |
 | F5  | Is tileloom for you? (`is-it-for-you`) | todo   | Decide in two minutes whether tileloom fits    | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo      |
 | F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app           | `examples/next` running, saving through a server action, or tileloom added to a new Next.js app        |
@@ -105,6 +105,31 @@ with what CI tests. F5 needs no example. Say plainly when another kind of tool f
 
 With F0, also ship a "Works with" row on the landing page, near the top: the supported
 frameworks' names as text links to their guides, plus a link to F0. Names only, no logos.
+
+F0 shipped on 2026-12-11 with Vite, Next.js and TanStack Start. Notes for the guides that follow:
+
+- The list of supported frameworks is `FRAMEWORKS` in `docs/registry.ts`. The F0 tables and the
+  landing page's "Works with" row both come from it, so adding React Router is one entry there
+  plus its details in `FrameworksPage.tsx`.
+- Until a framework's guide exists, its name on the landing page and in F0's first table links
+  to its heading under "Run an example" on F0. When a guide ships, point both at the guide and
+  add it to F0's Next links.
+- The live demo is `docs/examples/frameworks/ExampleDashboard.tsx`. It imports
+  `examples/vite/shared` (catalog, sales, session, starter dashboard) and calls the sales
+  functions directly where an example would fetch from its server. `handlers.ts` and
+  `dashboard-store.ts` use Node's file system and can't run in the page. Reuse this component
+  as the first-screen demo of F1 to F4.
+- The playground's `tsconfig.json` and `vite.config.ts` make `zod` and `@tileloom/core` resolve
+  from the playground for files under `examples/`, which have no `node_modules` in the
+  workspace. Showing an example file with `?raw` needs none of that.
+- `examples/react-router` reached main while F0 was being pushed. The page links to it and says
+  it isn't in the table yet. On the next docs run, if its example is green in CI on main, add
+  it to `FRAMEWORKS` and to `DETAILS` in `FrameworksPage.tsx`, run its command block in a
+  scratch folder, and update the landing row. That comes before any other page.
+- No StackBlitz links yet. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
+  in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
+  confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
+  example boots.
 
 ### Core concepts
 
@@ -192,3 +217,8 @@ Do one of these in a run when it matters more than the next page.
   refusal with `ActionError`, a crash and a confirmation; an input bound to a filter, plus a
   walkthrough that adds a second form in the wizard) and `runAction` outside a dashboard. The
   README and Storybook's actions guide link to it.
+- 2026-12-11: Frameworks page (F0): the supported frameworks with the versions their examples
+  run on, read from the examples' `package.json` files at build time; the command that copies
+  and runs each example; the examples' shared dashboard running live on the page with a
+  manager/viewer switch; and what differs between the frameworks. The landing page has a "Works
+  with" row.
