@@ -38,6 +38,8 @@ with `.` or `_`. Every example keeps to this contract:
 6. It serves the shared dashboard and the `/api/stores/…` endpoints, and saves through
    `PUT /api/dashboard` or its framework's own server call, so `scripts/examples/smoke.mjs`
    passes.
+7. The root README's Works with table has a row for it. `pnpm check:readme --write` updates the
+   versions; a new example also needs an entry in `scripts/check-readme.mjs`.
 
 Two commands check this:
 

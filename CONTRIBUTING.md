@@ -29,7 +29,9 @@ pnpm size
 
 `pnpm check:readme` fails if the README's quickstart no longer matches
 `apps/playground/src/examples/quickstart.tsx`, which the typecheck compiles. Change the example,
-then run `pnpm check:readme --write` to copy it into the README.
+then run `pnpm check:readme --write` to copy it into the README. It also fails if the README's
+Works with table no longer shows the versions in the examples' `package.json` files; the same
+command rewrites the table.
 
 `pnpm check:examples` fails if an app under `examples/` breaks the contract in
 [examples/README.md](examples/README.md): for example, its `shared/` folder differs from

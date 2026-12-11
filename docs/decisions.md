@@ -1227,3 +1227,23 @@ Decided on 2026-12-11, while building `examples/react-router` on `react-router` 
      of reach holds as it does for Next.js: the action answers 200 with the 403 inside, and a
      replay that misses the action gets a 405, or a 400 from React Router's check of the
      `Origin` header on a page's action.
+
+## The README's Works with table and npm metadata
+
+144. The README's Works with table is generated, not typed. `scripts/check-readme.mjs` builds it
+     from each example's `package.json`: the exact versions in `dependencies` or
+     `devDependencies`, and `engines.node`. `pnpm check:readme`, which `pnpm verify` and CI run,
+     fails when the table differs, and `--write` rewrites it. The script has one entry per
+     example folder. It fails when a folder has no entry or an entry has no folder, when a
+     version isn't an exact pin, and when the section doesn't name every example folder. So a
+     new example can't be left out of the README and a version bump can't leave the table
+     behind. The check compares cells, and Prettier owns the column padding. The table on the
+     site is not checked against it.
+145. npm keywords carry no framework names. A keyword is frozen into each published version, so
+     it couldn't be withdrawn if an example went red (decision 92). `@tileloom/core` drops
+     `react`, `grid` and `widgets`, so a search for a React dashboard finds `@tileloom/react`.
+     No `embedded-analytics`, `bi` or `admin-dashboard` either: tileloom is not a BI tool
+     (decision 97). Each package also gets `homepage` and `bugs`.
+146. npm shows each package's own README, not the root one. The core and react READMEs say what
+     the package is and link to the root README's Works with and Stability sections, the docs
+     and Discussions, with absolute links because relative ones don't resolve on npm.

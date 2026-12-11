@@ -11,7 +11,8 @@ type and a data source, configure it, and drag it into place on a grid.
 Your app stays in charge of data and storage. You register the data sources and decide where
 dashboards are saved; tileloom never makes a network request or writes to storage itself.
 
-> **Status:** early and moving fast. The packages are on npm as
+> **Status:** 0.x and moving fast. A minor version can change the API;
+> [Stability](#stability) says what won't break and what 1.0 waits for. The packages are on npm as
 > [`@tileloom/core`](https://www.npmjs.com/package/@tileloom/core),
 > [`@tileloom/react`](https://www.npmjs.com/package/@tileloom/react) and
 > [`@tileloom/widgets`](https://www.npmjs.com/package/@tileloom/widgets), each published with
@@ -43,6 +44,45 @@ These are the design goals for 0.1.0. The [roadmap](ROADMAP.md) tracks which are
 
 Most apps install `@tileloom/react` (it re-exports `core`) and, optionally, `@tileloom/widgets`.
 The only peer dependencies are `react` and `react-dom` (18.2 or 19).
+
+## Works with
+
+tileloom is a set of React components, so it goes wherever React runs. Each setup below has a
+complete example app in this repository: the same dashboard, with a server, a signed-in user and
+a saved layout. A setup is listed only while CI builds its example against the packages from the
+same commit and drives it in a browser.
+
+<!-- works-with:start -->
+
+| Example app                                          | Tested with                                      | Needs Node.js  |
+| ---------------------------------------------------- | ------------------------------------------------ | -------------- |
+| [Vite single-page app](examples/vite)                | Vite 8.4.2, React 19.3.1                         | 22.18 or newer |
+| [Next.js App Router](examples/next)                  | Next.js 16.5.1, React 19.3.1                     | 22 or newer    |
+| [TanStack Start](examples/tanstack-start)            | TanStack Start 1.170.1, Vite 8.4.2, React 19.3.1 | 22.12 or newer |
+| [React Router framework mode](examples/react-router) | React Router 7.18.7, Vite 8.4.2, React 19.3.1    | 22.12 or newer |
+
+<!-- works-with:end -->
+
+The versions are the ones pinned in each example's `package.json`, and CI fails if this table
+falls behind them. The examples run on the React shown. React 18, from 18.2, is a supported peer
+dependency too, covered by the packages' server-rendering tests and not by an example.
+
+Copy an example and run it:
+
+```sh
+npx degit tebinraouf/tileloom/examples/vite my-dashboard
+cd my-dashboard
+npm install
+npm run dev
+```
+
+For another one, change `vite` to `next`, `tanstack-start` or `react-router`. The
+[Frameworks page](https://tebinraouf.github.io/tileloom/docs/frameworks) runs the example
+dashboard live and says how the examples differ.
+
+Using something else? tileloom depends on React and on no framework, but nothing outside this
+table is tested. If you get it running elsewhere, or can't,
+[tell us in Discussions](https://github.com/tebinraouf/tileloom/discussions).
 
 ## Built with
 
@@ -442,16 +482,8 @@ show each state.
 ## Documentation
 
 - [Website with live demos](https://tebinraouf.github.io/tileloom/)
-- [Example apps](examples/): `examples/vite` is a Vite single-page app with a small Node server,
-  `examples/next` is the same dashboard on the Next.js App Router,
-  `examples/tanstack-start` is the same dashboard on TanStack Start, and
-  `examples/react-router` is the same dashboard on React Router 7 in framework mode. Copy one
-  with `npx degit tebinraouf/tileloom/examples/vite my-dashboard`,
-  `npx degit tebinraouf/tileloom/examples/next my-dashboard`,
-  `npx degit tebinraouf/tileloom/examples/tanstack-start my-dashboard` or
-  `npx degit tebinraouf/tileloom/examples/react-router my-dashboard`. The
-  [Frameworks page](https://tebinraouf.github.io/tileloom/docs/frameworks) lists the versions
-  the examples are tested with and runs their dashboard live.
+- [Example apps](examples/) for the setups under [Works with](#works-with), each one a complete
+  app you can copy
 - [Storybook](https://tebinraouf.github.io/tileloom/storybook/)
 - [Roadmap](ROADMAP.md)
 - [Design decisions](docs/decisions.md)
@@ -459,10 +491,33 @@ show each state.
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 
-Found a bug or want a feature? [Open an issue](https://github.com/tebinraouf/tileloom/issues).
-For security problems, follow the [security policy](SECURITY.md) instead.
-
 An API reference will be added before 0.1.0, once the API is settled.
+
+## Getting help
+
+- Have a question, or not sure tileloom fits what you're building?
+  [Ask in GitHub Discussions](https://github.com/tebinraouf/tileloom/discussions).
+- Found a bug or want a feature?
+  [Open an issue](https://github.com/tebinraouf/tileloom/issues).
+- Found a security problem? Follow the [security policy](SECURITY.md) and don't open an issue.
+
+## Stability
+
+tileloom is 0.x, and its API can still change. What you can count on:
+
+- **A minor version can change the API.** When one does, the changelog says what changed and how
+  to move your code over. A range like `^0.9.0` only takes 0.9.x releases, so a minor version
+  reaches you when you ask for it.
+- **A saved dashboard always migrates forward.** JSON saved by an older version loads in every
+  newer one: `loadDashboard` and `<Dashboard>` upgrade it as they read it.
+- **Releases go out on Tuesdays and Fridays (UTC).** A fix for a security vulnerability in a
+  published version is released at once.
+
+1.0 comes when all three of these are true:
+
+1. All four example apps build and pass their browser test in CI.
+2. Every page in the [site plan](docs/site-plan.md) is live.
+3. Four weeks have passed with no breaking change to the public API or the dashboard JSON.
 
 ## Changelog
 

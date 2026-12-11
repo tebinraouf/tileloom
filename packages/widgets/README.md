@@ -118,3 +118,5 @@ import { bar } from '@tileloom/widgets/bar';
 - Colors and the screen-reader table work as in the line chart.
 
 `createBarWidget({ labels, locale })` works like `createKpiWidget`.
+
+Questions go to [GitHub Discussions](https://github.com/tebinraouf/tileloom/discussions).

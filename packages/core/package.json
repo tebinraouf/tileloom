@@ -1,7 +1,7 @@
 {
   "name": "@tileloom/core",
   "version": "0.9.0",
-  "description": "Framework-free core for tileloom: types, registries, schemas, migrations and context binding resolver.",
+  "description": "Framework-free core of tileloom, the embeddable dashboard builder for React: dashboard JSON schema, validation, migrations, data sources, actions and bindings.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -10,13 +10,20 @@
     "url": "git+https://github.com/tebinraouf/tileloom.git",
     "directory": "packages/core"
   },
+  "homepage": "https://tebinraouf.github.io/tileloom/",
+  "bugs": "https://github.com/tebinraouf/tileloom/issues",
   "keywords": [
+    "tileloom",
     "dashboard",
     "dashboard-builder",
-    "widgets",
-    "grid",
-    "react",
-    "embeddable"
+    "embeddable",
+    "headless",
+    "schema",
+    "validation",
+    "migrations",
+    "data-source",
+    "zod",
+    "typescript"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

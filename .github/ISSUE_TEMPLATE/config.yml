@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Question or idea
+    url: https://github.com/tebinraouf/tileloom/discussions/categories/q-a
+    about: Ask in Discussions. Issues are for bugs and feature requests.
   - name: Security vulnerability
     url: https://github.com/tebinraouf/tileloom/security/advisories/new
     about: Report security problems privately, not as an issue.

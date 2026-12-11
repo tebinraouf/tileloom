@@ -94,7 +94,7 @@ Adoption comes first (decisions 87 to 98):
       loaders and actions. Data sources call resource routes, the saved dashboard is loaded in
       a route loader and saved with the route's action through a fetcher (decisions 91 and 138
       to 143)
-- [ ] README: a "Works with" section naming the frameworks whose example is green, with the
+- [x] README: a "Works with" section naming the frameworks whose example is green, with the
       versions table and links to the examples; the stability policy and the 1.0 bar (decision
       94); a link to GitHub Discussions; and npm keywords and descriptions for the three
       packages (decisions 87, 97, 98)

@@ -1,7 +1,7 @@
 {
   "name": "@tileloom/widgets",
   "version": "0.9.0",
-  "description": "Optional built-in widgets for tileloom: KPI, line, bar, table and list.",
+  "description": "Optional built-in widgets for the tileloom dashboard builder: KPI card, line chart, bar chart, table and list.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -10,13 +10,24 @@
     "url": "git+https://github.com/tebinraouf/tileloom.git",
     "directory": "packages/widgets"
   },
+  "homepage": "https://tebinraouf.github.io/tileloom/",
+  "bugs": "https://github.com/tebinraouf/tileloom/issues",
   "keywords": [
+    "tileloom",
     "dashboard",
     "dashboard-builder",
+    "dashboard-widgets",
     "widgets",
-    "grid",
     "react",
-    "embeddable"
+    "embeddable",
+    "kpi",
+    "chart",
+    "line-chart",
+    "bar-chart",
+    "table",
+    "data-table",
+    "echarts",
+    "typescript"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
