@@ -16,6 +16,7 @@ import {
 import { FRAMEWORKS, REPO } from '../registry';
 import ExampleDashboard from '../examples/frameworks/ExampleDashboard';
 import nextPackage from '../../../../../examples/next/package.json';
+import routerPackage from '../../../../../examples/react-router/package.json';
 import startPackage from '../../../../../examples/tanstack-start/package.json';
 import vitePackage from '../../../../../examples/vite/package.json';
 import reactPackage from '../../../../../packages/react/package.json';
@@ -72,6 +73,20 @@ const DETAILS: Record<
     reads: 'Server routes',
     saves: 'A server function',
   },
+  'react-router': {
+    versions: `React Router ${routerPackage.dependencies['react-router']} (framework mode), Vite ${routerPackage.devDependencies.vite}, React ${routerPackage.dependencies.react}`,
+    node: node(routerPackage.engines.node),
+    address: <C>http://127.0.0.1:3000</C>,
+    loads: 'A route loader',
+    reads: 'Resource routes',
+    saves: 'The route’s action',
+    note: (
+      <>
+        The terminal prints React Router’s notes about flags for version 8 and a few lines saying
+        the <C>envFile</C> option is deprecated. Both are expected.
+      </>
+    ),
+  },
 };
 
 const run = (folder: string) => `npx degit tebinraouf/tileloom/examples/${folder} my-dashboard
@@ -107,7 +122,7 @@ export default function FrameworksPage() {
       slug="frameworks"
       lead={
         <p className="max-w-prose">
-          tileloom is a set of React components, so it goes wherever React runs. Three setups have a
+          tileloom is a set of React components, so it goes wherever React runs. Four setups have a
           complete example app in the repository: the same dashboard, with a server, a signed-in
           user and a saved layout. The command below copies one and starts it.
         </p>
@@ -116,8 +131,8 @@ export default function FrameworksPage() {
       <Code code={run('vite')} label="terminal" />
       <P>
         That is the Vite one. It needs Node.js {DETAILS.vite.node}. Open the address Vite prints.
-        For another framework, change <C>vite</C> in the first line to <C>next</C> or{' '}
-        <C>tanstack-start</C>.
+        For another framework, change <C>vite</C> in the first line to <C>next</C>,{' '}
+        <C>tanstack-start</C> or <C>react-router</C>.
       </P>
       <Table
         head={['Framework', 'Tested with', 'Needs Node.js', 'Example folder']}
@@ -132,14 +147,7 @@ export default function FrameworksPage() {
           </A>,
         ])}
       />
-      <P>
-        Your copy of an example installs the published tileloom from npm. React Router has an
-        example too, in{' '}
-        <A href={`${REPO}/tree/main/examples/react-router`}>
-          <C>examples/react-router</C>
-        </A>
-        . It is newer than this page and isn’t in the table yet.
-      </P>
+      <P>Your copy of an example installs the published tileloom from npm.</P>
 
       <H2 id="supported">What “tested” means here</H2>
       <P>
@@ -192,9 +200,10 @@ export default function FrameworksPage() {
       <P>
         Each command block copies one example into a new <C>my-dashboard</C> folder, installs it
         from npm and starts it. Nothing else is needed: there is no database and no sign-in to set
-        up. The Next.js and TanStack Start examples both use port 3000, so stop one before you start
-        the other. To try a second example, run its block from outside the first <C>my-dashboard</C>{' '}
-        folder and change <C>my-dashboard</C> to another name in the first two lines.
+        up. The Next.js, TanStack Start and React Router examples all use port 3000, so stop one
+        before you start another. To try a second example, run its block from outside the first{' '}
+        <C>my-dashboard</C> folder and change <C>my-dashboard</C> to another name in the first two
+        lines.
       </P>
       {FRAMEWORKS.map((framework) => {
         const details = DETAILS[framework.id];
@@ -251,7 +260,7 @@ export default function FrameworksPage() {
           ),
         ])}
       />
-      <P>In all three:</P>
+      <P>In all four:</P>
       <ul className={LIST}>
         <li>
           Data sources, actions and <C>onSave</C> are functions you write, and they run in the
@@ -266,8 +275,8 @@ export default function FrameworksPage() {
           are registered. The server checks each of those again on every request.
         </li>
         <li>
-          With Next.js and TanStack Start the page is rendered on the server first: you get the tile
-          frames showing Loading, and the data is fetched in the browser.
+          With Next.js, TanStack Start and React Router the page is rendered on the server first:
+          you get the tile frames showing Loading, and the data is fetched in the browser.
         </li>
       </ul>
 

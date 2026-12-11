@@ -106,7 +106,8 @@ with what CI tests. F5 needs no example. Say plainly when another kind of tool f
 With F0, also ship a "Works with" row on the landing page, near the top: the supported
 frameworks' names as text links to their guides, plus a link to F0. Names only, no logos.
 
-F0 shipped on 2026-12-11 with Vite, Next.js and TanStack Start. Notes for the guides that follow:
+F0 shipped on 2026-12-11 with Vite, Next.js and TanStack Start, and React Router was added the
+same day once its example was green. Notes for the guides that follow:
 
 - The list of supported frameworks is `FRAMEWORKS` in `docs/registry.ts`. The F0 tables and the
   landing page's "Works with" row both come from it, so adding React Router is one entry there
@@ -114,6 +115,9 @@ F0 shipped on 2026-12-11 with Vite, Next.js and TanStack Start. Notes for the gu
 - Until a framework's guide exists, its name on the landing page and in F0's first table links
   to its heading under "Run an example" on F0. When a guide ships, point both at the guide and
   add it to F0's Next links.
+- A fifth framework is one entry in `FRAMEWORKS`, one in `DETAILS`, and the counts and lists
+  written out in F0's prose: "Four setups", the folder names after the first command block, the
+  sentence about port 3000, "In all four" and the bullet about server rendering.
 - The live demo is `docs/examples/frameworks/ExampleDashboard.tsx`. It imports
   `examples/vite/shared` (catalog, sales, session, starter dashboard) and calls the sales
   functions directly where an example would fetch from its server. `handlers.ts` and
@@ -122,10 +126,6 @@ F0 shipped on 2026-12-11 with Vite, Next.js and TanStack Start. Notes for the gu
 - The playground's `tsconfig.json` and `vite.config.ts` make `zod` and `@tileloom/core` resolve
   from the playground for files under `examples/`, which have no `node_modules` in the
   workspace. Showing an example file with `?raw` needs none of that.
-- `examples/react-router` reached main while F0 was being pushed. The page links to it and says
-  it isn't in the table yet. On the next docs run, if its example is green in CI on main, add
-  it to `FRAMEWORKS` and to `DETAILS` in `FrameworksPage.tsx`, run its command block in a
-  scratch folder, and update the landing row. That comes before any other page.
 - No StackBlitz links yet. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
@@ -222,3 +222,6 @@ Do one of these in a run when it matters more than the next page.
   and runs each example; the examples' shared dashboard running live on the page with a
   manager/viewer switch; and what differs between the frameworks. The landing page has a "Works
   with" row.
+- 2026-12-11: React Router joined the Frameworks page and the landing page's "Works with" row,
+  after its example passed the smoke test on main and its command block ran from npm in a
+  scratch folder.

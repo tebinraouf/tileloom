@@ -65,6 +65,7 @@ export const FRAMEWORKS = [
   { id: 'vite', name: 'Vite', folder: 'vite' },
   { id: 'nextjs', name: 'Next.js', folder: 'next' },
   { id: 'tanstack-start', name: 'TanStack Start', folder: 'tanstack-start' },
+  { id: 'react-router', name: 'React Router', folder: 'react-router' },
 ] as const;
 
 /** Places outside the docs that the sidebar links to. */
