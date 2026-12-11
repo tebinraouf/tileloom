@@ -724,6 +724,8 @@ component, there were no example apps, and ten versions had gone out in one day.
     without the directive came to 14.16 kB when the designer tried it. Both are over the 14 kB
     budget, so the choice is the owner's and the roadmap lists it. Until then an app's own
     `'use client'` wrapper works on webpack as it did before.
+    On 2026-12-11 the owner chose to name the re-exports and raised the initial-load budget
+    from 14 kB to 14.5 kB for it, so a Next.js app on webpack needs no wrapper.
 
 ## Server rendering
 

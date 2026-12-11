@@ -49,7 +49,7 @@
   {
     "name": "@tileloom/react initial load (wizard excluded, unminified files)",
     "path": ["packages/react/dist/index.js", "packages/react/dist/chunk-*.js"],
-    "limit": "14 kB",
+    "limit": "14.5 kB",
     "rolldown": false
   },
   {

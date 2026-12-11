@@ -72,12 +72,12 @@ Adoption comes first (decisions 87 to 98):
 - [x] Start the `@tileloom/react` and `@tileloom/widgets` builds with `'use client'`, so
       `<Dashboard>` can be imported into a Next.js server component. Core's build stays without
       it. A test reads the built files and fails if the line is missing (decision 88)
-- [ ] Owner's choice: `@tileloom/react` can't be imported straight into a server component
-      when the bundler is webpack, because its entry re-exports core with `export *` (Next.js:
-      "unsupported to use "export \*" in a client boundary"). Naming the re-exports fixes it and
-      takes the initial load from 13.96 kB to about 14.23 kB, over the 14 kB budget. Either
-      raise that budget to 14.5 kB, or leave it and have the Next.js guide say to use Turbopack
-      or a `'use client'` wrapper (decision 99)
+- [ ] Let `@tileloom/react` be imported into a Next.js server component when the bundler is
+      webpack: name the re-exports of `@tileloom/core` and `@tileloom/core/actions` in the
+      entry instead of `export *`, which webpack rejects in a client boundary ("unsupported to
+      use "export \*" in a client boundary"). The owner chose this and raised the initial-load
+      budget to 14.5 kB for it (decision 99). A test fails if the entry goes back to `export *`
+      or if a core export is missing from it
 - [x] Render a dashboard on the server without an error, a warning or a hydration mismatch, on
       React 18 and 19: tile frames and loading states from the server, data in the browser. A
       test renders `<Dashboard>` with `renderToString` and hydrates it (decision 89)
