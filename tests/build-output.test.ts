@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -43,6 +43,31 @@ function entryFiles(pkg: string): string[] {
     .map((path) => `packages/${pkg}/${path.replace(/^\.\//, '')}`);
 }
 
+/**
+ * Every .js and .cjs file in a package's dist, chunks and subfolders included. Before a build, the
+ * entries from the exports map stand in, so each one fails with the "not built" message.
+ */
+function builtFiles(pkg: string): string[] {
+  const dist = fileURLToPath(new URL(`packages/${pkg}/dist/`, root));
+  return existsSync(dist)
+    ? readdirSync(dist, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && /\.c?js$/.test(entry.name))
+        .map((entry) => relative(fileURLToPath(root), join(entry.parentPath, entry.name)))
+    : entryFiles(pkg);
+}
+
+/** A package in a temp directory for the build scripts to run in. The caller removes it. */
+function fixture(pkg: object, files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'tileloom-build-script-'));
+  mkdirSync(join(dir, 'dist'));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), content);
+  }
+  return dir;
+}
+
 describe.each([
   { pkg: 'react', count: 2 },
   { pkg: 'widgets', count: 12 },
@@ -64,14 +89,7 @@ describe.each([
 });
 
 describe("@tileloom/core is built without 'use client'", () => {
-  // Every .js and .cjs file in dist, chunks included. Before a build, the entries from the
-  // exports map stand in, so each one fails with the "not built" message.
-  const dist = new URL('packages/core/dist/', root);
-  const files = existsSync(dist)
-    ? readdirSync(dist)
-        .filter((name) => /\.c?js$/.test(name))
-        .map((name) => `packages/core/dist/${name}`)
-    : entryFiles('core');
+  const files = builtFiles('core');
 
   it('finds the built files', () => {
     expect(files.length).toBeGreaterThanOrEqual(entryFiles('core').length);
@@ -130,14 +148,6 @@ describe('scripts/add-use-client.mjs', () => {
   const script = fileURLToPath(new URL('scripts/add-use-client.mjs', root));
   const run = (cwd: string) => execFileSync(process.execPath, [script], { cwd, stdio: 'pipe' });
 
-  function fixture(pkg: object, files: Record<string, string>): string {
-    const dir = mkdtempSync(join(tmpdir(), 'tileloom-use-client-'));
-    mkdirSync(join(dir, 'dist'));
-    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
-    for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
-    return dir;
-  }
-
   const pkg = {
     name: 'fixture',
     exports: {
@@ -184,6 +194,159 @@ describe('scripts/add-use-client.mjs', () => {
     const dir = fixture(pkg, {});
     try {
       expect(() => run(dir)).toThrow(message);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+});
+
+// tsup with treeshake on ends each file with two identical comments, Rollup's and its own.
+// scripts/dedupe-source-map-comment.mjs removes the extra one after tsup (decision 153).
+describe.each(['core', 'react', 'widgets'])(
+  '@tileloom/%s ends each built file with one sourceMappingURL comment',
+  (pkg) => {
+    const files = builtFiles(pkg);
+
+    it('finds the built files', () => {
+      expect(files.length).toBeGreaterThanOrEqual(entryFiles(pkg).length);
+    });
+
+    it.each(files)('%s', (file) => {
+      const source = read(file);
+      const name = basename(file);
+      const count = source.match(/^\/\/# sourceMappingURL=/gm)?.length ?? 0;
+      expect(
+        count,
+        `${file} has ${count} sourceMappingURL comments; it must have exactly one. ` +
+          (count === 0
+            ? 'Check "sourcemap: true" in the package\'s tsup.config.ts.'
+            : "tsup with treeshake writes two (Rollup's and its own), and " +
+              'scripts/dedupe-source-map-comment.mjs removes the extra after tsup. Check that ' +
+              'this package\'s "build" script runs it (decision 153).'),
+      ).toBe(1);
+
+      const lastLine = source.trimEnd().split(/\r?\n/).at(-1);
+      expect(
+        lastLine,
+        `${file} must end with //# sourceMappingURL=${name}.map, and ends with "${lastLine}". ` +
+          'Nothing may be written after the comment; a build step that adds code must put it above.',
+      ).toBe(`//# sourceMappingURL=${name}.map`);
+
+      expect(
+        existsSync(new URL(`${file}.map`, root)),
+        `${file} points at ${name}.map, which isn't in dist. ` +
+          'Check "sourcemap: true" in tsup.config.ts.',
+      ).toBe(true);
+    });
+  },
+);
+
+describe('scripts/dedupe-source-map-comment.mjs', () => {
+  const script = (name: string) => fileURLToPath(new URL(`scripts/${name}.mjs`, root));
+  const run = (cwd: string, name = 'dedupe-source-map-comment') =>
+    execFileSync(process.execPath, [script(name)], { cwd, stdio: 'pipe' });
+  const pkg = { name: 'fixture', exports: { '.': { import: { default: './dist/index.js' } } } };
+  const twice = (name: string) =>
+    `//# sourceMappingURL=${name}.map\n//# sourceMappingURL=${name}.map`;
+
+  it('keeps the last of the identical comments in every JavaScript file, and changes nothing else', () => {
+    const untouched = {
+      'dist/one.cjs': "'use strict';\n//# sourceMappingURL=one.cjs.map",
+      'dist/index.js.map': JSON.stringify({ version: 3, sources: ['a.ts'], mappings: 'AAAA' }),
+      'dist/index.d.ts': `export {};\n${twice('index.d.ts')}`,
+      'dist/styles.css': `.a{}\n${twice('styles.css')}`,
+    };
+    const dir = fixture(pkg, {
+      'dist/index.js': `export * from './chunk-A.js';\n${twice('index.js')}`,
+      'dist/chunk-A.js': `export const a = 1;\n${twice('chunk-A.js')}\n`,
+      'dist/index.mjs': `export {};\n${twice('index.mjs')}`,
+      'dist/lazy/chunk-B.js': `export const b = 2;\r\n${twice('chunk-B.js').replace('\n', '\r\n')}\r\n`,
+      // A directory with a file's name is skipped, not read.
+      'dist/folder.js/notes.txt': twice('notes.txt'),
+      ...untouched,
+    });
+    try {
+      expect(run(dir).toString()).toContain(
+        'removed a duplicate sourceMappingURL comment from 4 files',
+      );
+      expect(run(dir).toString()).toContain('found no duplicates');
+      expect(readFileSync(join(dir, 'dist/index.js'), 'utf8')).toBe(
+        "export * from './chunk-A.js';\n//# sourceMappingURL=index.js.map",
+      );
+      expect(readFileSync(join(dir, 'dist/chunk-A.js'), 'utf8')).toBe(
+        'export const a = 1;\n//# sourceMappingURL=chunk-A.js.map\n',
+      );
+      expect(readFileSync(join(dir, 'dist/index.mjs'), 'utf8')).toBe(
+        'export {};\n//# sourceMappingURL=index.mjs.map',
+      );
+      expect(readFileSync(join(dir, 'dist/lazy/chunk-B.js'), 'utf8')).toBe(
+        'export const b = 2;\r\n//# sourceMappingURL=chunk-B.js.map\r\n',
+      );
+      for (const [name, content] of Object.entries(untouched)) {
+        expect(readFileSync(join(dir, name), 'utf8'), name).toBe(content);
+      }
+
+      run(dir, 'add-use-client');
+      expect(readFileSync(join(dir, 'dist/index.js'), 'utf8')).toBe(
+        "'use client';\nexport * from './chunk-A.js';\n//# sourceMappingURL=index.js.map",
+      );
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('removes only the comments that end the file, not a line like them inside a string', () => {
+    const string = 'export const text = `\n//# sourceMappingURL=index.js.map\n`;\n';
+    const files = {
+      'dist/index.js': `${string}${twice('index.js')}`,
+      'dist/one.js': `${string}//# sourceMappingURL=one.js.map\n`,
+      'dist/other.js': `export const text = \`\n//# sourceMappingURL=a.map\n\`;\n${twice('other.js')}`,
+    };
+    const dir = fixture(pkg, files);
+    try {
+      expect(run(dir).toString()).toContain(
+        'removed a duplicate sourceMappingURL comment from 2 files',
+      );
+      expect(readFileSync(join(dir, 'dist/index.js'), 'utf8')).toBe(
+        `${string}//# sourceMappingURL=index.js.map`,
+      );
+      expect(readFileSync(join(dir, 'dist/one.js'), 'utf8')).toBe(files['dist/one.js']);
+      expect(readFileSync(join(dir, 'dist/other.js'), 'utf8')).toBe(
+        'export const text = `\n//# sourceMappingURL=a.map\n`;\n//# sourceMappingURL=other.js.map',
+      );
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it('fails when the comments name different files, and writes nothing', () => {
+    const files = {
+      'dist/a.js': `export const a = 1;\n${twice('a.js')}`,
+      'dist/index.js': 'export {};\n//# sourceMappingURL=a.map\n//# sourceMappingURL=b.map',
+    };
+    const dir = fixture(pkg, files);
+    try {
+      expect(() => run(dir)).toThrow(
+        'fixture: dist/index.js has sourceMappingURL comments that name different files (a.map, b.map)',
+      );
+      for (const [name, content] of Object.entries(files)) {
+        expect(readFileSync(join(dir, name), 'utf8'), name).toBe(content);
+      }
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  it.each([
+    { name: 'dist is empty', keepDist: true },
+    { name: 'there is no dist', keepDist: false },
+  ])('fails when $name', ({ keepDist }) => {
+    const dir = fixture(pkg, {});
+    if (!keepDist) rmSync(join(dir, 'dist'), { recursive: true });
+    try {
+      expect(() => run(dir)).toThrow(
+        'fixture: no built files in dist. Run tsup before this script.',
+      );
     } finally {
       rmSync(dir, { recursive: true });
     }

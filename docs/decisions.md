@@ -1408,3 +1408,40 @@ Decided on 2026-12-11, for the second step of decision 89.
 - The smoke test is to know which examples prefetch by name, a set passed from `test.mjs`,
   and not detect it from the HTML. Otherwise a broken prefetch would pass as "an example that
   doesn't prefetch".
+
+153. Every built `.js` and `.cjs` file ends with one `//# sourceMappingURL` comment. All 35 of
+     them, entries and chunks in core, react and widgets, used to end with two identical ones.
+     The cause is tsup 9.0.0 with `treeshake: true`: its tree-shaking plugin bundles each chunk
+     again with Rollup, Rollup ends the code with the comment, and tsup then adds its own.
+     `scripts/add-use-client.mjs` was not the cause: core never runs it and had the duplicate
+     in all 8 files. Nothing broke, since both lines named the same map, but a tool that
+     rewrites or strips the comment may handle only one of them.
+     `scripts/dedupe-source-map-comment.mjs` runs right after tsup in each package's `build`
+     and keeps the last comment, which is tsup's, so a file ends as it would without
+     `treeshake`. It reads only the comment lines that end a file, so a line that looks like
+     the comment inside a string is left alone, and it stops without writing if two of the
+     ending comments name different maps. The `.map` files are not touched. The script reads
+     `.js`, `.cjs` and `.mjs` files in `dist/` and its subfolders. `tests/build-output.test.ts`
+     reads every `.js` and `.cjs` there, since no package builds an `.mjs`, and fails unless
+     the file has one comment, on its last line, naming a map that exists. The test counts
+     comment lines in the whole file, not only the ones that end it. A built file with such a
+     line inside a string would fail the test although the script is right to leave it. That
+     is on purpose: a tool that looks for the comment with a pattern could take the string for
+     it, so the line has to go from the source, and the test stays a plain count that doesn't
+     repeat the script's parsing. No built file has such a line today. When a tsup build
+     writes one comment the script prints that it found no duplicates, and it can then be
+     deleted. `tsup --watch` still writes two; that output is not published. Rejected:
+
+- Fixing it in `add-use-client.mjs`. It only touches react's and widgets' entry files, and core
+  must never run a script that adds `'use client'` (decision 88).
+- `treeshake: false`. It changes the emitted code and its size under tight budgets, and
+  reopens decision 99.
+- A `renderChunk` plugin in `tsup.config.ts`. User plugins run before the tree-shaking plugin,
+  when Rollup's comment doesn't exist yet.
+- A `buildEnd` plugin that rewrites the written files. It would cover `--watch`, but needs the
+  same code in three configs, and the repo's pattern for a step after the build is a script
+  with a fixture test.
+- `pnpm patch` on tsup to pass `sourcemap: 'hidden'` to Rollup. It fixes the cause, but it is
+  a patched dependency to check again on every tsup upgrade.
+- Upgrading tsup: 9.0.0 is the newest version.
+- `sourcemap: false` or inline maps, which change what is published.

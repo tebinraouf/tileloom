@@ -79,7 +79,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && node ../../scripts/dedupe-source-map-comment.mjs",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "check:package": "publint --strict && attw --pack . --profile node16"

@@ -124,9 +124,11 @@ skips this list:
       (decision 114)
 - [ ] Rewrite the examples on the new API, keeping a before-and-after in the docs (decision 122)
 
-- [ ] The built `packages/react/dist/index.cjs` ends with two identical `//# sourceMappingURL`
-      lines. Find which build step adds the second (likely `scripts/add-use-client.mjs`), make
-      it add none, and extend `tests/build-output.test.ts` to fail on a duplicate in any entry
+- [x] Every built `.js` and `.cjs` file in the three packages ended with two identical
+      `//# sourceMappingURL` lines, written by tsup's `treeshake` step and by tsup itself (not
+      by `scripts/add-use-client.mjs`). `scripts/dedupe-source-map-comment.mjs` now removes the
+      extra one after tsup, and `tests/build-output.test.ts` fails on a duplicate in any built
+      file (decision 153)
 
 - [x] Property-based tests with fast-check for core: dashboard validation and migrations,
       layout placement, context bindings (OpenSSF Scorecard counts these as fuzzing)
@@ -214,6 +216,17 @@ skips this list:
       fetches again, so pressing it with Enter or Space drops focus to the page's `<body>`. Use
       `aria-disabled` and ignore the press instead, or put focus back when the fetch ends. Found
       while reviewing fetching data on the server; it predates that change.
+- [ ] Two builds of the same commit can differ. `packages/widgets/dist/kpi.d.ts` and
+      `kpi.d.cts` list one union's properties in a different order from one `pnpm build` to the
+      next, so the packed tarball is not the same bytes each time. Find where tsup's
+      declaration build gets its order and pin it. Found while reviewing the source map comment
+      fix.
+- [ ] Harden `scripts/dedupe-source-map-comment.mjs` against input the build doesn't produce
+      today: walk back from the end of the file line by line instead of using one regex (which
+      is slow on a file with thousands of comment-like lines and treats U+2028 as a line
+      break), trim a comment's file name before comparing it, don't follow a symlinked folder
+      out of `dist`, and treat two comments with a blank line between them as duplicates. Found
+      in the same review; none of it changes today's built files.
 
 - [ ] Make the default focus ring easier to see on a light page. With no theme tokens set, the
       ring on the Edit button, a tile's move handle and the filter inputs is the text colour at
