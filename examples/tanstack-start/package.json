@@ -12,11 +12,12 @@
     "start": "srvx serve --prod --entry dist/server/server.js --static ../client --host 127.0.0.1"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",
-    "@tileloom/core": ">=0.9.0 <1",
-    "@tileloom/react": ">=0.9.0 <1",
-    "@tileloom/widgets": ">=0.9.0 <1",
+    "@tileloom/core": ">=0.10.0 <1",
+    "@tileloom/react": ">=0.10.0 <1",
+    "@tileloom/widgets": ">=0.10.0 <1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "srvx": "1.0.9",

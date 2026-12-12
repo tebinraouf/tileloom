@@ -21,8 +21,12 @@ const LAST = dayIndex(LAST_DAY);
 const BASE = [22, 14, 9, 16, 12, 7];
 
 // Sales logged with the form tile, added to the last day. They live in memory and are gone when
-// the server restarts. The key is `store:product`, so there are 12 entries at most.
-const logged = new Map<string, number>();
+// the server restarts. The key is `store:product`, so there are 12 entries at most. The map is
+// kept on `globalThis` because a framework may load this file more than once in one process:
+// Next.js gives a page and its route handlers a copy each, and the page would miss a sale that
+// a route logged. A real app's database doesn't have this problem.
+const memory = globalThis as { tileloomExampleSales?: Map<string, number> };
+const logged = (memory.tileloomExampleSales ??= new Map<string, number>());
 
 function unitsSold(store: number, day: number, product: number): number {
   const weekend = [0, 6].includes(new Date(START + day * DAY).getUTCDay());

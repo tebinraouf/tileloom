@@ -12,9 +12,10 @@
     "start": "next start --hostname 127.0.0.1"
   },
   "dependencies": {
-    "@tileloom/core": ">=0.9.0 <1",
-    "@tileloom/react": ">=0.9.0 <1",
-    "@tileloom/widgets": ">=0.9.0 <1",
+    "@tanstack/react-query": "5.108.7",
+    "@tileloom/core": ">=0.10.0 <1",
+    "@tileloom/react": ">=0.10.0 <1",
+    "@tileloom/widgets": ">=0.10.0 <1",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
