@@ -8,9 +8,11 @@ Files: `apps/playground/src/docs/examples/actions/inputs.tsx` and `Step4.tsx` (n
 the limits bullet), `registry.ts` (keywords).
 
 ## Done
+
 - First draft builds, typechecks and lints.
 
 ## To do
+
 - Check every claim in the section in the browser (stepper stops at 20, Required + red outline,
   edit mode disables, wizard uses the map).
 - Scratch project with packed tarballs.

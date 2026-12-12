@@ -179,8 +179,12 @@ do".
 Forms and actions was written out of order because actions (0.6.0) and the form tile (0.7.0)
 shipped with no page on the site. Its three demos share one in-memory order list, so an order
 placed in one demo shows in another only after that demo reloads its tiles. Update the page's
-"What actions don't do" list when the roadmap's host-supplied input components, row actions or
-optimistic updates ship.
+"What actions don't do" list when the roadmap's row actions or optimistic updates ship. Host
+input components (0.10.0) have their own section, "Use your own inputs", with a fourth demo
+whose components are in `docs/examples/actions/inputs.tsx`. Its steps submit with Enter, not a
+click, because of the roadmap item about the submit button ignoring a click while a field
+message is showing; change the step back to a click when that is fixed. Update the section when
+the built-in input learns to use a field's format, or `InputProps` gets a top-level `kind`.
 
 ### Reference
 
@@ -242,3 +246,6 @@ Do one of these in a run when it matters more than the next page.
   saving to localStorage) with a dev proxy for a real API, the example's browser files shown
   from the files CI tests, and troubleshooting checked in a scratch project. The landing page
   and the Frameworks page link Vite to it.
+- 2026-12-12: Forms and actions covers `inputComponents` (0.10.0): a fourth demo with a stepper
+  and a date input from a file the reader writes, the keys and formats, and what a component has
+  to do. The page no longer says you can't use your own inputs.
