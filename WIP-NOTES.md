@@ -9,11 +9,38 @@ with `@tileloom/core/queries`.
 
 - [x] Design spec (below), 2026-12-12
 - [x] Engineer round 1 finished 2026-12-12 (deviations: aria-busy is asserted on the element inside the tile, test.mjs runs main() only when executed directly, extra unit test tests/examples-install.test.ts)
-- [ ] Review round 1 (rounds used so far: 0 of 3)
+- [x] Review round 1, 2026-12-12: CHANGES REQUIRED (rounds used so far: 1 of 3)
+- [ ] Engineer round 2
+- [ ] Review round 2
 
 ## Reviewer's open findings
 
-None yet.
+Round 1 (security review otherwise clean; `pnpm verify` and `pnpm test:examples` passed for the
+reviewer):
+
+1. BLOCKING. `examples/tanstack-start/src/dashboard.functions.ts` (`loadPage`) and
+   `examples/tanstack-start/README.md` (the Cache-Control bullet). `loadPage` is a GET server
+   function that now returns the user's numbers, and `GET /_serverFn/<id>` answers with no
+   `Cache-Control`. The page has `private, no-store`, the server function's response doesn't,
+   and its address is the same for every user. Fix: in the handler, before `currentUser()`,
+   call `setResponseHeader('Cache-Control', 'private, no-store')` from
+   `@tanstack/react-start/server` (the reviewer tried it: builds, and both `/` and
+   `/_serverFn/<id>` then send the header). Reword the README bullet and decision 185 to say the
+   loader's response is covered too. Optional: a smoke assertion on the header.
+2. Nit. `scripts/examples/test.mjs` line 277: `process.argv[1] === fileURLToPath(import.meta.url)`
+   is false through a symlinked path, so the script prints nothing and exits 0. Compare against
+   `realpathSync(process.argv[1])`, or move `secondCopy` and `PREFETCHING` to a module with no
+   side effects.
+3. Nit. `examples/*/server/data-sources.ts` line 11: the server's `z.looseObject({ storeId })` is
+   looser than the client's schema (e.g. `limit: "3"` is prefetched on the server but rejected by
+   the browser's data source). Say so in the comment or match the client's strictness.
+4. Nit. `examples/next/README.md` line 95: "passes both" is now three things (user, dashboard,
+   data).
+5. Nit. Unwrapped prose lines: `examples/next/README.md` lines 5 and 133,
+   `examples/tanstack-start/README.md` line 147, `docs/decisions.md` lines 1695 and 1732.
+6. Nit. `examples/next/client/dashboard.tsx` lines 33-39: `hydrate` keeps the server's
+   `dataUpdatedAt`, so a browser clock more than 60 s ahead of the server refetches at
+   hydration. Half a sentence in the README's `staleTime` bullet at most.
 
 ---
 
