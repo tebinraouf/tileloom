@@ -18,6 +18,9 @@ import Step2 from '../examples/actions/Step2';
 import step2Source from '../examples/actions/Step2.tsx?raw';
 import Step3 from '../examples/actions/Step3';
 import step3Source from '../examples/actions/Step3.tsx?raw';
+import Step4 from '../examples/actions/Step4';
+import step4Source from '../examples/actions/Step4.tsx?raw';
+import inputsSource from '../examples/actions/inputs.tsx?raw';
 import ordersSource from '../examples/actions/orders.ts?raw';
 import runOutsideSource from '../examples/actions/place-order.ts?raw';
 import withFetchSource from '../examples/actions/create-order.ts?raw';
@@ -184,7 +187,18 @@ export default function ActionsPage() {
             </>,
           ],
           [
-            'an array, a nested object, a date',
+            <>
+              <C>z.iso.date()</C>, <C>z.email()</C>, <C>z.url()</C>
+            </>,
+            <>
+              a text field; the format is checked on submit, with Zod’s message, such as “Invalid
+              ISO date”. <A href="#own-inputs">Your own input</A> can replace the field
+            </>,
+          ],
+          [
+            <>
+              an array, a nested object, a <C>z.date()</C>
+            </>,
             <>
               no control; the action has to work without it, or get it from{' '}
               <A href="#bound-inputs">a binding</A>
@@ -364,6 +378,173 @@ export default function ActionsPage() {
         </li>
       </ul>
 
+      <H2 id="own-inputs">Use your own inputs</H2>
+      <P>
+        The form’s controls are plain <C>&lt;input&gt;</C> and <C>&lt;select&gt;</C> elements. To
+        draw them with your app’s inputs, pass <C>inputComponents</C> to <C>&lt;Dashboard&gt;</C>: a
+        map from a field type, or from a format named in the schema, to a component. In this form
+        Quantity is a stepper and Deliver on is a date input, and both come from a file you write.
+        Product has no entry in the map, so it keeps tileloom’s select.
+      </P>
+      <Demo label="Live demo: a form drawn with your own inputs">
+        <Step4 />
+      </Demo>
+      <Steps>
+        <li>
+          <strong>Press + beside Quantity.</strong> The value goes from 1 to 2. Type 20 in the field
+          and + does nothing more: the component reads <C>field.max</C>, which comes from the
+          schema’s <C>.max(20)</C>.
+        </li>
+        <li>
+          <strong>Pick a product and press Create order with no date.</strong> “Required” appears
+          under Deliver on and focus moves into the date input. The message is tileloom’s, and so is
+          the label. The red ring is the component’s, drawn when <C>invalid</C> is true.
+        </li>
+        <li>
+          <strong>Type or pick a date and press Enter.</strong> Enter submits from your input as it
+          does from tileloom’s. The new row reads like “Mug, due 2027-01-31”: <C>run</C> gets the
+          date as a string in that form, whatever your component looks like.
+        </li>
+        <li>
+          <strong>Press Edit.</strong> The form is a preview and your components get <C>disabled</C>
+          . Then press <strong>Add widget</strong>, pick <strong>KPI</strong> and press Next twice:
+          Decimal places, one of the KPI’s own settings, is drawn with your stepper. Press Cancel in
+          the dialog and in the toolbar to go back.
+        </li>
+      </Steps>
+      <P>
+        This is the file with the two components. Each one gets the field, its <C>value</C> and{' '}
+        <C>onChange</C>, and draws the control only. Add it to the project from{' '}
+        <A href="#run-it">Run it in your own project</A>:
+      </P>
+      <Code code={inputsSource} label="src/inputs.tsx" />
+      <P>
+        And this is <C>App.tsx</C>. Replace the whole file with it. The parts about inputs are
+        marked 1 to 3: a date field in the schema, the map of components, and the prop. Next to the
+        first example it also gives Quantity a default, puts the date into the product name in{' '}
+        <C>run</C>, and allows editing.
+      </P>
+      <Code code={step4Source} label="src/App.tsx" />
+      <P>
+        A key of the map is a field type or a format. For each field tileloom uses the component for
+        its format if there is one, then the component for its type, then its own input.
+      </P>
+      <Table
+        head={['Key', 'Used for', 'value and onChange take']}
+        rows={[
+          [
+            <C>text</C>,
+            'string fields',
+            <>
+              a string, <C>''</C> when empty
+            </>,
+          ],
+          [
+            <C>number</C>,
+            'number fields',
+            <>
+              a number, or <C>null</C> when empty
+            </>,
+          ],
+          [
+            <C>boolean</C>,
+            'boolean fields',
+            <>
+              <C>true</C> or <C>false</C>
+            </>,
+          ],
+          [
+            <C>select</C>,
+            'enums and unions of literals',
+            <>
+              one of <C>field.choices</C>, or <C>null</C> for none
+            </>,
+          ],
+          [
+            <>
+              anything else, such as <C>date</C>
+            </>,
+            'fields whose schema names that format',
+            'what the field’s type takes',
+          ],
+        ]}
+      />
+      <P>
+        A format comes from the schema and from nowhere else. Saved dashboard JSON can’t choose a
+        component.
+      </P>
+      <ul className={LIST}>
+        <li>
+          Zod’s string formats name themselves: <C>z.iso.date()</C> is <C>date</C>,{' '}
+          <C>z.iso.datetime()</C> is <C>datetime</C>, <C>z.email()</C> is <C>email</C> and{' '}
+          <C>z.url()</C> is <C>url</C>.
+        </li>
+        <li>
+          <C>{".meta({ format: 'color' })"}</C> names one yourself, on a field of any type. The
+          component under <C>color</C> then gets what that type takes: a string for a{' '}
+          <C>z.string()</C>, a number for a <C>z.number()</C>.
+        </li>
+        <li>
+          Type the props with the field type the component is for, as in{' '}
+          <C>{"InputProps<'text'>"}</C>. That is what gives <C>value</C> and <C>onChange</C> their
+          types.
+        </li>
+        <li>
+          <C>field.label</C> is the label as the form shows it, so for a field with a default it
+          ends in “(optional)”. The stepper’s buttons are named “Increase Quantity (optional)”.
+        </li>
+      </ul>
+      <P>What a component has to do:</P>
+      <ul className={LIST}>
+        <li>
+          Spread <C>controlProps</C> on the one element that takes focus. It carries the <C>id</C>{' '}
+          and the ARIA attributes that tie the control to tileloom’s label, help text and error.
+          Without it the control has no accessible name.
+        </li>
+        <li>
+          Call <C>onBlur</C> when focus leaves the control. Fields are checked on blur and on
+          submit.
+        </li>
+        <li>
+          Honor <C>disabled</C> (edit mode) and <C>readOnly</C> (while a confirm question is open or
+          the action runs, and for a bound value).
+        </li>
+        <li>
+          <A href="#bound-inputs">A bound input</A> is shown as read-only text, whatever its type.
+          It is drawn by your <C>text</C> component if the map has one, and by tileloom’s input if
+          not. A <C>number</C> or format component is never used for it.
+        </li>
+        <li>
+          Don’t render a label, help text or an error message. tileloom renders those, as text.
+        </li>
+        <li>
+          Call <C>preventDefault()</C> on an Enter key press the control uses itself, such as one
+          that picks an option from a list. Otherwise Enter in an <C>&lt;input&gt;</C> submits the
+          form.
+        </li>
+        <li>
+          Define the components and the map outside your component, as <C>App.tsx</C> does. A
+          component created on every render remounts its input, and the one being typed in loses
+          focus.
+        </li>
+      </ul>
+      <P>
+        A component can’t get an invalid value past the form. Whatever it sends is checked like the
+        built-in input’s value: the field’s own checks, then <C>inputSchema</C>. A value of the
+        wrong type, such as the DOM event passed straight to <C>onChange</C>, is ignored, and the
+        console says so in development. If a component throws while rendering, that field shows
+        tileloom’s input and the rest of the form keeps yours.
+      </P>
+      <P>
+        The add-widget wizard draws its generated fields, such as a data source’s params and a
+        widget’s options, with the same map. The filter bar and tileloom’s own dialogs for filters
+        and dashboard settings keep the built-in inputs. Storybook has{' '}
+        <A href={`${BASE}storybook/?path=/story/dashboard-form-tile--host-inputs`}>
+          a form with five host inputs
+        </A>
+        , including a switch and a select with a popup list.
+      </P>
+
       <H2 id="outside-a-dashboard">Run an action from your own code</H2>
       <P>
         The form tile is built on one function, <C>runAction</C>, and you can call it yourself: from
@@ -440,8 +621,13 @@ export default function ActionsPage() {
           <A href="https://github.com/tebinraouf/tileloom/blob/main/ROADMAP.md">roadmap</A>.
         </li>
         <li>
-          You can’t swap in your own input components, and there is no date or file input. A form
-          asks for text, numbers, checkboxes and selects.
+          There is no built-in date picker and no file input. A form asks for text, numbers,
+          checkboxes and selects. A date is a text field unless you give it{' '}
+          <A href="#own-inputs">your own input</A>, and a file needs your own form and{' '}
+          <A href="#outside-a-dashboard">
+            <C>runAction</C>
+          </A>
+          .
         </li>
         <li>
           What <C>run</C> returns isn’t shown. After a success the tile says “Done” and resets.

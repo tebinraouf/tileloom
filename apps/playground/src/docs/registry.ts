@@ -56,7 +56,7 @@ export const DOCS: readonly DocEntry[] = [
     summary: 'Define an action, get a form tile, and have the tiles that show the data reload.',
     section: 'Guides',
     keywords:
-      'form tile formWidget defineAction ActionError runAction inputSchema invalidates confirm write mutate mutation create submit post button validation inputs $ctx $var wizard refetch',
+      'form tile formWidget defineAction ActionError runAction inputSchema invalidates confirm write mutate mutation create submit post button validation inputs $ctx $var wizard refetch inputComponents InputProps own custom input components design system date picker stepper format',
     component: lazy(() => import('./pages/ActionsPage')),
   },
 ];

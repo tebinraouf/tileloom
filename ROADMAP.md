@@ -231,6 +231,9 @@ skips this list:
       successful empty answer (found writing the Vite guide, 2026-12-12)
 - [ ] The KPI's small label under the value ("Last 7 days") is hard to read on a white page:
       about 3.8:1 contrast at 14px, under the 4.5:1 WCAG AA asks for
+- [ ] A form field's message ("Required") is hard to read on a dark page. With no theme tokens
+      set, the 12px red text has about 3.7:1 contrast on a dark background, under the 4.5:1
+      WCAG AA asks for. On a white page it passes (found reviewing the docs, 2026-12-12)
 - [ ] A line or bar chart prints an ECharts warning in the browser console of an app in dev
       mode (`Specified grid.containLabel but no use(LegacyGridContainLabel)`), which reads as
       if the developer set something up wrong
