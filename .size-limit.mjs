@@ -66,7 +66,7 @@ export default [
   // files behind import() ask for. Both lists come from scripts/react-load-files.mjs. The two
   // limits add up to the 14.5 kB of decision 99. The files are measured as built, and a chunk's
   // name is part of the files that import it, so the figures move by up to about 40 B when a name
-  // changes (decision 161).
+  // changes (decision 168).
   {
     name: '@tileloom/react initial load (a view-only dashboard without a form tile, unminified)',
     path: initial.map(inDist),

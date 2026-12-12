@@ -47,7 +47,7 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 12. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
     which TypeScript 7 doesn't ship. This affects our build only, not consumers.
 13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.mjs` (a
-    `.mjs` file since decision 161). Dependencies are not bundled into our output, so the host's
+    `.mjs` file since decision 168). Dependencies are not bundled into our output, so the host's
     bundler can dedupe them.
 
 - The workspace pins `@types/node` to the oldest supported Node line through a pnpm override.
@@ -1548,7 +1548,7 @@ Decided on 2026-12-12, while building decision 42.
 
 Decided on 2026-12-12.
 
-161. The `@tileloom/react initial load` entry counts what a view-only dashboard without a form
+168. The `@tileloom/react initial load` entry counts what a view-only dashboard without a form
      tile downloads: `index.js` and every file it reaches through static imports. Files behind
      `import()` are not followed. It used to sum `index.js` and every `chunk-*.js`, which
      included the 1,207 B chunk with `FieldInput` and the value helpers. Only the wizard, the

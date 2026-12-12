@@ -441,7 +441,7 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
   });
 
   // A `chunk-*` file that `index.js` imports statically is in the initial load. The others are
-  // counted by the shared lazy chunks entry (decision 161).
+  // counted by the shared lazy chunks entry (decision 168).
   // Code that only the wizard or only the form tile calls lives in their files (decision 158).
   it('keeps code with one caller out of the files every dashboard loads', () => {
     const shared = named('chunk-')
@@ -455,7 +455,7 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
 
   // If it shared a module with the other files, the bundler would move that module into a new
   // `chunk-*` file. If `index.js` imports that file statically, it is in the initial load.
-  // Otherwise the shared lazy chunks entry counts it (decision 161).
+  // Otherwise the shared lazy chunks entry counts it (decision 168).
   it('imports no other tileloom file', () => {
     const [chunk] = named('HostField-');
     const source = read(`${dist}/${chunk}`);
@@ -468,7 +468,7 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
 });
 
 // The size budgets for the react ES module build take their file lists from the built files
-// (decision 161). A variable, so TypeScript doesn't look for types the files don't have.
+// (decision 168). A variable, so TypeScript doesn't look for types the files don't have.
 const loadFilesScript = '../scripts/react-load-files.mjs';
 const { reactLoadFiles } = (await import(loadFilesScript)) as {
   reactLoadFiles: (distDir: string) => { initial: string[]; sharedLazy: string[] };
@@ -579,7 +579,7 @@ describe('scripts/react-load-files.mjs', () => {
     expect(() => load({ 'index.js': text, 'chunk-A.js': '' })).toThrow(
       "Can't tell what a view-only dashboard downloads: packages/react/dist/index.js mentions " +
         'chunk-A.js in a way that is neither a static import nor import(). Look at that line of ' +
-        'the built file, then teach scripts/react-load-files.mjs the new form (decision 161).',
+        'the built file, then teach scripts/react-load-files.mjs the new form (decision 168).',
     );
   });
 
@@ -599,7 +599,7 @@ describe('scripts/react-load-files.mjs', () => {
         "Can't tell what a view-only dashboard downloads: packages/react/dist/index.js imports " +
           `./${name}, which is not a .js file directly in dist, and the script follows nothing ` +
           'else. Look at that line of the built file, then teach scripts/react-load-files.mjs ' +
-          'this kind of file (decision 161).',
+          'this kind of file (decision 168).',
       );
     },
   );
@@ -667,7 +667,7 @@ describe('the size budgets of the @tileloom/react ES module build', () => {
       uncounted.map(
         (file) =>
           `${dist}/${file} is counted by no entry in .size-limit.mjs. Every file of the ES ` +
-          'module build needs a budget: give the new lazy file its own entry (decision 161).',
+          'module build needs a budget: give the new lazy file its own entry (decision 168).',
       ),
     ).toEqual([]);
   });

@@ -163,7 +163,7 @@ skips this list:
       form tile downloads: `index.js` and the files it imports statically, worked out from the
       built files, with a 13.25 kB limit. The chunk the wizard, the form tile and Edit filters
       share has its own 1.25 kB entry. The two limits add up to the 14.5 kB of decision 99
-      (decision 161)
+      (decision 168)
 - [ ] Host input components, test gaps found in review: the wizard test for a slow download
       doesn't fail if a field is swapped after it rendered (query the input again and check it
       is the same element and still has focus); no wizard test for a failed download; the

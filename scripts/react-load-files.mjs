@@ -1,5 +1,5 @@
 // Works out which files of @tileloom/react's ES module build a view-only dashboard downloads, for
-// the budgets in .size-limit.mjs (decision 161). The list is read from the built files because
+// the budgets in .size-limit.mjs (decision 168). The list is read from the built files because
 // chunk names contain a content hash. A reference this script can't classify stops the check: a
 // file dropped from the list without anyone noticing would go unmeasured.
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
@@ -51,7 +51,7 @@ export function reactLoadFiles(distDir) {
         `${cantTell}${file} imports ./${name}, which ` +
           (name.endsWith('.js') && !name.includes('/')
             ? 'isn\'t in dist. Run "pnpm build" again.'
-            : 'is not a .js file directly in dist, and the script follows nothing else. Look at that line of the built file, then teach scripts/react-load-files.mjs this kind of file (decision 161).'),
+            : 'is not a .js file directly in dist, and the script follows nothing else. Look at that line of the built file, then teach scripts/react-load-files.mjs this kind of file (decision 168).'),
       );
     }
     for (const name of names) {
@@ -59,7 +59,7 @@ export function reactLoadFiles(distDir) {
       const known = references.filter((found) => found.name === name);
       if (mentions(text, name) !== known.length) {
         throw new Error(
-          `${cantTell}${file} mentions ${name} in a way that is neither a static import nor import(). Look at that line of the built file, then teach scripts/react-load-files.mjs the new form (decision 161).`,
+          `${cantTell}${file} mentions ${name} in a way that is neither a static import nor import(). Look at that line of the built file, then teach scripts/react-load-files.mjs the new form (decision 168).`,
         );
       }
       if (known.some((found) => !found.dynamic)) initial.add(name);
