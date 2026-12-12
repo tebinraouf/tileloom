@@ -44,8 +44,10 @@ with `.` or `_`. Every example keeps to this contract:
 8. An example that fetches widget data on the server has `@tanstack/react-query` as a direct
    dependency, at an exact version inside the range `@tileloom/react` depends on, and is named
    in `PREFETCHING` in `scripts/examples/test.mjs`. The smoke test then requires the data in the
-   server's HTML and no request to `/api/` on the first load. No example may install a second
-   copy of `@tanstack/react-query` or `@tanstack/query-core`.
+   server's HTML, no request to `/api/` on the first load, and `private` or `no-store` in the
+   `Cache-Control` of the page and of every answer to a GET its scripts make. Any other
+   response that carries the user's data, such as a loader's, needs the header too. No example
+   may install a second copy of `@tanstack/react-query` or `@tanstack/query-core`.
 
 Two commands check this:
 

@@ -1692,21 +1692,25 @@ import of the file fails the build on `node:fs`, through `shared/dashboard-store
 
 184. `shared/sales.ts` keeps its map of logged sales on `globalThis`. Next.js gives a page and
      its route handlers a copy each of the module, in `next start` and in `next dev`. The
-     designer measured it before the change: after a sale posted to `/api/stores/harbor/sales`, the revenue route
-     answered 17,025.75 and the server-rendered page still said $16,993.75. With prefetching, a
-     reload after logging a sale would have lost the sale for a minute. TanStack Start builds
-     one server bundle and never had the problem. The file changes in all four examples,
-     because `shared/` is one folder copied four times (decision 101).
+     designer measured it before the change: after a sale posted to
+     `/api/stores/harbor/sales`, the revenue route answered 17,025.75 and the server-rendered
+     page still said $16,993.75. With prefetching, a reload after logging a sale would have
+     lost the sale for a minute. TanStack Start builds one server bundle and never had the
+     problem. The file changes in all four examples, because `shared/` is one folder copied
+     four times (decision 101).
 185. Next.js sends `dehydrate(queryClient)` as a prop and calls `hydrate`, as decision 152
-     planned. TanStack Start returns `{ queryKey, data }` pairs from `loadPage`
-     and calls `setQueryData`, because a server function's types refuse `DehydratedState`
-     (decision 152). The key is copied as `[...queryKey] as JsonValue[]`: `dashboardQueries`
-     already leaves out a key that JSON can't hold (decision 148). Both browsers' clients set
-     `staleTime: 60_000`, and both servers make a `QueryClient` per request. The Start route
-     also sets `Cache-Control: private, no-store` on the page, which now holds the user's
-     numbers. Start sent no such header; Next.js already sends `private, no-cache, no-store`
-     for a dynamic page.
-186. The smoke test has three new checks. The first two run only for the examples named in
+     planned. TanStack Start returns `{ queryKey, data }` pairs from `loadPage` and calls
+     `setQueryData`, because a server function's types refuse `DehydratedState` (decision 152).
+     The key is copied as `[...queryKey] as JsonValue[]`: `dashboardQueries` already leaves out
+     a key that JSON can't hold (decision 148). Both browsers' clients set `staleTime: 60_000`,
+     and both servers make a `QueryClient` per request. The Start example sets
+     `Cache-Control: private, no-store` in two places, because the user's numbers now leave
+     the server two ways: the route sets it on the page, and `loadPage` sets it with
+     `setResponseHeader` on its own response, `GET /_serverFn/<id>`, which the browser asks
+     for on a later navigation and whose address is the same for every user. Start sent no
+     such header on either; Next.js already sends `private, no-cache, no-store` for a dynamic
+     page.
+186. The smoke test has four new checks. The first three run only for the examples named in
      `PREFETCHING` in `scripts/examples/test.mjs`. The set is written there and not read from
      the page, so a prefetch that breaks fails the test.
 
@@ -1718,6 +1722,11 @@ import of the file fails the build on `node:fs`, through `shared/dashboard-store
   each pass, nor after the reload that follows a save. A missing `staleTime` fails here.
   `/_serverFn/` and other fetches aren't counted: a framework may make its own, and `/api/` is
   what every example shares.
+- In every pass, the page and every answer to a GET its scripts made (a `document`, `fetch` or
+  `xhr` response) must have `private` or `no-store` in its `Cache-Control`. The test never
+  navigates inside the page, so it doesn't see `loadPage`'s own response in the Start example:
+  the test knows no framework's addresses, and finding that one would take code written for
+  Start alone. That header was checked by hand with curl.
 - For all four examples, Revenue after the save's reload must equal Revenue after the sale.
   That is the check for decision 184.
 
@@ -1729,8 +1738,9 @@ is named must import it.
 187. After the install, `test.mjs` fails any example whose lockfile has `@tanstack/react-query`
      or `@tanstack/query-core` anywhere but the top level. With a second copy, the
      `QueryClient` the page makes comes from a different build of TanStack Query than the one
-     `<Dashboard>` uses, and the browser downloads both (decision 9). A prefetching example must also list `@tanstack/react-query` in its own
-     dependencies: the prototype built without it, on the copy `@tileloom/react` brings. The
-     pin is exact (5.108.7), like an example's other direct dependencies (decision 102). The
-     `@tileloom/*` range is `>=0.10.0 <1` in these two examples only; vite and react-router
-     use nothing newer than 0.9.0.
+     `<Dashboard>` uses, and the browser downloads both (decision 9). A prefetching example
+     must also list `@tanstack/react-query` in its own dependencies: the prototype built
+     without it, on the copy `@tileloom/react` brings. The pin is exact (5.108.7), like an
+     example's other direct dependencies (decision 102). The `@tileloom/*` range is
+     `>=0.10.0 <1` in these two examples only; vite and react-router use nothing newer than
+     0.9.0.

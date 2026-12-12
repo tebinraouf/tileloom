@@ -2,8 +2,9 @@
 
 A Next.js App Router app showing a tileloom dashboard the way a real app would use it: a server
 component loads the saved dashboard and the tiles' data, so the first response already shows the
-numbers; after that the tiles get their data from route handlers, and Save is a server action. The signed-in user decides what the page shows and may do. Everything in it is
-made up: a coffee-shop chain with two stores and three months of generated sales.
+numbers; after that the tiles get their data from route handlers, and Save is a server action.
+The signed-in user decides what the page shows and may do. Everything in it is made up: a
+coffee-shop chain with two stores and three months of generated sales.
 
 ## Run it
 
@@ -92,10 +93,10 @@ Shared by every example (`shared/`):
 - `dashboard-store.ts` reads and writes the saved dashboard, a JSON file.
 - `handlers.ts` is what each endpoint does: check the user, check the input, answer.
 
-`app/page.tsx` is a server component. It reads who is signed in and the saved dashboard, and
-passes both to `client/dashboard.tsx` as plain JSON. That file starts with `'use client'` and
-renders `<Dashboard>`. Data sources, actions and `onSave` are functions, and functions can't be
-passed from a server component, so they live on the client side.
+`app/page.tsx` is a server component. It reads who is signed in and the saved dashboard, fetches
+the tiles' data, and passes all three to `client/dashboard.tsx` as plain JSON. That file starts
+with `'use client'` and renders `<Dashboard>`. Data sources, actions and `onSave` are functions,
+and functions can't be passed from a server component, so they live on the client side.
 
 A data source is your code calling your API. Each one here fetches from a route handler under
 `app/api/stores/[storeId]/` and turns the server's answer into a scalar, a series or a table.
@@ -130,14 +131,15 @@ request, because a request doesn't have to come from the page.
 HTML with their data, and the browser makes no data request until something changes.
 
 - The server's data sources (`server/data-sources.ts`) don't call this app over HTTP. They call
-  the functions the route handlers call, with the user from the session, so the same checks run. They must
-  have the same ids and return the same results as `client/data-sources.ts`.
+  the functions the route handlers call, with the user from the session, so the same checks
+  run. They must have the same ids and return the same results as `client/data-sources.ts`.
 - The `context` given to `dashboardQueries` must equal the one given to `<Dashboard>`. If they
   differ the tile just loads in the browser.
 - The server makes a `QueryClient` per request. One shared between requests would show one
   user's data to the next.
 - The browser's client has `staleTime: 60_000`. Without it every tile fetches again as soon as
-  the page hydrates.
+  the page hydrates. `hydrate` keeps the time the server fetched at, so a browser whose clock is
+  more than a minute ahead of the server's fetches again anyway.
 - A query that fails on the server is left out: its tile says Loading in the HTML and the
   browser asks again. To log it, use `queryClient.fetchQuery(query).catch(console.error)` in
   place of `prefetchQuery`.

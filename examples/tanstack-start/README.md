@@ -100,8 +100,8 @@ Shared by every example (`shared/`):
 
 The `/` route's `loader` calls `loadPage`, a server function in `src/dashboard.functions.ts`. On
 the first request it runs on the server and the page arrives rendered, with the tiles' data in
-it. The loader's result is plain JSON; data
-sources, actions and `onSave` are functions, so they are defined in `client/`.
+it. The loader's result is plain JSON; data sources, actions and `onSave` are functions, so they
+are defined in `client/`.
 
 A data source is your code calling your API. Each one here fetches from a server route under
 `src/routes/api/stores/$storeId/` and turns the server's answer into a scalar, a series or a
@@ -144,8 +144,8 @@ with `setQueryData`. The pairs stand in for TanStack Query's `dehydrate()` and `
 server function's types refuse `dehydrate()`'s output, which has fields typed `unknown`.
 
 - The server's data sources (`server/data-sources.ts`) don't call this app over HTTP. They call
-  the functions the server routes call, with the user from the session, so the same checks run. They must
-  have the same ids and return the same results as `client/data-sources.ts`.
+  the functions the server routes call, with the user from the session, so the same checks
+  run. They must have the same ids and return the same results as `client/data-sources.ts`.
 - The `context` given to `dashboardQueries` must equal the one given to `<Dashboard>`. If they
   differ the tile just loads in the browser.
 - The server makes a `QueryClient` per request. One shared between requests would show one
@@ -159,7 +159,8 @@ server function's types refuse `dehydrate()`'s output, which has fields typed `u
   page hydrates; its numbers are in the HTML as a table for screen readers.
 - The page waits for the slowest query. To leave one out, filter the list by `dataSourceId`.
 - The page is sent with `Cache-Control: private, no-store` (`src/routes/index.tsx`), because its
-  HTML holds this user's numbers.
+  HTML holds this user's numbers. `loadPage` sets the same header itself, because on a later
+  navigation the browser gets the numbers from `/_serverFn/…`, an address every user shares.
 
 ## In your own app
 

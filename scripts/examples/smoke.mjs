@@ -163,18 +163,21 @@ async function noDataRequest(requests, open, from, when) {
 }
 
 /**
- * For an example that fetches widget data on the server: the page, and every answer to a request
- * its scripts made, says no shared cache may keep it. Each can hold this user's numbers. Scripts,
- * styles and images are the same for everyone and aren't looked at.
+ * For an example that fetches widget data on the server: the page, and every answer to a GET its
+ * scripts made, says no shared cache may keep it. Each can hold this user's numbers. Scripts,
+ * styles and images are the same for everyone and aren't looked at, nor is the answer to a POST,
+ * which a cache doesn't keep unless the answer asks it to.
  */
 function notForSharedCaches(responses) {
   for (const response of responses) {
-    if (!['document', 'fetch', 'xhr'].includes(response.request().resourceType())) continue;
+    const request = response.request();
+    if (request.method() !== 'GET') continue;
+    if (!['document', 'fetch', 'xhr'].includes(request.resourceType())) continue;
     const header = response.headers()['cache-control'] ?? '(none)';
     assert.match(
       header,
       /\b(no-store|private)\b/,
-      `${sent(response.request())} answered with Cache-Control: ${header}. ` +
+      `${sent(request)} answered with Cache-Control: ${header}. ` +
         "It can hold the user's data, so it needs `private` or `no-store`.",
     );
   }
@@ -734,7 +737,7 @@ const PASSES = [
  * - `screenshot` is where a picture of the page goes when a pass fails.
  * - `prefetches` says the example fetches widget data on the server. Every pass then requires
  *   the data in the server's HTML, no request to `/api/` while the page loads, and a
- *   `Cache-Control` of `private` or `no-store` on the page and on what its scripts fetched.
+ *   `Cache-Control` of `private` or `no-store` on the page and on what its scripts got.
  */
 export async function smoke({ start, log, dashboardFile, screenshot, prefetches = false }) {
   let browser;
