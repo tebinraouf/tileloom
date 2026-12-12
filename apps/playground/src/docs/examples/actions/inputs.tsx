@@ -17,6 +17,9 @@ const BOX: CSSProperties = {
 
 const RED = '2px solid #dc2626';
 
+// Dimmed in edit mode, where the form is a preview.
+const dim = (disabled: boolean): CSSProperties => ({ opacity: disabled ? 0.5 : 1 });
+
 /** For number fields: a field with a button on each side. */
 export function Stepper({
   field,
@@ -42,7 +45,7 @@ export function Stepper({
         aria-label={`Decrease ${field.label}`}
         disabled={locked}
         onClick={() => step(-1)}
-        style={BOX}
+        style={{ ...BOX, ...dim(disabled) }}
       >
         −
       </button>
@@ -60,14 +63,20 @@ export function Stepper({
           else if (!Number.isNaN(Number(text))) onChange(Number(text));
         }}
         onBlur={onBlur}
-        style={{ ...BOX, flex: 1, textAlign: 'center', outline: invalid ? RED : undefined }}
+        style={{
+          ...BOX,
+          ...dim(disabled),
+          flex: 1,
+          textAlign: 'center',
+          outline: invalid ? RED : undefined,
+        }}
       />
       <button
         type="button"
         aria-label={`Increase ${field.label}`}
         disabled={locked}
         onClick={() => step(1)}
-        style={BOX}
+        style={{ ...BOX, ...dim(disabled) }}
       >
         +
       </button>
@@ -94,7 +103,7 @@ export function DateInput({
       readOnly={readOnly}
       onChange={(event) => onChange(event.target.value)}
       onBlur={onBlur}
-      style={{ ...BOX, width: '100%', outline: invalid ? RED : undefined }}
+      style={{ ...BOX, ...dim(disabled), width: '100%', outline: invalid ? RED : undefined }}
     />
   );
 }

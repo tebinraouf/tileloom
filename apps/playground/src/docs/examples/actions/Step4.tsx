@@ -39,9 +39,9 @@ const starter: DashboardJson = {
   title: 'Orders',
   layout: {
     lg: [
-      { i: 'new-order', x: 0, y: 0, w: 4, h: 9 },
+      { i: 'new-order', x: 0, y: 0, w: 4, h: 8 },
       { i: 'count', x: 4, y: 0, w: 8, h: 2 },
-      { i: 'orders', x: 4, y: 2, w: 8, h: 7 },
+      { i: 'orders', x: 4, y: 2, w: 8, h: 6 },
     ],
   },
   widgets: [

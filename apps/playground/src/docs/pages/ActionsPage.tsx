@@ -391,19 +391,19 @@ export default function ActionsPage() {
       </Demo>
       <Steps>
         <li>
-          <strong>Press + beside Quantity.</strong> The value goes from 1 to 2. Hold Enter on the
-          button and it stops at 20: the component reads <C>field.max</C>, which comes from the
+          <strong>Press + beside Quantity.</strong> The value goes from 1 to 2. Type 20 in the field
+          and + does nothing more: the component reads <C>field.max</C>, which comes from the
           schema’s <C>.max(20)</C>.
         </li>
         <li>
-          <strong>Press Create order with no date.</strong> “Required” appears under Product and
-          Deliver on. The messages are tileloom’s, and so are the labels. The date input gets a red
-          outline, because the component draws one when <C>invalid</C> is true.
+          <strong>Pick a product and press Create order with no date.</strong> “Required” appears
+          under Deliver on and focus moves into the date input. The message is tileloom’s, and so is
+          the label. The red outline is the component’s, drawn when <C>invalid</C> is true.
         </li>
         <li>
-          <strong>Pick a product and a date, then press Create order.</strong> The new row reads
-          like “Mug, due 2027-01-31”. <C>run</C> got the date as a string in that form, whatever
-          your component looks like.
+          <strong>Type or pick a date and press Enter.</strong> Enter submits from your input as it
+          does from tileloom’s. The new row reads like “Mug, due 2027-01-31”: <C>run</C> gets the
+          date as a string in that form, whatever your component looks like.
         </li>
         <li>
           <strong>Press Edit.</strong> The form is a preview and your components get <C>disabled</C>
@@ -485,6 +485,10 @@ export default function ActionsPage() {
           Type the props with the field type the component is for, as in{' '}
           <C>{"InputProps<'text'>"}</C>. That is what gives <C>value</C> and <C>onChange</C> their
           types.
+        </li>
+        <li>
+          <C>field.label</C> is the label as the form shows it, so for a field with a default it
+          ends in “(optional)”. The stepper’s buttons are named “Increase Quantity (optional)”.
         </li>
       </ul>
       <P>What a component has to do:</P>
