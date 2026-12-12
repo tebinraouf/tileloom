@@ -93,7 +93,7 @@ Every framework guide (F1 to F4) has, in this order:
 | #   | Page                                   | Status | Reader's goal                                  | Running by the end                                                                                     |
 | --- | -------------------------------------- | ------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | F0  | Frameworks (`frameworks`)              | live   | See at a glance which frameworks tileloom fits | A table of supported frameworks with the versions CI tests, what each example shows, and their links   |
-| F4  | Vite (`vite`)                          | todo   | Put a dashboard in a single-page app           | `examples/vite` running against its small server, or tileloom added to a new `npm create vite` app     |
+| F4  | Vite (`vite`)                          | live   | Put a dashboard in a single-page app           | `examples/vite` running against its small server, or tileloom added to a new `npm create vite` app     |
 | F5  | Is tileloom for you? (`is-it-for-you`) | todo   | Decide in two minutes whether tileloom fits    | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo      |
 | F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app           | `examples/next` running, saving through a server action, or tileloom added to a new Next.js app        |
 | F2  | TanStack Start (`tanstack-start`)      | todo   | Put a dashboard in a TanStack Start app        | `examples/tanstack-start` running, with server functions, or tileloom added to a new Start app         |
@@ -126,7 +126,19 @@ same day once its example was green. Notes for the guides that follow:
 - The playground's `tsconfig.json` and `vite.config.ts` make `zod` and `@tileloom/core` resolve
   from the playground for files under `examples/`, which have no `node_modules` in the
   workspace. Showing an example file with `?raw` needs none of that.
-- No StackBlitz links yet. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
+- The Vite guide (F4) shipped on 2026-12-12 and is the model for F1 to F3. Its "Add tileloom to
+  a Vite app" files are in `docs/examples/vite` (a JSON file in `public/`, two data sources, the
+  dashboard, `App.tsx` in two steps, a `vite.config.ts` with a proxy). It shows the example's
+  browser files with `?raw` and links to the server files on GitHub. A framework's entry in
+  `FRAMEWORKS` has `guide`, the slug of its page: set it when the guide ships and the landing
+  page and F0 link there. `H3`, `LINK` and `EXAMPLE_DEMO_STYLE` are shared for the guides.
+- Things the Vite guide found that the other guides should check for their starter: whether the
+  starter's CSS centers text, how many requests StrictMode shows in development, and the size
+  of the first build.
+- Fetching tile data on the server (`dashboardQueries`, on main since 2026-12-11) isn't in a
+  release or in the examples yet. When it is, F1 to F3 show it, and F0's line "the data is
+  fetched in the browser" changes.
+- No StackBlitz links yet. Tried again for `examples/vite` on 2026-12-12 with the same result. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
   example boots.
@@ -225,3 +237,8 @@ Do one of these in a run when it matters more than the next page.
 - 2026-12-11: React Router joined the Frameworks page and the landing page's "Works with" row,
   after its example passed the smoke test on main and its command block ran from npm in a
   scratch folder.
+- 2026-12-12: Vite guide (F4): the example's dashboard live, the commands that run the example,
+  three steps that add a dashboard to a new Vite app (data from a request, then editing and
+  saving to localStorage) with a dev proxy for a real API, the example's browser files shown
+  from the files CI tests, and troubleshooting checked in a scratch project. The landing page
+  and the Frameworks page link Vite to it.

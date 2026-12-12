@@ -216,8 +216,8 @@ export function Landing() {
                 <span key={framework.id}>
                   <Link
                     to="/docs/$slug"
-                    params={{ slug: 'frameworks' }}
-                    hash={framework.id}
+                    params={{ slug: framework.guide ?? 'frameworks' }}
+                    hash={framework.guide ? undefined : framework.id}
                     className="font-medium text-stone-900 underline underline-offset-2 hover:text-amber-800 dark:text-stone-100 dark:hover:text-amber-300"
                   >
                     {framework.name}

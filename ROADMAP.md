@@ -187,6 +187,15 @@ skips this list:
       text, and the grid stops short of the Edit button's right edge. A dashboard should lay
       its own text out the same way whatever `text-align` the host page sets (found while
       following the docs' Try it now page in a fresh `npm create vite` project)
+- [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
+      kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
+      with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs
+      what is in that file, or make a KPI-only dashboard smaller (found writing the Vite guide,
+      2026-12-12)
+- [ ] `examples/vite` under `vite preview` says "This dashboard couldn't be loaded. version: A
+      dashboard must be a JSON object." where it should say its server isn't running.
+      `src/api.ts` takes the HTML that `vite preview` answers `/api/dashboard` with as a
+      successful empty answer (found writing the Vite guide, 2026-12-12)
 - [ ] The KPI's small label under the value ("Last 7 days") is hard to read on a white page:
       about 3.8:1 contrast at 14px, under the 4.5:1 WCAG AA asks for
 - [ ] A line or bar chart prints an ECharts warning in the browser console of an app in dev

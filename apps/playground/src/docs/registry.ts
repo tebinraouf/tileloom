@@ -33,6 +33,15 @@ export const DOCS: readonly DocEntry[] = [
     component: lazy(() => import('./pages/FrameworksPage')),
   },
   {
+    slug: 'vite',
+    title: 'Vite',
+    summary: 'Run the Vite example, then add a dashboard to a new Vite app: fetch data, save it.',
+    section: 'Frameworks',
+    keywords:
+      'spa single page app create vite react-ts proxy server.proxy cors public json fetch localStorage loadDashboard degit example stylesheet css chunk size strict mode',
+    component: lazy(() => import('./pages/VitePage')),
+  },
+  {
     slug: 'variables',
     title: 'Filters and variables',
     summary: 'Declare a variable, get a filter bar, and have every bound tile reload on a change.',
@@ -59,13 +68,14 @@ export const REPO = 'https://github.com/tebinraouf/tileloom';
 /**
  * The frameworks with an example app under examples/ that is green in CI, in the order the
  * site shows them. `id` is the heading on the Frameworks page that says how to run the example.
+ * `guide` is the slug of the framework's own page once it has one; links go there instead.
  * Add one here only when its example passes the smoke test on main.
  */
 export const FRAMEWORKS = [
-  { id: 'vite', name: 'Vite', folder: 'vite' },
-  { id: 'nextjs', name: 'Next.js', folder: 'next' },
-  { id: 'tanstack-start', name: 'TanStack Start', folder: 'tanstack-start' },
-  { id: 'react-router', name: 'React Router', folder: 'react-router' },
+  { id: 'vite', name: 'Vite', folder: 'vite', guide: 'vite' },
+  { id: 'nextjs', name: 'Next.js', folder: 'next', guide: undefined },
+  { id: 'tanstack-start', name: 'TanStack Start', folder: 'tanstack-start', guide: undefined },
+  { id: 'react-router', name: 'React Router', folder: 'react-router', guide: undefined },
 ] as const;
 
 /** Places outside the docs that the sidebar links to. */

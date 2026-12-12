@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import {
   A,
   C,
@@ -6,14 +7,17 @@ import {
   Demo,
   DocPage,
   H2,
+  H3,
   Next,
   NextDoc,
   NextLink,
   P,
   Steps,
   Table,
+  LINK,
 } from '../components';
 import { FRAMEWORKS, REPO } from '../registry';
+import { EXAMPLE_DEMO_STYLE } from '../examples/frameworks/demo-style';
 import ExampleDashboard from '../examples/frameworks/ExampleDashboard';
 import nextPackage from '../../../../../examples/next/package.json';
 import routerPackage from '../../../../../examples/react-router/package.json';
@@ -100,19 +104,6 @@ const INSTALL = `npm install @tileloom/react @tileloom/widgets zod`;
 
 const LIST = 'flex max-w-prose list-disc flex-col gap-2 pl-6';
 
-// The demo is plain HTML outside the dashboard, as it would be in a new app. These rules only
-// tidy its picker for this page; the dashboard itself is left alone.
-const DEMO_STYLE =
-  '[&>div]:flex [&>div]:flex-col [&>div]:gap-3 [&_label]:text-sm [&_label]:font-medium [&>div>p]:text-sm [&>div>p]:text-stone-600 dark:[&>div>p]:text-stone-400 [&>div>label>select]:ml-1 [&>div>label>select]:max-w-full [&>div>label>select]:rounded-md [&>div>label>select]:border [&>div>label>select]:border-stone-400 [&>div>label>select]:bg-transparent [&>div>label>select]:px-2 [&>div>label>select]:py-1';
-
-function H3({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <h3 id={id} className="mt-2 scroll-mt-20 text-lg font-semibold">
-      {children}
-    </h3>
-  );
-}
-
 export default function FrameworksPage() {
   const peer = reactPackage.peerDependencies.react
     .replace(/\^|\.0(?!\d)/g, '')
@@ -137,9 +128,15 @@ export default function FrameworksPage() {
       <Table
         head={['Framework', 'Tested with', 'Needs Node.js', 'Example folder']}
         rows={FRAMEWORKS.map((framework) => [
-          <A key="name" href={`#${framework.id}`}>
-            {framework.name}
-          </A>,
+          framework.guide ? (
+            <Link key="name" to="/docs/$slug" params={{ slug: framework.guide }} className={LINK}>
+              {framework.name}
+            </Link>
+          ) : (
+            <A key="name" href={`#${framework.id}`}>
+              {framework.name}
+            </A>
+          ),
           DETAILS[framework.id].versions,
           DETAILS[framework.id].node,
           <A key="folder" href={`${REPO}/tree/main/examples/${framework.folder}`}>
@@ -169,7 +166,7 @@ export default function FrameworksPage() {
         This page has no server, so they are worked out here.
       </P>
       <Demo label="Live demo: the example dashboard">
-        <div className={DEMO_STYLE}>
+        <div className={EXAMPLE_DEMO_STYLE}>
           <ExampleDashboard />
         </div>
       </Demo>
@@ -218,9 +215,21 @@ export default function FrameworksPage() {
             <P>
               Needs Node.js {details.node}. Open {details.address}.{' '}
               {details.note && <>{details.note} </>}
-              The example’s{' '}
-              <A href={`${REPO}/tree/main/examples/${framework.folder}#readme`}>README</A> goes
-              through it file by file.
+              {framework.guide ? (
+                <>
+                  The{' '}
+                  <Link to="/docs/$slug" params={{ slug: framework.guide }} className={LINK}>
+                    {framework.name} guide
+                  </Link>{' '}
+                  goes through it file by file and adds tileloom to a new app.
+                </>
+              ) : (
+                <>
+                  The example’s{' '}
+                  <A href={`${REPO}/tree/main/examples/${framework.folder}#readme`}>README</A> goes
+                  through it file by file.
+                </>
+              )}
             </P>
           </section>
         );
@@ -308,6 +317,9 @@ export default function FrameworksPage() {
       </P>
 
       <Next>
+        <NextDoc slug="vite">
+          Run the Vite example, then add a dashboard to a new Vite app step by step.
+        </NextDoc>
         <NextDoc slug="try-it">
           The smallest dashboard, in one file, to edit on the page or paste into your own app.
         </NextDoc>

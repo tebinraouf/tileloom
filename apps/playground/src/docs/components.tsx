@@ -99,6 +99,15 @@ export function H2({ id, children }: { id: string; children: string }) {
   );
 }
 
+/** A heading inside a section. It isn't listed under "On this page". */
+export function H3({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h3 id={id} className="mt-2 scroll-mt-20 text-lg font-semibold">
+      {children}
+    </h3>
+  );
+}
+
 export function P({ children }: { children: ReactNode }) {
   return <p className="max-w-prose">{children}</p>;
 }
@@ -112,12 +121,12 @@ export function C({ children }: { children: ReactNode }) {
   );
 }
 
+/** How a link in running text looks. For a router `Link`; plain links use `A`. */
+export const LINK = `font-medium text-amber-800 underline underline-offset-2 hover:text-amber-950 dark:text-amber-300 dark:hover:text-amber-200 ${FOCUS}`;
+
 export function A({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a
-      href={href}
-      className={`font-medium text-amber-800 underline underline-offset-2 hover:text-amber-950 dark:text-amber-300 dark:hover:text-amber-200 ${FOCUS}`}
-    >
+    <a href={href} className={LINK}>
       {children}
     </a>
   );
