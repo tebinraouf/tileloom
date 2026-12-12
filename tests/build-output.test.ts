@@ -569,12 +569,15 @@ describe('scripts/react-load-files.mjs', () => {
     { name: 'index.js is missing', files: { 'chunk-A.js': '' } },
     // Only regular files in dist are read, so a folder with the name doesn't count.
     { name: 'index.js is a folder', files: { 'index.js/notes.txt': '' } },
-  ])('says to build first when $name', ({ files }) => {
-    expect(() => load(files)).toThrow(
-      'packages/react/dist/index.js doesn\'t exist. Run "pnpm build" first; the size check ' +
-        'reads the built files.',
-    );
-  });
+  ] as { name: string; files: Record<string, string> }[])(
+    'says to build first when $name',
+    ({ files }) => {
+      expect(() => load(files)).toThrow(
+        'packages/react/dist/index.js doesn\'t exist. Run "pnpm build" first; the size check ' +
+          'reads the built files.',
+      );
+    },
+  );
 });
 
 describe('the size budgets of the @tileloom/react ES module build', () => {

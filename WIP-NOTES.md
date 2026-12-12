@@ -13,7 +13,7 @@ about 40 B left), and the server-data examples item waits for the release with
 ## Status
 
 - [x] Design spec (2026-12-12)
-- [ ] Engineer
+- [x] Engineer (2026-12-12): built to spec; sizes 13,132 B and 1,207 B as expected; no changeset
 - [ ] Review round 1
 
 Review rounds used: 0 of 3.
@@ -27,17 +27,17 @@ No published file changes.
 
 `packages/react/dist` ES module files, with the Brotli quality 11 sizes `@size-limit/file` reports:
 
-| File | Raw | Brotli | Reached from `index.js` |
-|---|---|---|---|
-| `index.js` | 51,683 | 11,770 | entry |
-| `chunk-775O6UGM.js` (`defineWidgetType`, `formWidget`) | 858 | 456 | static |
-| `chunk-GWXMVBAP.js` (`Message`, `isDev`, `sourceKey`) | 937 | 447 | static |
-| `chunk-PQ47Q2TZ.js` (context, `cn`, class strings) | 1,124 | 459 | static |
-| `chunk-IRCHVAU3.js` (`FieldInput`, `checkValue`, `collect`, `initialValue`) | 4,156 | 1,207 | only through lazy files |
-| `AddWidgetDialog-DWPJ4D2R.js` | 31,474 | 7,095 | `import()` in `index.js` |
-| `EditFiltersDialog-GORRUXTW.js` | 15,926 | 4,458 | `import()` in `index.js` |
-| `FormTile-BH2SY62W.js` | 13,222 | 3,650 | `import()` in `chunk-775O6UGM.js` |
-| `HostField-46CH6JDE.js` | 6,047 | 1,941 | `import()` in the wizard and form tile |
+| File                                                                        | Raw    | Brotli | Reached from `index.js`                |
+| --------------------------------------------------------------------------- | ------ | ------ | -------------------------------------- |
+| `index.js`                                                                  | 51,683 | 11,770 | entry                                  |
+| `chunk-775O6UGM.js` (`defineWidgetType`, `formWidget`)                      | 858    | 456    | static                                 |
+| `chunk-GWXMVBAP.js` (`Message`, `isDev`, `sourceKey`)                       | 937    | 447    | static                                 |
+| `chunk-PQ47Q2TZ.js` (context, `cn`, class strings)                          | 1,124  | 459    | static                                 |
+| `chunk-IRCHVAU3.js` (`FieldInput`, `checkValue`, `collect`, `initialValue`) | 4,156  | 1,207  | only through lazy files                |
+| `AddWidgetDialog-DWPJ4D2R.js`                                               | 31,474 | 7,095  | `import()` in `index.js`               |
+| `EditFiltersDialog-GORRUXTW.js`                                             | 15,926 | 4,458  | `import()` in `index.js`               |
+| `FormTile-BH2SY62W.js`                                                      | 13,222 | 3,650  | `import()` in `chunk-775O6UGM.js`      |
+| `HostField-46CH6JDE.js`                                                     | 6,047  | 1,941  | `import()` in the wizard and form tile |
 
 - Today's entry (`index.js` plus `chunk-*.js`) measures 14,339 B of 14,500 B: headroom 161 B.
 - The over-count is `chunk-IRCHVAU3.js`, 1,207 B. It is statically imported by three lazy files:
@@ -86,14 +86,14 @@ Cause: the files are counted unminified and compressed one by one. Each file con
 names of the files it imports, and an 8-character hash is incompressible, so Brotli's output
 shifts with the letters. 300 re-rolls of the names in memory, same code:
 
-| Measure | This build | Range over 300 re-rolls |
-|---|---|---|
-| Old initial load | 14,339 | 14,299 to 14,394 |
-| New initial load | 13,132 | 13,105 to 13,173 |
-| Shared lazy chunk | 1,207 | 1,194 to 1,224 |
-| Wizard chunk | 7,095 | 7,083 to 7,112 |
-| Form tile chunk | 3,650 | 3,645 to 3,665 |
-| Edit filters chunk | 4,458 | 4,450 to 4,480 |
+| Measure            | This build | Range over 300 re-rolls |
+| ------------------ | ---------- | ----------------------- |
+| Old initial load   | 14,339     | 14,299 to 14,394        |
+| New initial load   | 13,132     | 13,105 to 13,173        |
+| Shared lazy chunk  | 1,207      | 1,194 to 1,224          |
+| Wizard chunk       | 7,095      | 7,083 to 7,112          |
+| Form tile chunk    | 3,650      | 3,645 to 3,665          |
+| Edit filters chunk | 4,458      | 4,450 to 4,480          |
 
 Decision: leave the measure on the real files. Those bytes are what a browser downloads; a stable
 figure means compressing copies with placeholder names, which measures files that are not shipped
@@ -106,12 +106,12 @@ today. The swing is written into CONTRIBUTING and the decisions entry.
 The two new limits must add up to the 14.5 kB the owner set in decision 99, so no byte gets more
 room than it had.
 
-| Entry | Measures | Limit | Left |
-|---|---|---|---|
-| Old initial load | 14,339 B | 14.5 kB | 161 B |
-| New initial load | 13,132 B | **13.25 kB** | 118 B |
-| New shared lazy chunks | 1,207 B | **1.25 kB** | 43 B |
-| New entries together | 14,339 B | 14,500 B | 161 B |
+| Entry                  | Measures | Limit        | Left  |
+| ---------------------- | -------- | ------------ | ----- |
+| Old initial load       | 14,339 B | 14.5 kB      | 161 B |
+| New initial load       | 13,132 B | **13.25 kB** | 118 B |
+| New shared lazy chunks | 1,207 B  | **1.25 kB**  | 43 B  |
+| New entries together   | 14,339 B | 14,500 B     | 161 B |
 
 - The numbers assume no source change in `packages/react`. The engineer re-measures after the
   change and expects 13,132 B and 1,207 B. If they differ, something else changed: stop and
