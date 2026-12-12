@@ -1,6 +1,6 @@
 {
   "name": "@tileloom/widgets",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Optional built-in widgets for the tileloom dashboard builder: KPI card, line chart, bar chart, table and list.",
   "license": "MIT",
   "type": "module",

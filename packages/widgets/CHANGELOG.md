@@ -1,5 +1,28 @@
 # @tileloom/widgets
 
+## 0.10.0
+
+### Patch Changes
+
+- fb4224b: The npm descriptions and keywords now say what each package is for. The `@tileloom/core` and
+  `@tileloom/react` READMEs link to the docs, the stability policy and GitHub Discussions, and
+  react's also links to the frameworks with a tested example app. The `@tileloom/widgets` README
+  links to GitHub Discussions. No code changes.
+- b444397: The built files end with one `//# sourceMappingURL` comment. They used to end with two identical
+  ones, because the build's tree-shaking step and tsup each wrote one. The source maps are
+  unchanged, and nothing you import changes.
+- 499b363: The line chart draws long lines quickly. A line with more than 1,000 points is thinned to 1,000
+  with Largest-Triangle-Three-Buckets, which keeps its shape, its spikes and its gaps. A line of
+  10 million points used to crash the tab and now paints in about 0.2 s; one of a million used to
+  freeze the page for 8 s and now takes about 60 ms. The screen-reader table lists the thinned
+  points.
+- Updated dependencies [1ed28c4]
+- Updated dependencies [c894bf3]
+- Updated dependencies [fb4224b]
+- Updated dependencies [b444397]
+- Updated dependencies [36c2355]
+  - @tileloom/react@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@tileloom/react",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Embeddable dashboard builder for React. Your users add widgets, pick a data source and drag them onto a grid; your app keeps the data and the storage.",
   "license": "MIT",
   "type": "module",
