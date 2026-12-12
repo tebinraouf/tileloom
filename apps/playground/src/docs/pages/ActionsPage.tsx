@@ -519,11 +519,13 @@ export default function ActionsPage() {
         </li>
         <li>
           Call <C>preventDefault()</C> on an Enter key press the control uses itself, such as one
-          that picks an option from a list. Otherwise Enter submits the form.
+          that picks an option from a list. Otherwise Enter in an <C>&lt;input&gt;</C> submits the
+          form.
         </li>
         <li>
-          Define the components and the map outside your component, as <C>App.tsx</C> does. New ones
-          on every render remount the inputs, and the one being typed in loses focus.
+          Define the components and the map outside your component, as <C>App.tsx</C> does. A
+          component created on every render remounts its input, and the one being typed in loses
+          focus.
         </li>
       </ul>
       <P>
