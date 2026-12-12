@@ -496,8 +496,7 @@ export default function ActionsPage() {
         <li>
           Spread <C>controlProps</C> on the one element that takes focus. It carries the <C>id</C>{' '}
           and the ARIA attributes that tie the control to tileloom’s label, help text and error.
-          Without it the control has no accessible name, and focus can’t move to it when the field
-          is wrong.
+          Without it the control has no accessible name.
         </li>
         <li>
           Call <C>onBlur</C> when focus leaves the control. Fields are checked on blur and on
