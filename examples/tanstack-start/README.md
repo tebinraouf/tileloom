@@ -1,8 +1,9 @@
 # tileloom example: TanStack Start
 
 A TanStack Start app showing a tileloom dashboard the way a real app would use it: a route loader
-gets the saved dashboard from a server function, the tiles get their data from server routes, and
-Save is a server function. The signed-in user decides what the page shows and may do. Everything
+gets the saved dashboard and the tiles' data from a server function, so the first response
+already shows the numbers; after that the tiles get their data from server routes, and Save is a
+server function. The signed-in user decides what the page shows and may do. Everything
 in it is made up: a coffee-shop chain with two stores and three months of generated sales.
 
 ## Run it
@@ -38,15 +39,18 @@ If the page says it couldn't load the dashboard, the terminal says why; a `DEMO_
 
 ## What to try
 
-1. Change **Category** or **Period** above the tiles. Each tile asks the server again with the
-   new values.
-2. Log a sale in the form tile. Revenue, Items sold per day and Top products fetch again. The
+1. Open the page's source (View Source). Revenue and Top products are in the HTML, and the
+   Network tab shows no request to `/api/stores/` on the first load.
+2. Change **Category** or **Period** above the tiles. Each tile asks the server again with the
+   new values. Change it back within a minute and nothing is asked: the browser keeps each
+   answer for 60 seconds.
+3. Log a sale in the form tile. Revenue, Items sold per day and Top products fetch again. The
    sale lands on 30 November 2026, the last day of the sample data, and is forgotten when the
    server restarts.
-3. Press **Edit**, move a tile or add a widget, and **Save**. The dashboard is written to
+4. Press **Edit**, move a tile or add a widget, and **Save**. The dashboard is written to
    `data/dashboard.json` and is still there after a reload or a restart. Delete the file to get
    the starter dashboard back.
-4. Stop the server and start it as someone who may only look: `DEMO_USER=viewer npm run dev`.
+5. Stop the server and start it as someone who may only look: `DEMO_USER=viewer npm run dev`.
    The Edit button is gone, the form says the account can't use it, and the server refuses a
    save or a sale from that user even if the request is sent by hand.
 
@@ -59,7 +63,8 @@ What TanStack Start serves (`src/`):
 - `start.ts` adds the CSRF middleware for server functions.
 - `routeTree.gen.ts` is written by TanStack Start; don't edit it.
 - `styles.css` is the page's own styling.
-- `dashboard.functions.ts` has the two server functions: `loadPage` and `saveDashboard`.
+- `dashboard.functions.ts` has the two server functions: `loadPage`, which also fetches the
+  tiles' data, and `saveDashboard`.
 - `routes/__root.tsx` has the `<html>` element, the title and the two stylesheets, tileloom's
   first. It also has the page for an address that doesn't exist.
 - `routes/index.tsx` is the page. Its loader calls `loadPage`, and it renders
@@ -73,10 +78,16 @@ What TanStack Start serves (`src/`):
 
 What runs in the browser (`client/`):
 
-- `dashboard.tsx` renders `<Dashboard>` and has its save callback.
+- `dashboard.tsx` renders `<Dashboard>`, has its save callback and holds the page's
+  `QueryClient`.
 - `data-sources.ts` has the three data sources. Each calls one server route.
 - `actions.ts` has the "Log a sale" action behind the form tile.
 - `api.ts` is a small `fetch` wrapper for the server's JSON.
+
+What runs only on the server (`server/`):
+
+- `data-sources.ts` has the same three data sources for the server. Each calls a function in
+  `shared/handlers.ts` directly, as the signed-in user.
 
 Shared by every example (`shared/`):
 
@@ -88,9 +99,9 @@ Shared by every example (`shared/`):
 - `handlers.ts` is what each endpoint does: check the user, check the input, answer.
 
 The `/` route's `loader` calls `loadPage`, a server function in `src/dashboard.functions.ts`. On
-the first request it runs on the server and the page arrives rendered: tile frames showing
-Loading, then the data is fetched in the browser. The loader's result is plain JSON; data
-sources, actions and `onSave` are functions, so they are defined in `client/`.
+the first request it runs on the server and the page arrives rendered, with the tiles' data in
+it. The loader's result is plain JSON; data sources, actions and `onSave` are functions, so they
+are defined in `client/`.
 
 A data source is your code calling your API. Each one here fetches from a server route under
 `src/routes/api/stores/$storeId/` and turns the server's answer into a scalar, a series or a
@@ -124,6 +135,33 @@ The signed-in user decides three things: the `context` (`{ storeId }`, the user'
 the page uses it only to decide what to show. The server checks again on every request, because
 a request doesn't have to come from the page.
 
+## Data on the first response
+
+`loadPage` asks tileloom which requests the saved dashboard makes (`dashboardQueries` from
+`@tileloom/core/queries`), runs them into a new TanStack `QueryClient`, and returns each result
+with its query key. `client/dashboard.tsx` creates its own `QueryClient` and puts each pair in
+with `setQueryData`. The pairs stand in for TanStack Query's `dehydrate()` and `hydrate()`: a
+server function's types refuse `dehydrate()`'s output, which has fields typed `unknown`.
+
+- The server's data sources (`server/data-sources.ts`) don't call this app over HTTP. They call
+  the functions the server routes call, with the user from the session, so the same checks
+  run. They must have the same ids and return the same results as `client/data-sources.ts`.
+- The `context` given to `dashboardQueries` must equal the one given to `<Dashboard>`. If they
+  differ the tile just loads in the browser.
+- The server makes a `QueryClient` per request. One shared between requests would show one
+  user's data to the next.
+- The browser's client has `staleTime: 60_000`. Without it every tile fetches again as soon as
+  the page hydrates.
+- A query that fails on the server is left out: its tile says Loading in the HTML and the
+  browser asks again. To log it, use `queryClient.fetchQuery(query).catch(console.error)` in
+  place of `prefetchQuery`.
+- The form tile has no data, so it still says Loading in the HTML. The chart is drawn once the
+  page hydrates; its numbers are in the HTML as a table for screen readers.
+- The page waits for the slowest query. To leave one out, filter the list by `dataSourceId`.
+- The page is sent with `Cache-Control: private, no-store` (`src/routes/index.tsx`), because its
+  HTML holds this user's numbers. `loadPage` sets the same header itself, because on a later
+  navigation the browser gets the numbers from `/_serverFn/…`, an address every user shares.
+
 ## In your own app
 
 Each stand-in maps to something your app already has:
@@ -131,6 +169,7 @@ Each stand-in maps to something your app already has:
 - `shared/session.ts`: your session and user lookup. In TanStack Start that is usually a
   middleware that puts the user in the context.
 - `shared/sales.ts`: your database or API.
+- `server/data-sources.ts`: the same queries your server routes run, called directly.
 - `shared/dashboard-store.ts`: a table with one row per user, team or customer.
 - `src/routes/api/` and `src/dashboard.functions.ts`: the server routes and server functions you
   already have.
@@ -154,12 +193,11 @@ This is an example, not a starter kit for production. It leaves these out:
   sets a Content-Security-Policy at its proxy or host.
 - A check of the `Host` header. The server answers whatever name it is reached by; a real app
   accepts only its own.
-- Widget data on the first response. The tiles are server-rendered as frames and load their
-  data in the browser.
 
 ## The other examples
 
 `../vite` is the same dashboard as a Vite single-page app, `../next` is it on the Next.js App
 Router and `../react-router` is it on React Router. `shared/` is identical in all four, and so
 are the three files in `client/` other than `dashboard.tsx`, which the Vite example keeps in
-`src/`.
+`src/`. `../next` fetches the tiles' data on the server too; `../vite` and `../react-router`
+load it in the browser.

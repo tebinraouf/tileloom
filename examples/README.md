@@ -7,11 +7,12 @@ isn't part of this repository's pnpm workspace, so you can copy one folder and r
 
 - [`vite`](vite/): a Vite single-page app with a small Node server.
   `npx degit tebinraouf/tileloom/examples/vite my-dashboard`
-- [`next`](next/): the Next.js App Router. A server component loads the dashboard, route
-  handlers serve the data, and a server action saves.
+- [`next`](next/): the Next.js App Router. A server component loads the dashboard and the
+  tiles' data, route handlers serve the data after that, and a server action saves.
   `npx degit tebinraouf/tileloom/examples/next my-dashboard`
-- [`tanstack-start`](tanstack-start/): TanStack Start. A route loader gets the dashboard from a
-  server function, server routes serve the data, and a server function saves.
+- [`tanstack-start`](tanstack-start/): TanStack Start. A route loader gets the dashboard and the
+  tiles' data from a server function, server routes serve the data after that, and a server
+  function saves.
   `npx degit tebinraouf/tileloom/examples/tanstack-start my-dashboard`
 - [`react-router`](react-router/): React Router 7 in framework mode. A route loader gets the
   dashboard, resource routes serve the data, and the route's action saves.
@@ -40,6 +41,13 @@ with `.` or `_`. Every example keeps to this contract:
    passes.
 7. The root README's Works with table has a row for it. `pnpm check:readme --write` updates the
    versions; a new example also needs an entry in `scripts/check-readme.mjs`.
+8. An example that fetches widget data on the server has `@tanstack/react-query` as a direct
+   dependency, at an exact version inside the range `@tileloom/react` depends on, and is named
+   in `PREFETCHING` in `scripts/examples/test.mjs`. The smoke test then requires the data in the
+   server's HTML, no request to `/api/` on the first load, and `private` or `no-store` in the
+   `Cache-Control` of the page and of every answer to a GET its scripts make. Any other
+   response that carries the user's data, such as a loader's, needs the header too. No example
+   may install a second copy of `@tanstack/react-query` or `@tanstack/query-core`.
 
 Two commands check this:
 
@@ -49,7 +57,8 @@ pnpm build && pnpm test:examples     # installs, builds and drives each example 
 ```
 
 `pnpm test:examples` packs the three packages from your working tree, copies each example to a
-temporary folder, installs the tarballs there with npm, runs `npm audit` and `npm run build`,
+temporary folder, installs the tarballs there with npm, checks that one copy of each
+`@tileloom/*` package and of TanStack Query was installed, runs `npm audit` and `npm run build`,
 then starts the app, waits until it answers `GET /`, and runs the smoke test in Chromium. It
 needs a browser for Playwright: `pnpm exec playwright install chromium`. Pass names to test only
 some (`pnpm test:examples vite`), and `--keep` to keep the temporary folder. CI runs it on every

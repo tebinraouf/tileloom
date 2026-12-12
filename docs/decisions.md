@@ -1395,7 +1395,8 @@ Decided on 2026-12-11, for the second step of decision 89.
      who copied it before the next release. The README section therefore doesn't point at the
      examples, and its two snippets are generic files in `apps/playground/src/examples` that
      the playground's typecheck compiles and `pnpm check:readme` compares, as it does the
-     quickstart. Planned for the examples, once that release is on npm:
+     quickstart. Planned for the examples, once that release is on npm, and built in decisions
+     183 to 187, when the README section gained its pointer to them:
 
 - `examples/next` hands over `dehydrate(queryClient)` from the server component and calls
   `hydrate` in the client component, the pattern TanStack Query's own Next.js guide teaches.
@@ -1665,3 +1666,81 @@ once, and that large data stays at its source. These decisions take the gaps.
      CRM through the spec against writing React.
 182. Like the other owner lists, this is built in the owner's session. The scheduled pipeline
      keeps to the rest of the roadmap.
+
+## Fetching widget data on the server, in the examples
+
+Decided on 2026-12-12, for the second half of decision 152. 0.10.0 is on npm with
+`@tileloom/core/queries`, so a copy of an example can install it. No published package changed.
+
+183. `examples/next` and `examples/tanstack-start` fetch the tiles' data on the server. Each has
+     a `server/data-sources.ts`, the same file in both: a function that takes the session's
+     user and returns the three data sources, built with `defineDataSource` from
+     `@tileloom/core`. Each source calls the function in `shared/handlers.ts` that its route
+     calls, so the store check and the filter validation run as they do for a browser request.
+     A status other than 200 is thrown, and that tile loads in the browser. Rejected:
+
+- HTTP from the server to itself. It costs a round trip, and a real app would have to forward
+  the user's cookies.
+- Importing `client/data-sources.ts`. It imports `@tileloom/react`, a client module that a
+  server file can't call.
+- A transport factory shared by the client and server files. It would end the byte-identical
+  `client/` files and change the vite and react-router examples for nothing they use.
+
+So the mapping from an endpoint's answer to a result, about 25 lines, is written twice, and
+both READMEs say the two files must agree. Next.js needs no `server-only` package: a client
+import of the file fails the build on `node:fs`, through `shared/dashboard-store.ts`.
+
+184. `shared/sales.ts` keeps its map of logged sales on `globalThis`. Next.js gives a page and
+     its route handlers a copy each of the module, in `next start` and in `next dev`. The
+     designer measured it before the change: after a sale posted to
+     `/api/stores/harbor/sales`, the revenue route answered 17,025.75 and the server-rendered
+     page still said $16,993.75. With prefetching, a reload after logging a sale would have
+     lost the sale for a minute. TanStack Start builds one server bundle and never had the
+     problem. The file changes in all four examples, because `shared/` is one folder copied
+     four times (decision 101).
+185. Next.js sends `dehydrate(queryClient)` as a prop and calls `hydrate`, as decision 152
+     planned. TanStack Start returns `{ queryKey, data }` pairs from `loadPage` and calls
+     `setQueryData`, because a server function's types refuse `DehydratedState` (decision 152).
+     The key is copied as `[...queryKey] as JsonValue[]`: `dashboardQueries` already leaves out
+     a key that JSON can't hold (decision 148). Both browsers' clients set `staleTime: 60_000`,
+     and both servers make a `QueryClient` per request. The Start example sets
+     `Cache-Control: private, no-store` in two places, because the user's numbers now leave
+     the server two ways: the route sets it on the page, and `loadPage` sets it with
+     `setResponseHeader` on its own response, `GET /_serverFn/<id>`, which the browser asks
+     for on a later navigation and whose address is the same for every user. Start sent no
+     such header on either; Next.js already sends `private, no-cache, no-store` for a dynamic
+     page.
+186. The smoke test has four new checks. The first three run only for the examples named in
+     `PREFETCHING` in `scripts/examples/test.mjs`. The set is written there and not read from
+     the page, so a prefetch that breaks fails the test.
+
+- In every pass, the page is first opened with scripts off. Revenue must show money, Top
+  products must list a product, the chart tile must not say Loading, none of the three may be
+  `aria-busy`, and the page must send no request to `/api/`. With scripts off nothing can
+  fetch, so what is shown came from the server.
+- The scripted page must send no request whose path starts with `/api/` on the first load in
+  each pass, nor after the reload that follows a save. A missing `staleTime` fails here.
+  `/_serverFn/` and other fetches aren't counted: a framework may make its own, and `/api/` is
+  what every example shares.
+- In every pass, the page and every answer to a GET its scripts made (a `document`, `fetch` or
+  `xhr` response) must have `private` or `no-store` in its `Cache-Control`. The test never
+  navigates inside the page, so it doesn't see `loadPage`'s own response in the Start example:
+  the test knows no framework's addresses, and finding that one would take code written for
+  Start alone. That header was checked by hand with curl.
+- For all four examples, Revenue after the save's reload must equal Revenue after the sale.
+  That is the check for decision 184.
+
+A pass for a query that fails on the server was left out: the library's tests cover decision
+151, and the smoke test counts any 4xx as a problem. `tests/examples-install.test.ts` holds
+the set to the examples: one that imports `@tileloom/core/queries` must be named, and one that
+is named must import it.
+
+187. After the install, `test.mjs` fails any example whose lockfile has `@tanstack/react-query`
+     or `@tanstack/query-core` anywhere but the top level. With a second copy, the
+     `QueryClient` the page makes comes from a different build of TanStack Query than the one
+     `<Dashboard>` uses, and the browser downloads both (decision 9). A prefetching example
+     must also list `@tanstack/react-query` in its own dependencies: the prototype built
+     without it, on the copy `@tileloom/react` brings. The pin is exact (5.108.7), like an
+     example's other direct dependencies (decision 102). The `@tileloom/*` range is
+     `>=0.10.0 <1` in these two examples only; vite and react-router use nothing newer than
+     0.9.0.

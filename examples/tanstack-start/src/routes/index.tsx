@@ -5,13 +5,15 @@ import { loadPage } from '../dashboard.functions.ts';
 export const Route = createFileRoute('/')({
   // Runs on the server for the first request, and through /_serverFn/ on a later navigation.
   loader: () => loadPage(),
+  // The HTML holds this user's numbers, so no shared cache may keep it.
+  headers: () => ({ 'Cache-Control': 'private, no-store' }),
   component: Page,
   pendingComponent: Loading,
   errorComponent: LoadError,
 });
 
 function Page() {
-  const { session, saved } = Route.useLoaderData();
+  const { session, saved, prefetched } = Route.useLoaderData();
   return (
     <main>
       <header>
@@ -20,8 +22,8 @@ function Page() {
           Signed in as {session.user.name} ({session.user.role}) · {session.user.storeName}
         </p>
       </header>
-      {/* 3. Render. The loader's data is plain JSON; the functions are in client/dashboard.tsx. */}
-      <StoreDashboard saved={saved} session={session} />
+      {/* 4. Render. The loader's data is plain JSON; the functions are in client/dashboard.tsx. */}
+      <StoreDashboard saved={saved} session={session} prefetched={prefetched} />
     </main>
   );
 }

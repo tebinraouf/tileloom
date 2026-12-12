@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
+import { hydrate, QueryClient, type DehydratedState } from '@tanstack/react-query';
 import { Dashboard, formWidget, type DashboardJson } from '@tileloom/react';
 import { kpi, list } from '@tileloom/widgets';
 import { line } from '@tileloom/widgets/line';
@@ -21,9 +22,21 @@ interface Props {
   /** From the server component: the saved dashboard, and whether the file had to be ignored. */
   saved: { dashboard: DashboardJson; problem: boolean };
   session: Session;
+  /** From the server component: the tiles' data, fetched on the server for this request. */
+  prefetched: DehydratedState;
 }
 
-export function StoreDashboard({ saved: loaded, session }: Props) {
+export function StoreDashboard({ saved: loaded, session, prefetched }: Props) {
+  // One QueryClient for the life of the page, made here and not at the top of the file: this
+  // component also renders on the server, once per request, and a client shared between requests
+  // would show one user's data to the next.
+  const [queryClient] = useState(() => {
+    // What came with the page counts as fresh for a minute. Without a staleTime every tile would
+    // fetch again as soon as the page hydrates.
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+    hydrate(client, prefetched);
+    return client;
+  });
   // What the server sent, then whatever was saved last. tileloom shows its `dashboard` prop
   // again the moment a save succeeds, so the prop has to be the saved dashboard by then.
   const [saved, setSaved] = useState(loaded);
@@ -60,6 +73,7 @@ export function StoreDashboard({ saved: loaded, session }: Props) {
         canEdit={session.canEdit}
         onSave={save}
         labels={labels}
+        queryClient={queryClient}
       />
     </>
   );

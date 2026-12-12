@@ -448,6 +448,10 @@ Four things to know.
 - Set a `staleTime` on the browser's client. Without one, every tile fetches again as soon as the
   page hydrates.
 
+[`examples/next`](examples/next) and [`examples/tanstack-start`](examples/tanstack-start) do this
+end to end, with a signed-in user. TanStack Start's server functions can't return `dehydrate()`'s
+output, so that example sends key and data pairs and calls `setQueryData`.
+
 A query that fails on the server is skipped, and its tile loads in the browser, where it is
 fetched again; if it fails there too, the usual error shows with Try again. The page waits for
 the slowest query; to leave one out, filter the list by `dataSourceId`. Queries that wait for a
