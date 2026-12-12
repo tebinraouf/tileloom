@@ -110,6 +110,20 @@ Adoption comes first (decisions 87 to 98):
 
 Then features:
 
+Performance at 10 million rows (decisions 161 to 167). Built in the owner's session; the
+scheduled pipeline skips this list:
+
+- [x] Thin line charts to 1,000 points per line with LTTB, keeping gaps (decision 165)
+- [ ] Sample the development result check and turn off structural sharing for large results
+      (decision 166)
+- [ ] A CI gate that renders every widget with 10 million rows: no main-thread block over
+      100 ms, first paint under 500 ms, under 500 MB (decision 164)
+- [ ] Widget requests (rows window and sort, point count, aggregate), with a Web Worker answering
+      for sources that can't (decision 161)
+- [ ] Tables returned as columns of typed arrays (decision 162)
+- [ ] Data sources from `queryOptions` and server functions, and inferred result shapes
+      (decision 163)
+
 App-level state (decisions 111 to 122). Built in the owner's session; the scheduled pipeline
 skips this list:
 

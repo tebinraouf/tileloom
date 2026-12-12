@@ -4,7 +4,13 @@ import * as z4 from 'zod/v4/core';
 import type { SeriesResult, ShapedResult, WidgetProps } from '@tileloom/react';
 import type * as EChartsCore from 'echarts/core';
 import type { ChartTheme } from './charts/theme';
-import { createLineWidget, lineChartOption, lineOptionsSchema, type LineOptions } from './line';
+import {
+  createLineWidget,
+  lineChartOption,
+  lineOptionsSchema,
+  MAX_LINE_POINTS,
+  type LineOptions,
+} from './line';
 
 const chart = vi.hoisted(() => ({
   setOption: vi.fn(),
@@ -229,5 +235,15 @@ describe('line chart widget', () => {
     const { rerender } = render(<Component {...props} />);
     rerender(<Component {...props} data={{ primary: [...props.data.primary!] }} />);
     expect(chart.setOption).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('long lines', () => {
+  it('thins a line of 100,000 points to MAX_LINE_POINTS for the chart', () => {
+    const points = Array.from({ length: 100_000 }, (_, i) => [i, i % 7] as [number, number]);
+    const result: SeriesResult = { x: { type: 'number' }, series: [{ key: 'v', points }] };
+    const option = lineChartOption([result], [], lineOptionsSchema.parse({}), theme);
+    const series = option.series as { data: unknown[] }[];
+    expect(series[0]!.data).toHaveLength(MAX_LINE_POINTS);
   });
 });
