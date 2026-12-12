@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
+import { setResponseHeader } from '@tanstack/react-start/server';
 import type { JsonValue, ShapedResult } from '@tileloom/core';
 import { dashboardQueries } from '@tileloom/core/queries';
 import { serverDataSources } from '../server/data-sources.ts';
@@ -19,6 +20,9 @@ export type Prefetched = { queryKey: JsonValue[]; data: ShapedResult }[];
 /** What the page needs to render: who is signed in, the saved dashboard and the tiles' data. */
 export const loadPage = createServerFn().handler(async () => {
   try {
+    // The answer holds this user's numbers, and /_serverFn/<id> is the same address for every
+    // user, so no cache may keep it.
+    setResponseHeader('Cache-Control', 'private, no-store');
     // 1. Who is signed in. The server decides; the browser is only told.
     const user = currentUser();
     const session = sessionFor(user);

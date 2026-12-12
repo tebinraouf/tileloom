@@ -8,7 +8,7 @@
 // The folder in examples/ is never changed: each example is copied to a temporary folder, and
 // only the copy's package.json is pointed at the packed tarballs.
 import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -273,8 +273,9 @@ async function main() {
   console.log(`examples: ${examples.length} passed`);
 }
 
-// Not when a test imports this file for `secondCopy` and `PREFETCHING`.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Not when a test imports this file for `secondCopy` and `PREFETCHING`. Node gives this file's
+// real path in `import.meta.url`, so a symlink in the path it was started with is followed too.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await main().catch((error) => {
     console.error(error.message);
     process.exit(1);

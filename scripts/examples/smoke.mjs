@@ -162,6 +162,24 @@ async function noDataRequest(requests, open, from, when) {
   );
 }
 
+/**
+ * For an example that fetches widget data on the server: the page, and every answer to a request
+ * its scripts made, says no shared cache may keep it. Each can hold this user's numbers. Scripts,
+ * styles and images are the same for everyone and aren't looked at.
+ */
+function notForSharedCaches(responses) {
+  for (const response of responses) {
+    if (!['document', 'fetch', 'xhr'].includes(response.request().resourceType())) continue;
+    const header = response.headers()['cache-control'] ?? '(none)';
+    assert.match(
+      header,
+      /\b(no-store|private)\b/,
+      `${sent(response.request())} answered with Cache-Control: ${header}. ` +
+        "It can hold the user's data, so it needs `private` or `no-store`.",
+    );
+  }
+}
+
 /** A request sent by hand, outside the page, the way someone with curl would. */
 async function send(url, method, pathname, body, type = 'application/json') {
   const response = await fetch(url + pathname, {
@@ -715,7 +733,8 @@ const PASSES = [
  * - `dashboardFile` is where the example was told to save its dashboard (`DASHBOARD_FILE`).
  * - `screenshot` is where a picture of the page goes when a pass fails.
  * - `prefetches` says the example fetches widget data on the server. Every pass then requires
- *   the data in the server's HTML and no request to `/api/` while the page loads.
+ *   the data in the server's HTML, no request to `/api/` while the page loads, and a
+ *   `Cache-Control` of `private` or `no-store` on the page and on what its scripts fetched.
  */
 export async function smoke({ start, log, dashboardFile, screenshot, prefetches = false }) {
   let browser;
@@ -767,6 +786,10 @@ export async function smoke({ start, log, dashboardFile, screenshot, prefetches 
           prefetches,
           step: (name) => (current = name),
         });
+        if (prefetches) {
+          current = 'no shared cache may keep what the page was sent';
+          notForSharedCaches(responses);
+        }
         current = 'the browser reported nothing';
         if (problems.length > 0) {
           listed = true;

@@ -7,7 +7,9 @@ import type { User } from '../shared/session.ts';
 // a request. Each calls the function its route calls, as the signed-in user, so the same checks
 // run. Keep the two files in step: tileloom matches them by id and params.
 
-// Only the store is named here. The handler checks it, and the filters, for this user.
+// Only the store is named here. The handler checks it, and the filters, for this user. That is
+// looser than the schema in client/data-sources.ts: `limit: "3"` is fetched here, and refused by
+// the browser's data source.
 const params = z.looseObject({ storeId: z.string() });
 
 /** What a 200 carried. Anything else is thrown, and that tile loads in the browser instead. */
