@@ -1604,3 +1604,64 @@ Decided on 2026-12-12.
      name change alone fails neither. Measuring copies with fixed names would give a steady
      figure for files that are not shipped, about 50 B lower, and was left out. The CJS build
      is one file and is not part of this figure. Nothing in the published packages changed.
+
+## The app layer: whole apps as a readable spec
+
+Decided on 2026-12-12. The goal: building a data-heavy app such as a CRM (many pages, shared
+state, records, forms, millions of rows) should take a short spec that a person can read in one
+sitting, plus small typed functions, instead of the long generated code that is now hard to
+review. Three surveys came first. App builders (Retool, Appsmith, ToolJet, Budibase, Refine,
+React Admin, Lowdefy, Grafana Scenes, Evidence, Observable, Streamlit, Reflex, Plasmic, Puck,
+Builder.io) showed that a resource is the unit that removes the most code, that shared state
+belongs in the URL by default, and that formats nobody can read or type-check trap their users.
+UI formats made for AI (Vercel's json-render, Google's A2UI, MCP Apps, the OpenAI Apps SDK,
+CopilotKit, Tambo, Thesys C1, Adaptive Cards) all use a typed catalog that a model fills in as
+data, and none of them handles many pages with shared state, real data at scale, or reviewing a
+change. Data layers (TanStack DB, Zero, Electric, Convex, Wasp, React Router, statecharts, Cube,
+Malloy, Mosaic, DuckDB) showed that consistency comes from declaring records, reads and writes
+once, and that large data stays at its source. These decisions take the gaps.
+
+169. tileloom stays a layer inside the app's own framework. Its pages mount in the host's router
+     through small adapters (Next.js, TanStack Start, React Router, Vite). The host keeps the
+     server, sign-in and deploys, and an app can adopt it one page at a time.
+170. The app spec is a TypeScript object literal passed to `defineApp`, type-checked against the
+     registered code, holding only values that serialize to JSON. The same document can be
+     stored, sent and edited at runtime, as dashboards are. Code is referenced by name, never
+     written inline, and nothing in a spec is run as code (as with dashboards).
+171. The building blocks are entities and pages. An entity (contact, deal) gives a list, a
+     detail and an edit page and their nav entries, each replaceable. Any page can instead be
+     laid out from blocks; dashboard tiles become one kind of block.
+172. One format for everyone. The app spec lives in git, written by developers and AI and
+     reviewed in pull requests. Pages the spec marks as editable can be customized by end users
+     in the app and saved through the storage adapter (decision 112), in the same format.
+173. State is declared in the spec, each value with a scope: `app` (kept across pages) or `page`
+     (reset on leaving), and whether it lives in the URL. Host values (the user, the tenant)
+     stay in `$ctx` and never go in the URL. The spec is the one place that lists shared state.
+174. Consistency by entity. An action declares the entities it changes, inferred where it can be,
+     and tileloom refetches every query on them, with optimistic updates. It is built on TanStack
+     Query and works with any backend. TanStack DB and sync engines (Electric, Zero, Convex) can
+     come later as adapters.
+175. An entity's data source implements `list`, `get`, `create`, `update` and `remove`. `list`
+     receives a typed query plan (filter, sort, page or cursor, group, measures, bins) and the
+     source declares which parts it answers; tileloom does the rest in a worker for data that
+     fits there, and says so plainly for data that doesn't. The query plan is decision 161's
+     widget request. Today's data sources keep working for blocks.
+176. The AI side ships as a machine-readable catalog of every registered entity, block, action and
+     state value, with a generated prompt, and as an MCP server (`@tileloom/mcp`) that reads the
+     catalog, validates a spec, previews pages and runs migrations.
+177. The app layer is a new package, `@tileloom/app`. `@tileloom/react` stays the dashboard
+     renderer it uses, so dashboard-only users and their size budgets are unaffected.
+178. When the spec can't say something (a Kanban board, a bespoke detail view), a React
+     component is registered as a block or a page with a zod props schema and referenced by
+     name. Custom code stays small, typed and named, and the rest of the app stays spec.
+179. The first proof is `examples/crm` on TanStack Start: contacts, companies, deals, a pipeline
+     dashboard, an activity log, over a million seeded rows and two roles. The API is designed
+     against it and shown working end to end.
+180. Decisions 111 to 122 fold into `@tileloom/app`: `createTileloom` becomes `defineApp`, and the
+     provider, storage adapter, `useDashboard`, `useDashboards` and URL state belong there. The
+     performance list (decisions 161 to 167) carries on, because the CRM's data needs it.
+181. Left for later: compiling a spec to plain React files (the surveys found ejecting is where
+     these tools fail), a semantic diff for pull requests, and a public benchmark of building a
+     CRM through the spec against writing React.
+182. Like the other owner lists, this is built in the owner's session. The scheduled pipeline
+     keeps to the rest of the roadmap.

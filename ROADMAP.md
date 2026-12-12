@@ -110,6 +110,24 @@ Adoption comes first (decisions 87 to 98):
 
 Then features:
 
+The app layer (decisions 169 to 182). Built in the owner's session; the scheduled pipeline skips
+this list. It takes in the app-level state list below (decision 180):
+
+- [ ] Design `defineApp`'s types against a written-out CRM spec: entities, pages, blocks, state
+      scopes, actions and nav (decisions 170, 171, 173)
+- [ ] `@tileloom/app` package with its own size budgets (decision 177)
+- [ ] The entity contract (`list`, `get`, `create`, `update`, `remove`) and the query plan with
+      declared capabilities (decisions 161, 175)
+- [ ] Default list, detail and edit pages from an entity, each replaceable (decision 171)
+- [ ] State scopes (`app`, `page`, URL) and router adapters (decisions 114, 173)
+- [ ] Actions with entity invalidation and optimistic updates (decision 174)
+- [ ] Typed React blocks and pages as the escape hatch (decision 178)
+- [ ] Editable pages saved through the storage adapter (decisions 112, 172)
+- [ ] `examples/crm` on TanStack Start with over a million seeded rows and two roles (decision 179)
+- [ ] The catalog and its generated prompt (decision 176)
+- [ ] `@tileloom/mcp`: read the catalog, validate a spec, preview pages, run migrations
+      (decision 176)
+
 Performance at 10 million rows (decisions 161 to 167). Built in the owner's session; the
 scheduled pipeline skips this list:
 
