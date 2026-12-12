@@ -46,8 +46,9 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
     end of life.
 12. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
     which TypeScript 7 doesn't ship. This affects our build only, not consumers.
-13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.mjs`.
-    Dependencies are not bundled into our output, so the host's bundler can dedupe them.
+13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.mjs` (a
+    `.mjs` file since decision 161). Dependencies are not bundled into our output, so the host's
+    bundler can dedupe them.
 
 - The workspace pins `@types/node` to the oldest supported Node line through a pnpm override.
   Without it, packages that don't list it get the newest version as a peer, which installed a

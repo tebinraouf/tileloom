@@ -475,13 +475,13 @@ const { reactLoadFiles } = (await import(loadFilesScript)) as {
 };
 
 describe('scripts/react-load-files.mjs', () => {
-  const load = (files: Record<string, string>) => {
+  const load = (files: Record<string, string>, folder = 'dist') => {
     const dir = fixture(
       {},
       Object.fromEntries(Object.entries(files).map(([name, text]) => [`dist/${name}`, text])),
     );
     try {
-      return reactLoadFiles(join(dir, 'dist'));
+      return reactLoadFiles(join(dir, folder));
     } finally {
       rmSync(dir, { recursive: true });
     }
@@ -498,6 +498,26 @@ describe('scripts/react-load-files.mjs', () => {
         'chunk-A.js.map': '{}',
       }),
     ).toEqual({ initial: ['chunk-A.js', 'chunk-B.js', 'index.js'], sharedLazy: [] });
+  });
+
+  it("doesn't count a source map's name as a reference to the file", () => {
+    expect(
+      load({
+        'index.js': "import { a } from './chunk-A.js';\n// built with chunk-A.js.map",
+        'chunk-A.js': 'export const a = 1;',
+      }).initial,
+    ).toEqual(['chunk-A.js', 'index.js']);
+  });
+
+  it('reads the forms a minifier writes', () => {
+    expect(
+      load({
+        'index.js': 'import{a}from"./chunk-A.js";export*from"./chunk-B.js";import("./Lazy-X.js")',
+        'chunk-A.js': '',
+        'chunk-B.js': '',
+        'Lazy-X.js': '',
+      }).initial,
+    ).toEqual(['chunk-A.js', 'chunk-B.js', 'index.js']);
   });
 
   it('leaves out a file behind import() and what that file imports statically', () => {
@@ -550,6 +570,11 @@ describe('scripts/react-load-files.mjs', () => {
     "import { a } from './chunk-A.js';\nconst again = 'chunk-A.js';",
     "import(/* webpackIgnore: true */ './chunk-A.js');",
     "require('./chunk-A.js');",
+    // Names that only end in a keyword.
+    "myimport('./chunk-A.js');",
+    "loader.import('./chunk-A.js');",
+    "$import('./chunk-A.js');",
+    "const xfrom = 1;\nxfrom './chunk-A.js';",
   ])("stops when a file name is in a form it doesn't know: %s", (text) => {
     expect(() => load({ 'index.js': text, 'chunk-A.js': '' })).toThrow(
       "Can't tell what a view-only dashboard downloads: packages/react/dist/index.js mentions " +
@@ -565,14 +590,29 @@ describe('scripts/react-load-files.mjs', () => {
     );
   });
 
+  it.each(['styles.css', 'sub/chunk-A.js'])(
+    "doesn't say to build again when the import is ./%s",
+    (name) => {
+      expect(() =>
+        load({ 'index.js': `import './${name}';`, [name]: '', 'chunk-A.js': '' }),
+      ).toThrow(
+        "Can't tell what a view-only dashboard downloads: packages/react/dist/index.js imports " +
+          `./${name}, which is not a .js file directly in dist, and the script follows nothing ` +
+          'else. Look at that line of the built file, then teach scripts/react-load-files.mjs ' +
+          'this kind of file (decision 161).',
+      );
+    },
+  );
+
   it.each([
+    { name: 'dist is missing', files: {}, folder: 'missing' },
     { name: 'index.js is missing', files: { 'chunk-A.js': '' } },
     // Only regular files in dist are read, so a folder with the name doesn't count.
     { name: 'index.js is a folder', files: { 'index.js/notes.txt': '' } },
-  ] as { name: string; files: Record<string, string> }[])(
+  ] as { name: string; files: Record<string, string>; folder?: string }[])(
     'says to build first when $name',
-    ({ files }) => {
-      expect(() => load(files)).toThrow(
+    ({ files, folder }) => {
+      expect(() => load(files, folder)).toThrow(
         'packages/react/dist/index.js doesn\'t exist. Run "pnpm build" first; the size check ' +
           'reads the built files.',
       );
@@ -597,9 +637,11 @@ describe('the size budgets of the @tileloom/react ES module build', () => {
         ),
       ),
     ).toEqual([]);
-    expect(
-      files.filter((file) => read(`${dist}/${file}`).includes('function FieldInput(')),
-    ).toEqual(sharedLazy);
+    // toContain, so a second shared lazy chunk doesn't fail this.
+    const [fieldInput] = files.filter((file) =>
+      read(`${dist}/${file}`).includes('function FieldInput('),
+    );
+    expect(sharedLazy).toContain(fieldInput);
   });
 
   it('counts every file in at least one entry of .size-limit.mjs', async () => {

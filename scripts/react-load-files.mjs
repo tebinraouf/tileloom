@@ -2,12 +2,14 @@
 // the budgets in .size-limit.mjs (decision 161). The list is read from the built files because
 // chunk names contain a content hash. A reference this script can't classify stops the check: a
 // file dropped from the list without anyone noticing would go unmeasured.
-import { readdirSync, readFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // `from './x.js'`, `import './x.js'` and `import('./x.js')`. Group 1 is `(` for the last form,
-// group 3 the file name. The pattern is fixed; file names are compared as plain strings.
-const reference = /(?:from|import(\()?)\s*(['"])\.\/([^'"\n]*)\2/g;
+// group 3 the file name. The lookbehind keeps out a longer name that ends in one of the keywords,
+// such as `myimport(` or `loader.import(`. The pattern is fixed; file names are compared as plain
+// strings.
+const reference = /(?<![\w$.])(?:from|import(\()?)\s*(['"])\.\/([^'"\n]*)\2/g;
 const cantTell = "Can't tell what a view-only dashboard downloads: packages/react/dist/";
 
 /** How often `name` appears in `text`, not counting `<name>.map` in a source map comment. */
@@ -25,14 +27,15 @@ function mentions(text, name) {
  * files directly in `distDir` are read, so a symlink is never followed.
  */
 export function reactLoadFiles(distDir) {
-  const names = readdirSync(distDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
-    .map((entry) => entry.name);
-  if (!names.includes('index.js')) {
+  // Checked before the folder is read, so a missing dist gets the same message.
+  if (!lstatSync(join(distDir, 'index.js'), { throwIfNoEntry: false })?.isFile()) {
     throw new Error(
       'packages/react/dist/index.js doesn\'t exist. Run "pnpm build" first; the size check reads the built files.',
     );
   }
+  const names = readdirSync(distDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+    .map((entry) => entry.name);
 
   const initial = new Set(['index.js']);
   for (const file of initial) {
@@ -42,11 +45,14 @@ export function reactLoadFiles(distDir) {
       dynamic: match[1] !== undefined,
     }));
     for (const { name } of references) {
-      if (!names.includes(name)) {
-        throw new Error(
-          `${cantTell}${file} imports ./${name}, which isn't in dist. Run "pnpm build" again.`,
-        );
-      }
+      if (names.includes(name)) continue;
+      // A stylesheet or a file in a subfolder is not missing, so building again would not help.
+      throw new Error(
+        `${cantTell}${file} imports ./${name}, which ` +
+          (name.endsWith('.js') && !name.includes('/')
+            ? 'isn\'t in dist. Run "pnpm build" again.'
+            : 'is not a .js file directly in dist, and the script follows nothing else. Look at that line of the built file, then teach scripts/react-load-files.mjs this kind of file (decision 161).'),
+      );
     }
     for (const name of names) {
       if (name === file) continue;
