@@ -46,7 +46,7 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
     end of life.
 12. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
     which TypeScript 7 doesn't ship. This affects our build only, not consumers.
-13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.json`.
+13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.mjs`.
     Dependencies are not bundled into our output, so the host's bundler can dedupe them.
 
 - The workspace pins `@types/node` to the oldest supported Node line through a pnpm override.
@@ -1542,3 +1542,30 @@ Decided on 2026-12-12, while building decision 42.
      `props.field.kind`, a nested property. A component written for several types has to cast
      its props; a top-level `kind` prop would fix that and can be added later without breaking
      anything.
+
+## What the initial-load budget counts
+
+Decided on 2026-12-12.
+
+161. The `@tileloom/react initial load` entry counts what a view-only dashboard without a form
+     tile downloads: `index.js` and every file it reaches through static imports. Files behind
+     `import()` are not followed. It used to sum `index.js` and every `chunk-*.js`, which
+     included the 1,207 B chunk with `FieldInput` and the value helpers. Only the wizard, the
+     form tile and the Edit filters dialog import that chunk (decision 80 named the first two).
+     `.size-limit.json` became `.size-limit.mjs`, and `scripts/react-load-files.mjs` reads the
+     list from the built files, so a new chunk name needs no edit. If a built file names
+     another in a form the script doesn't know, the check stops with "Can't tell what a
+     view-only dashboard downloads" instead of leaving the file out.
+     The chunk that dropped out has its own entry, "shared lazy chunks": every `chunk-*.js`
+     outside the initial load. A build test fails if a file of the ES module build is counted
+     by no entry.
+     Limits: the old entry measured 14,339 B of the 14.5 kB the owner set (decision 99), 161 B
+     to spare. The new entries measure 13,132 B of 13.25 kB and 1,207 B of 1.25 kB. The limits
+     add up to the same 14,500 B, so nothing got more room; the initial load's own headroom
+     went from 161 B to 118 B. The owner can choose another split or another number.
+     The figures still move when a chunk's name changes, because the files are measured as
+     shipped and a name is part of the files that import it. Over 300 re-rolled names the
+     initial load measured 13,105 B to 13,173 B and the shared chunk 1,194 B to 1,224 B, so a
+     name change alone fails neither. Measuring copies with fixed names would give a steady
+     figure for files that are not shipped, about 50 B lower, and was left out. The CJS build
+     is one file and is not part of this figure. Nothing in the published packages changed.

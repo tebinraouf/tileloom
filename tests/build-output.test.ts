@@ -440,7 +440,8 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
     expect(read(`${dist}/${fieldInput[0]}`)).not.toContain('HostField');
   });
 
-  // `chunk-*` files are downloaded by every dashboard and counted by the initial-load budget.
+  // A `chunk-*` file that `index.js` imports statically is in the initial load. The others are
+  // counted by the shared lazy chunks entry (decision 161).
   // Code that only the wizard or only the form tile calls lives in their files (decision 158).
   it('keeps code with one caller out of the files every dashboard loads', () => {
     const shared = named('chunk-')
@@ -453,7 +454,8 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
   });
 
   // If it shared a module with the other files, the bundler would move that module into a new
-  // `chunk-*` file, which every dashboard loads and the initial-load budget counts.
+  // `chunk-*` file. If `index.js` imports that file statically, it is in the initial load.
+  // Otherwise the shared lazy chunks entry counts it (decision 161).
   it('imports no other tileloom file', () => {
     const [chunk] = named('HostField-');
     const source = read(`${dist}/${chunk}`);
@@ -462,5 +464,166 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
     );
     expect(imports.sort()).toEqual(['react', 'react/jsx-runtime']);
     expect(source).not.toMatch(/import\(|require\(/);
+  });
+});
+
+// The size budgets for the react ES module build take their file lists from the built files
+// (decision 161). A variable, so TypeScript doesn't look for types the files don't have.
+const loadFilesScript = '../scripts/react-load-files.mjs';
+const { reactLoadFiles } = (await import(loadFilesScript)) as {
+  reactLoadFiles: (distDir: string) => { initial: string[]; sharedLazy: string[] };
+};
+
+describe('scripts/react-load-files.mjs', () => {
+  const load = (files: Record<string, string>) => {
+    const dir = fixture(
+      {},
+      Object.fromEntries(Object.entries(files).map(([name, text]) => [`dist/${name}`, text])),
+    );
+    try {
+      return reactLoadFiles(join(dir, 'dist'));
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  };
+
+  it('follows a chain of static imports', () => {
+    expect(
+      load({
+        'index.js': "import { a } from './chunk-A.js';\n//# sourceMappingURL=index.js.map",
+        'chunk-A.js': 'import { b } from "./chunk-B.js";\n//# sourceMappingURL=chunk-A.js.map',
+        'chunk-B.js': 'export const b = 1;',
+        // Not JavaScript of the ES module build, so never listed.
+        'index.cjs': "require('./chunk-A.js');",
+        'chunk-A.js.map': '{}',
+      }),
+    ).toEqual({ initial: ['chunk-A.js', 'chunk-B.js', 'index.js'], sharedLazy: [] });
+  });
+
+  it('leaves out a file behind import() and what that file imports statically', () => {
+    expect(
+      load({
+        'index.js': "const Lazy = lazy(() => import('./Lazy-X.js'));",
+        'Lazy-X.js': "import { a } from './chunk-A.js';\nimport('./Other-Y.js');",
+        'Other-Y.js': "import { a } from './chunk-A.js';",
+        'chunk-A.js': 'export const a = 1;',
+      }),
+    ).toEqual({ initial: ['index.js'], sharedLazy: ['chunk-A.js'] });
+  });
+
+  it('puts a file in the initial load when it is imported both ways', () => {
+    expect(
+      load({
+        'index.js': "import './chunk-A.js';\nimport('./chunk-A.js');",
+        'chunk-A.js': 'export const a = 1;',
+      }).initial,
+    ).toEqual(['chunk-A.js', 'index.js']);
+  });
+
+  it('ends on a cycle', () => {
+    expect(
+      load({
+        'index.js': "import { a } from './chunk-A.js';",
+        'chunk-A.js': "import { b } from './chunk-B.js';\nimport './index.js';",
+        'chunk-B.js': "import { a } from './chunk-A.js';",
+      }).initial,
+    ).toEqual(['chunk-A.js', 'chunk-B.js', 'index.js']);
+  });
+
+  it("counts export from and a bare import './x.js' as static", () => {
+    expect(
+      load({
+        'index.js': "export { a } from './chunk-A.js';\nexport * from './chunk-B.js';",
+        'chunk-A.js': "import './chunk-C.js';",
+        'chunk-B.js': '',
+        'chunk-C.js': '',
+        'chunk-D.js': '',
+      }),
+    ).toEqual({
+      initial: ['chunk-A.js', 'chunk-B.js', 'chunk-C.js', 'index.js'],
+      sharedLazy: ['chunk-D.js'],
+    });
+  });
+
+  it.each([
+    "const next = './chunk-A.js';",
+    "import { a } from './chunk-A.js';\nconst again = 'chunk-A.js';",
+    "import(/* webpackIgnore: true */ './chunk-A.js');",
+    "require('./chunk-A.js');",
+  ])("stops when a file name is in a form it doesn't know: %s", (text) => {
+    expect(() => load({ 'index.js': text, 'chunk-A.js': '' })).toThrow(
+      "Can't tell what a view-only dashboard downloads: packages/react/dist/index.js mentions " +
+        'chunk-A.js in a way that is neither a static import nor import(). Look at that line of ' +
+        'the built file, then teach scripts/react-load-files.mjs the new form (decision 161).',
+    );
+  });
+
+  it("stops when an imported file isn't in dist", () => {
+    expect(() => load({ 'index.js': "import { a } from './chunk-A.js';" })).toThrow(
+      "Can't tell what a view-only dashboard downloads: packages/react/dist/index.js imports " +
+        './chunk-A.js, which isn\'t in dist. Run "pnpm build" again.',
+    );
+  });
+
+  it.each([
+    { name: 'index.js is missing', files: { 'chunk-A.js': '' } },
+    // Only regular files in dist are read, so a folder with the name doesn't count.
+    { name: 'index.js is a folder', files: { 'index.js/notes.txt': '' } },
+  ])('says to build first when $name', ({ files }) => {
+    expect(() => load(files)).toThrow(
+      'packages/react/dist/index.js doesn\'t exist. Run "pnpm build" first; the size check ' +
+        'reads the built files.',
+    );
+  });
+});
+
+describe('the size budgets of the @tileloom/react ES module build', () => {
+  const dist = 'packages/react/dist';
+  const files = builtFiles('react')
+    .filter((file) => dirname(file) === dist && file.endsWith('.js'))
+    .map((file) => basename(file));
+
+  it('counts in the initial load only what a view-only dashboard downloads', () => {
+    read(`${dist}/index.js`);
+    const { initial, sharedLazy } = reactLoadFiles(fileURLToPath(new URL(dist, root)));
+    expect(initial).toContain('index.js');
+    expect(
+      initial.filter((file) =>
+        ['AddWidgetDialog-', 'FormTile-', 'HostField-', 'EditFiltersDialog-'].some((prefix) =>
+          file.startsWith(prefix),
+        ),
+      ),
+    ).toEqual([]);
+    expect(
+      files.filter((file) => read(`${dist}/${file}`).includes('function FieldInput(')),
+    ).toEqual(sharedLazy);
+  });
+
+  it('counts every file in at least one entry of .size-limit.mjs', async () => {
+    read(`${dist}/index.js`);
+    const config = '../.size-limit.mjs';
+    const { default: entries } = (await import(config)) as {
+      default: { path: string | string[]; rolldown?: boolean }[];
+    };
+    // The entries that measure files as built. Their paths are file names or have one `*`.
+    const patterns = entries
+      .filter((entry) => entry.rolldown === false)
+      .flatMap((entry) => entry.path)
+      .map((path) => path.split('*'));
+    const uncounted = files.filter(
+      (file) =>
+        !patterns.some(([start, end]) =>
+          end === undefined
+            ? `${dist}/${file}` === start
+            : `${dist}/${file}`.startsWith(start!) && file.endsWith(end),
+        ),
+    );
+    expect(
+      uncounted.map(
+        (file) =>
+          `${dist}/${file} is counted by no entry in .size-limit.mjs. Every file of the ES ` +
+          'module build needs a budget: give the new lazy file its own entry (decision 161).',
+      ),
+    ).toEqual([]);
   });
 });
