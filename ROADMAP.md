@@ -102,11 +102,9 @@ Adoption comes first (decisions 87 to 98):
       `@tileloom/core/queries` entry lists a dashboard's queries so a host can prefetch them
       into its own `QueryClient`, and `<Dashboard>` shows data that is already in the
       `queryClient` it is given on its first render, on the server too (decisions 89, 147 to 151)
-- [ ] Fetch widget data on the server, shown in `examples/next` and `examples/tanstack-start`,
-      with the smoke-test assertions that the data is in the server's HTML and that the first
-      load makes no data request (decisions 89, 152). This waits until the release that
-      carries `@tileloom/core/queries` is on npm: a copy of an example installs tileloom from
-      npm, and 0.9.0 has no such entry. Until then the scheduled pipeline takes the next item
+- [x] Fetch widget data on the server, shown in `examples/next` and `examples/tanstack-start`;
+      the smoke test requires the data in the server's HTML and no data request on the first
+      load (decisions 89, 152, 183 to 187)
 
 Then features:
 

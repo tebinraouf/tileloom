@@ -1,11 +1,6 @@
 import { defineDataSource } from '@tileloom/core';
 import * as z from 'zod';
-import {
-  getItemsPerDay,
-  getRevenue,
-  getTopProducts,
-  type ApiResult,
-} from '../shared/handlers.ts';
+import { getItemsPerDay, getRevenue, getTopProducts, type ApiResult } from '../shared/handlers.ts';
 import type { User } from '../shared/session.ts';
 
 // The server's side of client/data-sources.ts: the same three ids and the same results, without

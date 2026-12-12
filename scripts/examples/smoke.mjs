@@ -35,11 +35,13 @@ const sent = (request) => `${request.method()} ${request.url()}`;
  * Collects everything that counts as a problem on a page: console errors and warnings (React
  * reports a hydration mismatch this way), uncaught errors, requests that failed and responses
  * from 400 up. Each is recorded with the step it happened in, which `step()` returns. `open`
- * holds the requests that have neither finished nor failed yet.
+ * holds the requests that have neither finished nor failed yet, and `requests` every request the
+ * page sent.
  */
 function watch(page, step) {
   const problems = [];
   const responses = [];
+  const requests = [];
   const open = new Set();
   const problem = (what) => problems.push(`${what} during "${step()}"`);
   page.on('console', (message) => {
@@ -48,7 +50,10 @@ function watch(page, step) {
     }
   });
   page.on('pageerror', (error) => problem(`page error: ${error.message}`));
-  page.on('request', (request) => open.add(request));
+  page.on('request', (request) => {
+    requests.push(request);
+    open.add(request);
+  });
   page.on('requestfinished', (request) => open.delete(request));
   page.on('requestfailed', (request) => {
     open.delete(request);
@@ -60,7 +65,7 @@ function watch(page, step) {
     responses.push(response);
     if (response.status() >= 400) problem(`${response.status()}: ${sent(response.request())}`);
   });
-  return { problems, responses, open };
+  return { problems, responses, requests, open };
 }
 
 /**
@@ -98,6 +103,62 @@ async function dataShown(page) {
   assert.ok(
     widths.some((width) => width > 100),
     'the chart tile has no drawing wider than 100px',
+  );
+}
+
+/** Whether a request is for data: `/api/` is the one address every example serves it from. */
+const forData = (request) => new URL(request.url()).pathname.startsWith('/api/');
+
+/**
+ * For an example that fetches widget data on the server: with scripts off nothing in the page
+ * can fetch, so what a tile shows is what the server put in the HTML.
+ */
+async function dataInHtml(browser, url) {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    const requests = [];
+    page.on('request', (request) => requests.push(request));
+    await page.goto(url);
+    assert.match(
+      await text(tile(page, 'Revenue')),
+      MONEY,
+      "the server's HTML has no revenue: the Revenue tile wasn't rendered with its data",
+    );
+    assert.ok(
+      (await tile(page, 'Top products').getByRole('listitem').count()) > 0,
+      "the server's HTML lists no product in Top products",
+    );
+    assert.doesNotMatch(
+      await text(tile(page, 'Items sold per day')),
+      /Loading/,
+      "the chart tile says Loading in the server's HTML",
+    );
+    for (const name of ['Revenue', 'Items sold per day', 'Top products']) {
+      // The tile's body carries the attribute, not the <article>.
+      const busy = await tile(page, name)
+        .locator('[aria-busy]')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-busy')));
+      assert.deepEqual(busy, ['false'], `the ${name} tile is marked busy in the server's HTML`);
+    }
+    const asked = requests.filter(forData).map(sent);
+    assert.equal(asked.length, 0, `a page with scripts off asked for data: ${asked.join(', ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * For an example that fetches widget data on the server: once the page's requests have
+ * finished, none of them from index `from` on was for data. `when` ends the failure's sentence.
+ */
+async function noDataRequest(requests, open, from, when) {
+  await quiet(open, 'its requests are counted');
+  const asked = requests.slice(from).filter(forData).map(sent);
+  assert.equal(
+    asked.length,
+    0,
+    `the page asked for data ${when}, though the server sent it with the page: ${asked.join(', ')}`,
   );
 }
 
@@ -378,7 +439,17 @@ async function dashboardOverHttp({ url, step, dashboardFile }) {
   await writeFile(dashboardFile, before);
 }
 
-async function manager({ page, url, step, responses, open, dashboardFile, recorded }) {
+async function manager({
+  page,
+  url,
+  step,
+  responses,
+  requests,
+  open,
+  dashboardFile,
+  recorded,
+  prefetches,
+}) {
   step('the starter dashboard opens');
   await dashboardShown(page, 'Store overview');
   await page.getByText('Signed in as Demo Manager').waitFor();
@@ -392,10 +463,13 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
   await dataShown(page);
   const first = await text(tile(page, 'Top products').getByRole('listitem').first());
   assert.match(first, /Flat white/);
-  assert.ok(
-    responses.some((r) => r.status() === 200 && r.url().includes('/api/stores/harbor/revenue')),
-    'the page never asked the server for revenue',
-  );
+  if (prefetches) await noDataRequest(requests, open, 0, 'on the first load');
+  else {
+    assert.ok(
+      responses.some((r) => r.status() === 200 && r.url().includes('/api/stores/harbor/revenue')),
+      'the page never asked the server for revenue',
+    );
+  }
 
   step('a filter changes the data');
   const revenue = () => text(tile(page, 'Revenue'));
@@ -427,6 +501,7 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
     form.getByRole('button', { name: 'Log a sale' }).click(),
   ]);
   await until(async () => (await revenue()) !== all, 'revenue to include the sale');
+  const withSale = await revenue();
 
   step('Edit is reachable with the keyboard');
   // A click on the page heading puts the starting point for Tab at the top of the page.
@@ -489,9 +564,13 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
   // The viewer pass sends this save again, as a user who may not save.
   recorded.save = sentSave;
   await quiet(open, 'the reload');
+  const beforeReload = requests.length;
   await page.reload();
   await dashboardShown(page, 'Smoke test');
   await dataShown(page);
+  // Whatever renders the page has to see the sale a route logged: the same memory, in an example.
+  assert.equal(await revenue(), withSale, 'a logged sale was gone after a reload');
+  if (prefetches) await noDataRequest(requests, open, beforeReload, 'after a reload');
 
   step('the server refuses bad requests');
   await refused(url, 403, 'GET', '/api/stores/oldtown/revenue');
@@ -568,11 +647,12 @@ async function manager({ page, url, step, responses, open, dashboardFile, record
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
 }
 
-async function viewer({ page, url, step, dashboardFile, recorded }) {
+async function viewer({ page, url, step, requests, open, dashboardFile, recorded, prefetches }) {
   step('the saved dashboard outlived a restart');
   await dashboardShown(page, 'Smoke test');
   await page.getByText('Signed in as Demo Viewer').waitFor();
   await dataShown(page);
+  if (prefetches) await noDataRequest(requests, open, 0, 'on the first load, as a viewer');
 
   step('a viewer gets no Edit button and no form');
   assert.equal(
@@ -613,10 +693,11 @@ async function viewer({ page, url, step, dashboardFile, recorded }) {
   assert.equal(await readFile(dashboardFile, 'utf8'), before);
 }
 
-async function damaged({ page, step, dashboardFile }) {
+async function damaged({ page, step, requests, open, dashboardFile, prefetches }) {
   step('a damaged file gives the starter dashboard and a notice');
   await dashboardShown(page, 'Store overview');
   await page.getByRole('status').filter({ hasText: "couldn't be read" }).waitFor();
+  if (prefetches) await noDataRequest(requests, open, 0, 'on the first load of the starter');
   assert.equal(await readFile(dashboardFile, 'utf8'), DAMAGED);
 }
 
@@ -633,8 +714,10 @@ const PASSES = [
  * - `log(pass)` is called as each pass begins.
  * - `dashboardFile` is where the example was told to save its dashboard (`DASHBOARD_FILE`).
  * - `screenshot` is where a picture of the page goes when a pass fails.
+ * - `prefetches` says the example fetches widget data on the server. Every pass then requires
+ *   the data in the server's HTML and no request to `/api/` while the page loads.
  */
-export async function smoke({ start, log, dashboardFile, screenshot }) {
+export async function smoke({ start, log, dashboardFile, screenshot, prefetches = false }) {
   let browser;
   try {
     browser = await chromium.launch();
@@ -656,7 +739,7 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
       const server = await start(pass.env);
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       let current = 'the page opens';
-      const { problems, responses, open } = watch(page, () => current);
+      const { problems, responses, requests, open } = watch(page, () => current);
       // Set when the failure text already lists `problems`, so they aren't printed twice.
       let listed = false;
       try {
@@ -665,7 +748,13 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
         await page.evaluate(() => console.warn('canary'));
         await until(() => problems.length > 0, 'the canary warning to be noticed', 5000);
         problems.length = 0;
+        requests.length = 0;
 
+        if (prefetches) {
+          current = "the server's HTML has the data";
+          await dataInHtml(browser, server.url);
+          current = 'the page opens';
+        }
         await page.goto(server.url);
         await pass.run({
           page,
@@ -673,7 +762,9 @@ export async function smoke({ start, log, dashboardFile, screenshot }) {
           dashboardFile,
           recorded,
           responses,
+          requests,
           open,
+          prefetches,
           step: (name) => (current = name),
         });
         current = 'the browser reported nothing';

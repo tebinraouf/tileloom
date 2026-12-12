@@ -34,6 +34,29 @@ const NOT_COPIED = [
   '.env',
 ];
 
+// The examples that fetch widget data on the server. Named here and not read from the page: a
+// broken prefetch must fail, not pass as an example that doesn't prefetch (decision 152).
+export const PREFETCHING = new Set(['next', 'tanstack-start']);
+// The example and @tileloom/react must share one copy of each: the example makes the QueryClient
+// that the dashboard uses.
+const ONE_COPY = ['@tanstack/react-query', '@tanstack/query-core'];
+
+/**
+ * What to say about the first second copy of TanStack Query among a lockfile's `packages` keys,
+ * or undefined when each package is installed once, at the top level, or not at all.
+ */
+export function secondCopy(keys) {
+  for (const key of keys) {
+    const name = ONE_COPY.find((entry) => key.endsWith(`node_modules/${entry}`));
+    if (name && key !== `node_modules/${name}`) {
+      return (
+        `A second copy of ${name} was installed at ${key}. Pin the example's version inside ` +
+        'the range @tileloom/react depends on.'
+      );
+    }
+  }
+}
+
 /** Runs a command and resolves to its output. A failure carries the output in its message. */
 async function run(command, commandArgs, cwd) {
   try {
@@ -90,9 +113,22 @@ async function prepare(name, tmp, tarballs) {
   return copy;
 }
 
-/** Fails unless the copy has exactly one copy of each @tileloom package, at this commit's version. */
-async function checkInstalled(copy, tarballs) {
+/**
+ * Fails unless the copy has exactly one copy of each @tileloom package, at this commit's version,
+ * and no second copy of TanStack Query. An example that prefetches must also depend on
+ * @tanstack/react-query itself, not import the one @tileloom/react happens to bring.
+ */
+async function checkInstalled(copy, tarballs, prefetches) {
   const lock = JSON.parse(await readFile(path.join(copy, 'package-lock.json'), 'utf8'));
+  const second = secondCopy(Object.keys(lock.packages));
+  if (second) throw new Error(second);
+  const { dependencies } = JSON.parse(await readFile(path.join(copy, 'package.json'), 'utf8'));
+  if (prefetches && !dependencies?.['@tanstack/react-query']) {
+    throw new Error(
+      'This example fetches widget data on the server, so its package.json needs ' +
+        '@tanstack/react-query in "dependencies" (see examples/README.md).',
+    );
+  }
   const installed = Object.keys(lock.packages).filter((key) =>
     key.includes('node_modules/@tileloom/'),
   );
@@ -183,7 +219,7 @@ async function testExample(name, tmp, tarballs) {
     const copy = await prepare(name, tmp, tarballs);
     log((step = 'install'));
     await run('npm', ['install', '--no-fund', '--no-audit'], copy);
-    await checkInstalled(copy, tarballs);
+    await checkInstalled(copy, tarballs, PREFETCHING.has(name));
     log((step = 'audit'));
     await run('npm', ['audit'], copy);
     log((step = 'build'));
@@ -194,6 +230,7 @@ async function testExample(name, tmp, tarballs) {
       start: (env) => start(copy, dashboardFile, env),
       log: (pass) => log(`smoke: ${pass}`),
       dashboardFile,
+      prefetches: PREFETCHING.has(name),
       screenshot: path.join(tmp, `${name}-failure.png`),
     });
     return true;
@@ -208,6 +245,10 @@ async function main() {
   const unknown = named.filter((name) => !all.includes(name));
   if (unknown.length > 0) {
     throw new Error(`No such example: ${unknown.join(', ')}. There are: ${all.join(', ')}`);
+  }
+  const missing = [...PREFETCHING].filter((name) => !all.includes(name));
+  if (missing.length > 0) {
+    throw new Error(`PREFETCHING names ${missing.join(', ')}, which isn't under examples/.`);
   }
   const examples = named.length > 0 ? named : all;
   const tmp = await mkdtemp(path.join(tmpdir(), 'tileloom-examples-'));
@@ -232,7 +273,10 @@ async function main() {
   console.log(`examples: ${examples.length} passed`);
 }
 
-await main().catch((error) => {
-  console.error(error.message);
-  process.exit(1);
-});
+// Not when a test imports this file for `secondCopy` and `PREFETCHING`.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await main().catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
+}

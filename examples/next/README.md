@@ -1,8 +1,8 @@
 # tileloom example: Next.js
 
 A Next.js App Router app showing a tileloom dashboard the way a real app would use it: a server
-component loads the saved dashboard, the tiles get their data from route handlers, and Save is a
-server action. The signed-in user decides what the page shows and may do. Everything in it is
+component loads the saved dashboard and the tiles' data, so the first response already shows the
+numbers; after that the tiles get their data from route handlers, and Save is a server action. The signed-in user decides what the page shows and may do. Everything in it is
 made up: a coffee-shop chain with two stores and three months of generated sales.
 
 ## Run it
@@ -39,15 +39,18 @@ If the page says it couldn't load the dashboard, the terminal says why; a `DEMO_
 
 ## What to try
 
-1. Change **Category** or **Period** above the tiles. Each tile asks the server again with the
-   new values.
-2. Log a sale in the form tile. Revenue, Items sold per day and Top products fetch again. The
+1. Open the page's source (View Source). Revenue and Top products are in the HTML, and the
+   Network tab shows no request to `/api/stores/` on the first load.
+2. Change **Category** or **Period** above the tiles. Each tile asks the server again with the
+   new values. Change it back within a minute and nothing is asked: the browser keeps each
+   answer for 60 seconds.
+3. Log a sale in the form tile. Revenue, Items sold per day and Top products fetch again. The
    sale lands on 30 November 2026, the last day of the sample data, and is forgotten when the
    server restarts.
-3. Press **Edit**, move a tile or add a widget, and **Save**. The dashboard is written to
+4. Press **Edit**, move a tile or add a widget, and **Save**. The dashboard is written to
    `data/dashboard.json` and is still there after a reload or a restart. Delete the file to get
    the starter dashboard back.
-4. Stop the server and start it as someone who may only look: `DEMO_USER=viewer npm run dev`.
+5. Stop the server and start it as someone who may only look: `DEMO_USER=viewer npm run dev`.
    The Edit button is gone, the form says the account can't use it, and the server refuses a
    save or a sale from that user even if the request is sent by hand.
 
@@ -56,8 +59,8 @@ If the page says it couldn't load the dashboard, the terminal says why; a `DEMO_
 What Next.js serves (`app/`):
 
 - `layout.tsx` has the `<html>` element and the title, and imports tileloom's stylesheet.
-- `page.tsx` is a server component. It reads the user and the saved dashboard and renders
-  `<StoreDashboard>`.
+- `page.tsx` is a server component. It reads the user and the saved dashboard, fetches the
+  tiles' data and renders `<StoreDashboard>`.
 - `error.tsx` is shown when `page.tsx` throws.
 - `save-dashboard.ts` is the server action that saves the dashboard.
 - `globals.css` is the page's own styling.
@@ -69,11 +72,16 @@ What Next.js serves (`app/`):
 
 What runs in the browser (`client/`):
 
-- `dashboard.tsx` starts with `'use client'`. It renders `<Dashboard>` and has its save
-  callback.
+- `dashboard.tsx` starts with `'use client'`. It renders `<Dashboard>`, has its save callback
+  and holds the page's `QueryClient`.
 - `data-sources.ts` has the three data sources. Each calls one route handler.
 - `actions.ts` has the "Log a sale" action behind the form tile.
 - `api.ts` is a small `fetch` wrapper for the server's JSON.
+
+What runs only on the server (`server/`):
+
+- `data-sources.ts` has the same three data sources for the server. Each calls a function in
+  `shared/handlers.ts` directly, as the signed-in user.
 
 Shared by every example (`shared/`):
 
@@ -87,8 +95,7 @@ Shared by every example (`shared/`):
 `app/page.tsx` is a server component. It reads who is signed in and the saved dashboard, and
 passes both to `client/dashboard.tsx` as plain JSON. That file starts with `'use client'` and
 renders `<Dashboard>`. Data sources, actions and `onSave` are functions, and functions can't be
-passed from a server component, so they live on the client side. `<Dashboard>` is rendered on
-the server once, as tile frames showing Loading; the data is fetched in the browser.
+passed from a server component, so they live on the client side.
 
 A data source is your code calling your API. Each one here fetches from a route handler under
 `app/api/stores/[storeId]/` and turns the server's answer into a scalar, a series or a table.
@@ -114,12 +121,37 @@ The signed-in user decides three things: the `context` (`{ storeId }`, the user'
 prop, and the page uses it only to decide what to show. The server checks again on every
 request, because a request doesn't have to come from the page.
 
+## Data on the first response
+
+`app/page.tsx` asks tileloom which requests the saved dashboard makes (`dashboardQueries` from
+`@tileloom/core/queries`), runs them on the server into a new TanStack `QueryClient`, and passes
+`dehydrate(queryClient)` to the client component. `client/dashboard.tsx` creates its own
+`QueryClient`, calls `hydrate`, and gives it to `<Dashboard queryClient>`. The tiles are in the
+HTML with their data, and the browser makes no data request until something changes.
+
+- The server's data sources (`server/data-sources.ts`) don't call this app over HTTP. They call
+  the functions the route handlers call, with the user from the session, so the same checks run. They must
+  have the same ids and return the same results as `client/data-sources.ts`.
+- The `context` given to `dashboardQueries` must equal the one given to `<Dashboard>`. If they
+  differ the tile just loads in the browser.
+- The server makes a `QueryClient` per request. One shared between requests would show one
+  user's data to the next.
+- The browser's client has `staleTime: 60_000`. Without it every tile fetches again as soon as
+  the page hydrates.
+- A query that fails on the server is left out: its tile says Loading in the HTML and the
+  browser asks again. To log it, use `queryClient.fetchQuery(query).catch(console.error)` in
+  place of `prefetchQuery`.
+- The form tile has no data, so it still says Loading in the HTML. The chart is drawn once the
+  page hydrates; its numbers are in the HTML as a table for screen readers.
+- The page waits for the slowest query. To leave one out, filter the list by `dataSourceId`.
+
 ## In your own app
 
 Each stand-in maps to something your app already has:
 
 - `shared/session.ts`: your session and user lookup.
 - `shared/sales.ts`: your database or API.
+- `server/data-sources.ts`: the same queries your route handlers run, called directly.
 - `shared/dashboard-store.ts`: a table with one row per user, team or customer.
 - `app/api/` and `app/save-dashboard.ts`: the route handlers and server actions you already
   have.
@@ -149,4 +181,5 @@ This is an example, not a starter kit for production. It leaves these out:
 `../vite` is the same dashboard as a Vite single-page app, `../tanstack-start` is it on
 TanStack Start and `../react-router` is it on React Router. `shared/` is identical in all four,
 and so are the three files in `client/` other than `dashboard.tsx`, which the Vite example keeps
-in `src/`.
+in `src/`. `../tanstack-start` fetches the tiles' data on the server too; `../vite` and
+`../react-router` load it in the browser.

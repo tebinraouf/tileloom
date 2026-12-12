@@ -8,7 +8,7 @@ with `@tileloom/core/queries`.
 ## Status
 
 - [x] Design spec (below), 2026-12-12
-- [ ] Engineer
+- [x] Engineer round 1 finished 2026-12-12 (deviations: aria-busy is asserted on the element inside the tile, test.mjs runs main() only when executed directly, extra unit test tests/examples-install.test.ts)
 - [ ] Review round 1 (rounds used so far: 0 of 3)
 
 ## Reviewer's open findings
@@ -28,6 +28,7 @@ One finding changes the scope: `shared/sales.ts` has to change in all four examp
 I built the packages, then installed, built and started both examples from the packed tarballs. I drove them with the pre-installed Playwright, because `pnpm test:examples` can't find a Chromium for the repo's Playwright 1.66 on this machine.
 
 **Before the change, both examples behave the same:**
+
 - The server's HTML has four `<article>` tiles, each with `aria-busy="true"` and the text "Loading". It has no money figure and no product name.
 - After hydration the browser makes three data requests:
   - `GET /api/stores/harbor/revenue?category=all&from=2026-11-01&to=2026-11-30`
@@ -36,6 +37,7 @@ I built the packages, then installed, built and started both examples from the p
 - There are no console errors or warnings.
 
 **With the prototype of this spec, in both examples:**
+
 - The server's HTML has Revenue "$16,993.75 Up +11% vs $15,309.25", the chart's "Chart data" table, and Top products "Flat white 947 …". Those three tiles are `aria-busy="false"`.
 - The form tile still says "Loading" in the HTML (decision 149), and the chart's canvas draws after hydration.
 - The first load makes zero `/api/` requests and no `/_serverFn/` request, with no console problems.
@@ -45,6 +47,7 @@ I built the packages, then installed, built and started both examples from the p
 - A dashboard with one query the server refuses (`storeId: 'oldtown'`, a 403) shows that tile as "Loading" in the HTML with no error text. The browser then fetches it four times (the usual retries) and shows "Couldn't load this widget. The server answered 403. Try again". The tile next to it was prefetched.
 
 **The finding, in Next.js only.** A page and its route handlers each get their own copy of `shared/sales.ts`, in `next start` and in `next dev`.
+
 - I logged a sale through `POST /api/stores/harbor/sales`. The revenue route then answered 17,025.75, but the server-rendered page still said $16,993.75.
 - With prefetching, "What to try" step 2 followed by a reload would make the sale vanish, then reappear a minute later.
 - TanStack Start's single server bundle doesn't have the problem.
@@ -53,6 +56,7 @@ I built the packages, then installed, built and started both examples from the p
 ## 1. The developer problem
 
 A developer who copies either example gets a page whose tiles all say "Loading" and then make three requests, although the server already knew the user and the dashboard. `@tileloom/core/queries` (0.10.0) fixes that, but the root README only has two generic snippets. They don't show:
+
 - where the server's data sources come from without the server calling its own HTTP API;
 - how the signed-in user reaches them;
 - where the `QueryClient` lives in each framework;
@@ -83,12 +87,7 @@ It sits in a new top-level `server/` folder next to `client/`. It makes no HTTP 
 ```ts
 import { defineDataSource } from '@tileloom/core';
 import * as z from 'zod';
-import {
-  getItemsPerDay,
-  getRevenue,
-  getTopProducts,
-  type ApiResult,
-} from '../shared/handlers.ts';
+import { getItemsPerDay, getRevenue, getTopProducts, type ApiResult } from '../shared/handlers.ts';
 import type { User } from '../shared/session.ts';
 
 // The server's side of client/data-sources.ts: the same three ids and the same results, without
@@ -133,6 +132,7 @@ export function serverDataSources(user: User) {
 ### 2.2 `examples/next`
 
 **`package.json`**
+
 - The three `@tileloom/*` ranges become `>=0.10.0 <1`.
 - Add `"@tanstack/react-query": "5.108.7"` to `dependencies`. It is exact, the newest on npm, and inside `@tileloom/react`'s `^5.108.7`.
 
@@ -167,6 +167,7 @@ export default async function Page() {
 ```
 
 **`client/dashboard.tsx`**
+
 - Import `hydrate, QueryClient, type DehydratedState` from `@tanstack/react-query`.
 - Add this to `Props`:
 
@@ -194,6 +195,7 @@ const [queryClient] = useState(() => {
 - No other file changes: routes, `save-dashboard.ts`, `next.config.ts` and `tsconfig.json` stay as they are (the tsconfig already includes `**/*.ts`).
 
 **`README.md`**
+
 - Intro sentence: "…a server component loads the saved dashboard **and the tiles' data, so the first response already shows the numbers**; after that the tiles get their data from route handlers, and Save is a server action."
 - "What to try" step 1, append: "Change it back within a minute and nothing is asked: the browser keeps each answer for 60 seconds."
 - A new step, placed before step 1: "Open the page's source (View Source). Revenue and Top products are in the HTML, and the Network tab shows no request to `/api/stores/` on the first load."
@@ -220,12 +222,15 @@ const [queryClient] = useState(() => {
 ### 2.3 `examples/tanstack-start`
 
 **`package.json`**
+
 - The same two changes as Next.js: ranges `>=0.10.0 <1`, and `"@tanstack/react-query": "5.108.7"`.
 
 **`tsconfig.json`**
+
 - `"include": ["src", "client", "server", "shared", "vite.config.ts"]`.
 
 **`src/dashboard.functions.ts`**
+
 - New imports: `QueryClient` from `@tanstack/react-query`, `type JsonValue, type ShapedResult` from `@tileloom/core`, `dashboardQueries` from `@tileloom/core/queries`, and `serverDataSources`.
 - Add this type:
 
@@ -264,12 +269,14 @@ return { session, saved, prefetched };
 - The client bundle held no server code.
 
 **`src/routes/index.tsx`**
+
 - Read `prefetched` from `Route.useLoaderData()` and pass it to `<StoreDashboard prefetched={prefetched} />`.
 - Add one route option, with a comment: `headers: () => ({ 'Cache-Control': 'private, no-store' })`. Comment: "The HTML holds this user's numbers, so no shared cache may keep it."
 - Why: Start sends no `Cache-Control` on the page today, whereas Next.js already sends `private, no-cache, no-store`. I verified the option produces the header on 1.170.1.
 - If the reviewer wants the smallest diff, this line is the one optional part; the README bullet below would then say it is left out.
 
 **`client/dashboard.tsx`**
+
 - Import `QueryClient` from `@tanstack/react-query`, and `type Prefetched` alongside `saveDashboard`.
 - Add this to `Props`:
 
@@ -287,6 +294,7 @@ for (const { queryKey, data } of prefetched) client.setQueryData(queryKey, data)
 - Pass `queryClient={queryClient}` to `<Dashboard>`.
 
 **`README.md`**
+
 - Intro: "…a route loader gets the saved dashboard **and the tiles' data** from a server function, **so the first response already shows the numbers**; after that the tiles get their data from server routes…"
 - The same two "What to try" edits as Next.js.
 - `src/` list: "`dashboard.functions.ts` has the two server functions: `loadPage`, which also fetches the tiles' data, and `saveDashboard`."
@@ -302,19 +310,20 @@ for (const { queryKey, data } of prefetched) client.setQueryData(queryKey, data)
 
 ## 3. What a person sees
 
-| Situation | What they see |
-|---|---|
-| First load | Revenue, the chart's data table and Top products are in the HTML with `aria-busy="false"`. The form tile says Loading until scripts run, and the chart draws at hydration. There are no `/api/` requests and no layout shift. |
-| A query fails on the server | That tile says Loading in the HTML, with no error text or error object sent. The browser fetches with the usual retries, then shows data or "Couldn't load this widget. … Try again". Other tiles are unaffected, and nothing is logged on the server by default. |
-| Viewer or manager | The same prefetched data: the user comes from `currentUser()` on the server and both demo users have the same store. The viewer has no Edit button and the form tile says "Your account can't use this form." A store the user may not read is refused by the handler on the server exactly as over HTTP. |
-| After a save or edit | The `QueryClient` lives for the page. Existing tiles keep their data; a widget added in the wizard fetches in the browser. After Save and a reload, the server prefetches for the saved dashboard. |
-| Filters | The server uses each variable's declared default, and the page passes no `initialVariables` on either side. Changing a filter fetches in the browser. Changing back within 60 seconds shows the cached answer with no request. |
-| Logging a sale | Invalidates and refetches three tiles at once; `staleTime` doesn't delay it. After a reload the server's HTML includes the sale (needs 2.0). |
-| Refresh button on a tile | Fetches, as before. |
+| Situation                   | What they see                                                                                                                                                                                                                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First load                  | Revenue, the chart's data table and Top products are in the HTML with `aria-busy="false"`. The form tile says Loading until scripts run, and the chart draws at hydration. There are no `/api/` requests and no layout shift.                                                                             |
+| A query fails on the server | That tile says Loading in the HTML, with no error text or error object sent. The browser fetches with the usual retries, then shows data or "Couldn't load this widget. … Try again". Other tiles are unaffected, and nothing is logged on the server by default.                                         |
+| Viewer or manager           | The same prefetched data: the user comes from `currentUser()` on the server and both demo users have the same store. The viewer has no Edit button and the form tile says "Your account can't use this form." A store the user may not read is refused by the handler on the server exactly as over HTTP. |
+| After a save or edit        | The `QueryClient` lives for the page. Existing tiles keep their data; a widget added in the wizard fetches in the browser. After Save and a reload, the server prefetches for the saved dashboard.                                                                                                        |
+| Filters                     | The server uses each variable's declared default, and the page passes no `initialVariables` on either side. Changing a filter fetches in the browser. Changing back within 60 seconds shows the cached answer with no request.                                                                            |
+| Logging a sale              | Invalidates and refetches three tiles at once; `staleTime` doesn't delay it. After a reload the server's HTML includes the sale (needs 2.0).                                                                                                                                                              |
+| Refresh button on a tile    | Fetches, as before.                                                                                                                                                                                                                                                                                       |
 
 ## 4. Test tooling
 
 **`scripts/examples/test.mjs`**
+
 - Add `const PREFETCHING = new Set(['next', 'tanstack-start']);` with this comment: "The examples that fetch widget data on the server. Named here and not read from the page: a broken prefetch must fail, not pass as an example that doesn't prefetch (decision 152)."
 - `main()` throws if a name in the set isn't in `listExamples()`.
 - `testExample` passes `prefetches: PREFETCHING.has(name)` to `smoke()`.
@@ -322,6 +331,7 @@ for (const { queryKey, data } of prefetched) client.setQueryData(queryKey, data)
 - For a prefetching example, `checkInstalled` also throws if the copy's `package.json` has no `@tanstack/react-query` dependency. Otherwise the example would be importing a hoisted transitive package; the prototype built without the dependency.
 
 **`scripts/examples/smoke.mjs`**
+
 - `smoke({ …, prefetches })`. `watch()` also returns `requests`, every request the page sent.
 - **The data is in the server's HTML.** When `prefetches`, in every pass, before `page.goto`:
   - Set the step to "the server's HTML has the data".
@@ -346,16 +356,19 @@ for (const { queryKey, data } of prefetched) client.setQueryData(queryKey, data)
 ## 5. Docs
 
 **`examples/README.md`**
+
 - The `next` bullet: "…A server component loads the dashboard and the tiles' data, route handlers serve the data after that, and a server action saves."
 - The `tanstack-start` bullet, likewise: "A route loader gets the dashboard and the tiles' data from a server function…".
 - A new contract point 8: "An example that fetches widget data on the server has `@tanstack/react-query` as a direct dependency, at an exact version inside the range `@tileloom/react` depends on, and is named in `PREFETCHING` in `scripts/examples/test.mjs`. The smoke test then requires the data in the server's HTML and no request to `/api/` on the first load. No example may install a second copy of `@tanstack/react-query` or `@tanstack/query-core`."
 - The `pnpm test:examples` paragraph: mention the single-copy check.
 
 **Root `README.md`**
+
 - Yes, the section may now point at the examples. After the "Four things to know" list in "Fetching data on the server", add: "[`examples/next`](examples/next) and [`examples/tanstack-start`](examples/tanstack-start) do this end to end, with a signed-in user. TanStack Start's server functions can't return `dehydrate()`'s output, so that example sends key and data pairs and calls `setQueryData`."
 - Leave the two snippet regions untouched, so `pnpm check:readme` still compares them.
 
 **`docs/decisions.md`**
+
 - The last decision is 182. Add a new section at the end, "## Fetching widget data on the server, in the examples", dated 2026-12-12, with decisions 183 to 187:
   - **183:** both examples prefetch. `server/data-sources.ts` calls `shared/handlers.ts` as the session's user. Rejected: HTTP to itself; importing the client file (it uses `@tileloom/react`); a transport factory shared with the client, which would break the byte-identical `client/` files and touch vite and react-router. The duplicated mapping is accepted.
   - **184:** `shared/sales.ts` keeps its map on `globalThis`, with the Next.js measurement above.
@@ -364,9 +377,11 @@ for (const { queryKey, data } of prefetched) client.setQueryData(queryKey, data)
   - **187:** the single-copy check covers `react-query` and `query-core` for every example. The `@tileloom/*` range goes to `>=0.10.0 <1` in these two examples only.
 
 **`ROADMAP.md`**
+
 - Tick the item and reword it to the past: "…shown in `examples/next` and `examples/tanstack-start`; the smoke test requires the data in the server's HTML and no data request on the first load (decisions 89, 152, 183 to 187)". Drop the "This waits until…" sentences.
 
 **Other**
+
 - No changeset: no published package changes.
 - `docs/site-plan.md` and the site's pages are left to the documentation agent. Its Next.js and TanStack Start pages likely repeat the "tile frames showing Loading" sentence.
 
