@@ -1,5 +1,44 @@
 # @tileloom/react
 
+## 0.10.0
+
+### Minor Changes
+
+- 1ed28c4: Fetch widget data on the server. `dashboardQueries` in the new `@tileloom/core/queries` entry
+  lists a dashboard's requests with their query keys, and `<Dashboard>` now shows data that is
+  already in the `queryClient` you pass on its first render, including on the server. Widget
+  components can therefore render on the server when their data was prefetched, so one that reads
+  `window` or `document` should do it in an effect.
+- c894bf3: Use your own input components in generated forms. `<Dashboard inputComponents>` takes a map
+  from a field type (`text`, `number`, `boolean`, `select`) or a format named in the schema to a
+  component, and the form tile and the add-widget wizard draw their fields with it. tileloom
+  still renders each label, help text and error, and checks every value as before. The types
+  `InputComponents`, `InputProps`, `InputValues` and `FormField` are exported from
+  `@tileloom/react`. In `@tileloom/core/forms`, `describeFields` now reports a field's `format`,
+  read from `.meta({ format })` or from a string schema such as `z.email()` or `z.iso.date()`.
+  In a form tile, Enter no longer submits when the key press was already handled
+  (`defaultPrevented`), when its target is an expanded control, or when it comes from a popup
+  rendered outside the tile.
+
+### Patch Changes
+
+- fb4224b: The npm descriptions and keywords now say what each package is for. The `@tileloom/core` and
+  `@tileloom/react` READMEs link to the docs, the stability policy and GitHub Discussions, and
+  react's also links to the frameworks with a tested example app. The `@tileloom/widgets` README
+  links to GitHub Discussions. No code changes.
+- b444397: The built files end with one `//# sourceMappingURL` comment. They used to end with two identical
+  ones, because the build's tree-shaking step and tsup each wrote one. The source maps are
+  unchanged, and nothing you import changes.
+- 36c2355: A Next.js server component can now import `<Dashboard>` from `@tileloom/react` when the app
+  builds with webpack (`next build --webpack`). The package used to re-export `@tileloom/core`
+  with `export *`, which webpack rejects in a client module with "unsupported to use "export \*"
+  in a client boundary". It now names each re-export. Nothing you import changes.
+- Updated dependencies [1ed28c4]
+- Updated dependencies [c894bf3]
+- Updated dependencies [fb4224b]
+- Updated dependencies [b444397]
+  - @tileloom/core@0.10.0
+
 ## 0.9.0
 
 ### Minor Changes

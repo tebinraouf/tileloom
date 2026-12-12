@@ -1,6 +1,6 @@
 {
   "name": "@tileloom/core",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Framework-free core of tileloom, the embeddable dashboard builder for React: dashboard JSON schema, validation, migrations, data sources, actions and bindings.",
   "license": "MIT",
   "type": "module",

@@ -1544,6 +1544,40 @@ Decided on 2026-12-12, while building decision 42.
      its props; a top-level `kind` prop would fix that and can be added later without breaking
      anything.
 
+## Performance at 10 million rows
+
+Decided on 2026-12-12, after a benchmark on an M4 Pro with production builds in headless
+Chromium. A KPI over 10 million rows painted in 55 ms because its data source summed them. A
+table of 10 million rows froze the page for 2.1 s, used 3.7 GB and took 13 s to sort. A line
+chart froze for 8 s at 1 million points and crashed the tab at 10 million. Outside the browser,
+tileloom's own data path added nothing in production, but the development-only result check
+took 5 s and TanStack Query's structural sharing took 2 s on each refetch of the same 10 million
+rows. The lesson is that big data has to be reduced before it reaches the main thread.
+
+161. A widget asks for what it shows, and the data source answers if it can. The table asks for
+     a window of rows with a sort, a chart for about as many points as it has pixels, a KPI for
+     an aggregate. A data source declares which requests it answers; SQL and most APIs answer
+     on the server. When a source can't, tileloom does the work in a Web Worker, so the page
+     never freezes. Data sources that ignore requests keep working.
+162. Data sources may return a table as columns of typed arrays instead of row objects. Rows stay
+     the default because they are the easiest to write. Columns are moved to the worker without
+     a copy. No Arrow dependency.
+163. Less setup: the app's TanStack Query `queryOptions` and its framework's server functions can
+     be turned into data sources, and a data source's result shape and column types can be
+     inferred from what it returns. Declaring them still overrides the guess.
+164. Performance is a CI gate, like the size budgets. A headless browser test renders each
+     widget with 10 million rows from the built packages and fails when the main thread is
+     blocked for more than 100 ms at once, the first paint takes more than 500 ms, or the page
+     uses more than 500 MB. Changing a limit needs the owner's approval.
+165. Line charts are thinned with Largest-Triangle-Three-Buckets to at most 1,000 points per
+     line before ECharts and the screen-reader table see them. A bucket with a gap in it keeps
+     the gap. This was the first fix because the chart was the one that crashed; the thinning
+     moves to the worker with decision 161.
+166. Large results skip work that only pays off for small ones: the development check looks at
+     a sample of rows past a size, and structural sharing is off for them.
+167. This is built in the owner's session, in this order: 165, 166, the gate (164), then 161,
+     162 and 163. The app-level state list (decisions 111 to 122) waits behind it.
+
 ## What the initial-load budget counts
 
 Decided on 2026-12-12.

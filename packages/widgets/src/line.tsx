@@ -22,9 +22,11 @@ import {
   plottedOf,
   valueAxisStyle,
   type ChartLabels,
+  type Plotted,
 } from './charts/cartesian';
 import { useStable } from './charts/DataTable';
-import { seriesOf, xFor } from './charts/series';
+import { seriesOf, toTime, xFor } from './charts/series';
+import { thin } from './charts/thin';
 import type { ChartTheme } from './charts/theme';
 
 registerECharts([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
@@ -55,6 +57,28 @@ export type LineOptions = z.output<typeof lineOptionsSchema>;
 /** Lines with fewer points than this show a dot on each point. */
 const MAX_POINTS_WITH_SYMBOLS = 40;
 
+/** Lines longer than this are thinned to it (decision 165). */
+export const MAX_LINE_POINTS = 1000;
+
+// Keyed by a series' points, so the chart and its screen-reader table thin a line only once.
+const thinned = new WeakMap<object, Plotted['points']>();
+
+function linesOf(primary: readonly SeriesResult[], compare: readonly SeriesResult[]): Plotted[] {
+  return [...plottedOf(primary), ...plottedOf(compare, true)].map((line) => {
+    let points = thinned.get(line.points);
+    if (!points) {
+      const type = line.result.x.type;
+      points = thin(
+        line.points,
+        type === 'date' ? ([x]) => toTime(x) : type === 'number' ? ([x]) => Number(x) : (_, i) => i,
+        MAX_LINE_POINTS,
+      ) as Plotted['points'];
+      thinned.set(line.points, points);
+    }
+    return { ...line, points };
+  });
+}
+
 /** Builds the ECharts option. Pure, so it's tested without a browser. */
 export function lineChartOption(
   primary: readonly SeriesResult[],
@@ -63,7 +87,7 @@ export function lineChartOption(
   theme: ChartTheme,
   locale?: string,
 ): LineOption {
-  const lines = [...plottedOf(primary), ...plottedOf(compare, true)];
+  const lines = linesOf(primary, compare);
   const first = primary[0] ?? compare[0];
   const xType = first?.x.type ?? 'string';
   const axisType = xType === 'date' ? 'time' : xType === 'number' ? 'value' : 'category';
@@ -102,10 +126,7 @@ function LineChartWidget({
 }: WidgetProps<LineOptions> & { labels: LineLabels; locale?: string }) {
   const primary = useStable(seriesOf(data.primary));
   const compare = useStable(seriesOf(data.compare));
-  const plotted = useMemo(
-    () => [...plottedOf(primary), ...plottedOf(compare, true)],
-    [primary, compare],
-  );
+  const plotted = useMemo(() => linesOf(primary, compare), [primary, compare]);
   const option = useCallback(
     (theme: ChartTheme) => lineChartOption(primary, compare, options, theme, locale),
     [primary, compare, options, locale],
