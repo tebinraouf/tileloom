@@ -75,6 +75,72 @@ describe('describeFields', () => {
     ]);
   });
 
+  it('reads a format from the metadata, or else from a string schema', () => {
+    const { fields } = describeFields(
+      z.object({
+        color: z.string().meta({ format: 'color' }),
+        view: z.enum(['list', 'grid']).meta({ format: 'radio' }),
+        stars: z.number().optional().meta({ format: 'rating' }),
+        email: z.email(),
+        due: z.iso.date().optional(),
+        at: z.iso.datetime(),
+        site: z.url(),
+        id: z.uuid(),
+        contact: z.string().min(3).email(),
+        // The metadata wins over the schema's own format, on whichever wrapper it sits.
+        phone: z.email().meta({ format: 'phone' }).default('a@b.co'),
+        mobile: z.email().default('a@b.co').meta({ format: 'phone' }),
+        // Checks that say what the text must look like, not which input to show.
+        code: z
+          .string()
+          .regex(/^[A-Z]+$/)
+          .startsWith('A')
+          .toLowerCase()
+          .uppercase(),
+        plain: z.string(),
+        // Only a string counts.
+        odd: z.string().meta({ format: 7 }),
+        count: z.int(),
+      }),
+    );
+    expect(Object.fromEntries(fields.map((field) => [field.key, field.format]))).toEqual({
+      color: 'color',
+      view: 'radio',
+      stars: 'rating',
+      email: 'email',
+      due: 'date',
+      at: 'datetime',
+      site: 'url',
+      id: 'uuid',
+      contact: 'email',
+      phone: 'phone',
+      mobile: 'phone',
+      code: undefined,
+      plain: undefined,
+      odd: undefined,
+      count: undefined,
+    });
+    // No `format` key at all when there is none.
+    expect(fields.find((field) => field.key === 'plain')).toEqual({
+      key: 'plain',
+      label: 'plain',
+      required: true,
+      kind: 'text',
+    });
+  });
+
+  it('reads a format from Zod Mini schemas too', () => {
+    const { fields } = describeFields(
+      zm.object({
+        color: zm.string().register(zm.globalRegistry, { format: 'color' }),
+        email: zm.optional(zm.email()),
+        contact: zm.string().check(zm.minLength(3), zm.email()),
+        code: zm.string().check(zm.regex(/^a/)),
+      }),
+    );
+    expect(fields.map((field) => field.format)).toEqual(['color', 'email', 'email', undefined]);
+  });
+
   it('returns nothing for a missing or non-object schema', () => {
     expect(describeFields(undefined)).toEqual({ fields: [], unsupported: [] });
     expect(describeFields(z.string())).toEqual({ fields: [], unsupported: [] });

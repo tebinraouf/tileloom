@@ -45,6 +45,7 @@ import {
 import { createActionRegistry, type AnyAction } from '@tileloom/core/actions';
 import { AlertTriangle, ListFilter, Plus, Redo2, Settings, Undo2 } from 'lucide-react';
 import { DashboardContext, type DashboardContextValue } from './dashboard-context';
+import type { InputComponents } from './input-components';
 import { createDashboardStore, type DashboardMode } from './dashboard-store';
 import { FilterBar } from './FilterBar';
 import { BREAKPOINT_WIDTHS, gridCells, placeLayout } from './grid-cells';
@@ -124,6 +125,13 @@ export interface DashboardProps {
   queryClient?: QueryClient;
   /** Override any user-facing string. */
   labels?: Partial<Labels>;
+  /**
+   * Your own input components for generated forms (the form tile and the add-widget wizard),
+   * by field type (`text`, `number`, `boolean`, `select`) or by a format named in the schema.
+   * tileloom still renders each label, help text and error. Pass a stable object, like
+   * `dataSources`. Default: tileloom's own inputs.
+   */
+  inputComponents?: InputComponents;
   /** Height of one grid row in pixels. */
   rowHeight?: number;
   className?: string;
@@ -165,6 +173,7 @@ export function Dashboard({
   onVariablesChange,
   queryClient,
   labels,
+  inputComponents,
   rowHeight = 48,
   className,
 }: DashboardProps) {
@@ -239,6 +248,7 @@ export function Dashboard({
       variables,
       contextSchema,
       labels: allLabels,
+      inputComponents,
       refreshInterval,
       editing,
       live: mounted,
@@ -253,6 +263,7 @@ export function Dashboard({
       variables,
       contextSchema,
       allLabels,
+      inputComponents,
       refreshInterval,
       editing,
       mounted,

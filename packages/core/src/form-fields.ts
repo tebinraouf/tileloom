@@ -12,6 +12,11 @@ interface BaseField {
   required: boolean;
   /** The schema default, used as the form's starting value. */
   defaultValue?: JsonValue;
+  /**
+   * The schema's `format` metadata, or else a string schema's own format (`email`, `date`,
+   * `url`…). The host app can give its own input component for a format.
+   */
+  format?: string;
 }
 
 export type FormField =
@@ -36,6 +41,7 @@ interface Unwrapped {
   defaultValue?: unknown;
   title?: string;
   description?: string;
+  format?: string;
 }
 
 /** Strips optional, default, nullable and similar wrappers, collecting what they say. */
@@ -45,6 +51,7 @@ function unwrap(start: $ZodType): Unwrapped {
     const meta = globalRegistry.get(result.schema);
     result.title ??= typeof meta?.title === 'string' ? meta.title : undefined;
     result.description ??= typeof meta?.description === 'string' ? meta.description : undefined;
+    result.format ??= typeof meta?.format === 'string' ? meta.format : undefined;
     const def = result.schema._zod.def;
     switch (def.type) {
       case 'optional':
@@ -104,6 +111,20 @@ function numberBounds(schema: $ZodTypes) {
   return bounds;
 }
 
+// Checks that Zod also files under `string_format` but that say nothing about the input to show.
+const PATTERN_CHECKS = ['regex', 'lowercase', 'uppercase', 'includes', 'starts_with', 'ends_with'];
+
+/** A string schema's format: `z.email()` carries it itself, `z.string().email()` in a check. */
+function stringFormat(schema: $ZodTypes): string | undefined {
+  type Format = { check?: string; format?: unknown };
+  const def = schema._zod.def as Format & { checks?: { _zod: { def: Format } }[] };
+  for (const { check, format } of [def, ...(def.checks ?? []).map((entry) => entry._zod.def)]) {
+    if (check === 'string_format' && typeof format === 'string' && !PATTERN_CHECKS.includes(format))
+      return format;
+  }
+  return undefined;
+}
+
 /**
  * Describes an object schema as flat form fields: text, number, checkbox and select. A widget
  * type's `optionsSchema` and a data source's `paramsSchema` both go through this, so forms
@@ -116,15 +137,18 @@ export function describeFields(schema: $ZodType | undefined): FormDescription {
   if (root._zod.def.type !== 'object') return description;
 
   for (const [key, child] of Object.entries(root._zod.def.shape)) {
-    const { schema: inner, required, defaultValue, title, description: help } = unwrap(child);
+    const unwrapped = unwrap(child);
+    const { schema: inner, required, defaultValue, title, description: help } = unwrapped;
+    const def = inner._zod.def;
+    const format = unwrapped.format ?? (def.type === 'string' ? stringFormat(inner) : undefined);
     const base: BaseField = {
       key,
       label: title ?? key,
       required,
       ...(help !== undefined && { description: help }),
       ...(defaultValue !== undefined && { defaultValue: defaultValue as JsonValue }),
+      ...(format !== undefined && { format }),
     };
-    const def = inner._zod.def;
     const choices = literalChoices(inner);
     if (def.type === 'string') description.fields.push({ ...base, kind: 'text' });
     else if (def.type === 'number') {

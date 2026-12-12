@@ -537,9 +537,9 @@ saved form tile looks like this:
   ignored. A widget's `options` are typed as plain JSON, so in TypeScript write a binding
   out as `{ $ctx: 'storeId' }` there. What `bind('storeId')` returns has the same shape but
   not that type.
-- The form has a text field, a number field, a checkbox or a select for each input. An array
-  or a nested object gets no control, so the action has to work without it, or take it from a
-  binding.
+- The form has a text field, a number field, a checkbox or a select for each input, or
+  [your own components](#your-own-input-components). An array or a nested object gets no
+  control, so the action has to work without it, or take it from a binding.
 - Input is checked against `inputSchema` before `run`, and `run` gets the parsed result. An
   action without a schema gets `{}` and its tile is a single button.
 - Throw an `ActionError` to refuse an input. Its message shows above the button and its
@@ -552,6 +552,113 @@ saved form tile looks like this:
   saved form tile whose action isn't registered says so instead of showing a form.
 - Registering an action is not access control. You can register only the actions a user may
   run, but `run` must still check permission on the server.
+
+### Your own input components
+
+Generated forms use plain `<input>` and `<select>` elements. To use your design system's
+inputs in the form tile and the add-widget wizard, pass them as `inputComponents`. tileloom
+still renders each label, help text and error message, checks the values and moves focus. Your
+component draws the control and nothing else.
+
+```tsx
+import { Dashboard, type InputComponents, type InputProps } from '@tileloom/react';
+
+function TextInput({
+  value,
+  onChange,
+  onBlur,
+  controlProps,
+  disabled,
+  readOnly,
+}: InputProps<'text'>) {
+  return (
+    <input
+      className="my-input"
+      {...controlProps}
+      value={value}
+      disabled={disabled}
+      readOnly={readOnly}
+      onChange={(event) => onChange(event.target.value)}
+      onBlur={onBlur}
+    />
+  );
+}
+
+// Your date picker goes here. A native date input stands in for it.
+function DateInput(props: InputProps<'text'>) {
+  return (
+    <input
+      type="date"
+      className="my-input"
+      {...props.controlProps}
+      value={props.value}
+      disabled={props.disabled}
+      readOnly={props.readOnly}
+      onChange={(event) => props.onChange(event.target.value)}
+      onBlur={props.onBlur}
+    />
+  );
+}
+
+// Defined once, outside the component, like dataSources.
+const inputComponents: InputComponents = { text: TextInput, date: DateInput };
+
+// A field with the schema z.iso.date() has the format "date", so it gets DateInput.
+<Dashboard
+  dashboard={dashboard}
+  widgetTypes={[kpi, table, formWidget]}
+  dataSources={[orders, revenue]}
+  actions={actions}
+  inputComponents={inputComponents}
+/>;
+```
+
+A key is a field type or a format. For each field tileloom uses the component for its format
+if there is one, then the component for its type, then its own input.
+
+| Key           | Used for                              | `value` and `onChange` take                |
+| ------------- | ------------------------------------- | ------------------------------------------ |
+| `text`        | string fields                         | a string, `''` when empty                  |
+| `number`      | number fields                         | a number, or `null` when empty             |
+| `boolean`     | boolean fields                        | `true` or `false`                          |
+| `select`      | enums and unions of literals          | one of `field.choices`, or `null` for none |
+| anything else | fields whose schema names that format | what the field's type takes                |
+
+A field gets a format from `.meta({ format: 'color' })` on its schema, on any field type. A
+string schema without one uses Zod's own format: `z.email()` and `z.string().email()` are
+`email`, `z.iso.date()` is `date`, `z.iso.datetime()` is `datetime`, `z.url()` is `url`. Formats
+come from your schemas only. Saved dashboard JSON can't choose a component. A key that no
+field uses is ignored. The four field type names are taken, so don't name a format `text`,
+`number`, `boolean` or `select`.
+
+What a component has to do:
+
+- Spread `controlProps` on the one element that takes focus. It carries the `id` and the ARIA
+  attributes that tie the control to tileloom's label, help text and error. A control without
+  them has no accessible name. For a group, such as radio buttons, put them on the group.
+- Call `onBlur` when focus leaves the control. Fields are checked on blur and on submit.
+- Honor `disabled` (edit mode, where the form is a preview) and `readOnly` (a bound value, and
+  while a confirm question is open or the action runs). A change made while read-only is
+  dropped.
+- Don't render a label, help text or an error message. Style the invalid state from `invalid`.
+- Call `preventDefault()` on an Enter or Escape key press the control uses itself, to pick an
+  option or close a popup. Otherwise Enter submits the form and Escape closes the wizard.
+- Render a popup into `element.closest('dialog') ?? document.body`, or use the Popover API. The
+  wizard is a modal dialog, and anything outside it can't be clicked while it is open.
+- Make the control fill its container (`width: 100%`), and let a select offer "no choice"
+  (`onChange(null)`) when `field.required` is false.
+- Define the components and the `inputComponents` object outside your component. New ones on
+  every render remount the inputs, and the one being typed in loses focus.
+
+Whatever a component sends is checked like the built-in input's value: the field's own checks,
+then the action's `inputSchema` or the widget's schema. A value of the wrong type, such as the
+DOM event passed straight to `onChange`, is ignored, and the console says so in development. If
+a component throws while rendering, that field shows the built-in input, and so do the fields
+when the code that draws your components can't be downloaded. The filter bar and
+tileloom's own dialogs for filters and dashboard settings keep the built-in inputs. The
+[host input stories](https://tebinraouf.github.io/tileloom/storybook/?path=/story/dashboard-form-tile--host-inputs)
+show a text input, a number input, a switch, a popup select and a date input in a form tile and
+in the wizard.
 
 `defineAction`, `ActionError`, `createActionRegistry` and `runAction` also come from
 `@tileloom/core/actions`, for running an action outside a dashboard. `runAction` never rejects.

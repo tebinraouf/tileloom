@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { FormField } from '@tileloom/core/forms';
 import { defaultLabels } from '../labels';
-import { checkValue, collect, initialValue, parseValue, rawValue } from './form-values';
+import { checkValue, collect, initialValue, parseValue } from './form-values';
+import { rawValue } from './raw-value';
 
 const text: FormField = { key: 'name', label: 'name', kind: 'text', required: true };
 const count: FormField = {

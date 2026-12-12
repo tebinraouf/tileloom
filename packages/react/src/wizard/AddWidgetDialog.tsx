@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { useForm, useSelector } from '@tanstack/react-form';
 import * as z4 from 'zod/v4/core';
 import {
@@ -24,15 +24,42 @@ import type { ActionRegistry } from '@tileloom/core/actions';
 import { useDashboardContext } from '../dashboard-context';
 import { formWidget } from '../form-widget';
 import { buttonClass, cn, inputClass } from '../lib/utils';
+import type { InputComponents } from '../input-components';
 import type { ReactWidgetType } from '../widget-type';
 import { FieldInput } from './FieldInput';
-import { checkValue, collect, initialValue, rawValue } from './form-values';
+import { checkValue, collect, initialValue } from './form-values';
+import type HostFieldComponent from './HostField';
 import { ModalDialog } from './ModalDialog';
+import { rawValue } from './raw-value';
 
 // The settings dialog rides in the wizard's lazy chunk, so it also loads only when editing.
 export { DashboardSettingsDialog } from './DashboardSettingsDialog';
 
 export type NewWidget = Omit<WidgetInstance, 'id'>;
+
+// The frame around a host's input component. It is loaded when the wizard opens with
+// `inputComponents` (decision 158), and not with `lazy`: a field that suspended would be missing
+// from the open dialog for a moment. A field that renders before it has loaded shows the
+// built-in input.
+let HostField: typeof HostFieldComponent | undefined;
+
+const NO_INPUTS: InputComponents = {};
+
+/** One field: the host's component for its format or type when there is one, else the built-in. */
+function Field(props: ComponentProps<typeof FieldInput>) {
+  const { inputComponents: map = NO_INPUTS } = useDashboardContext();
+  // A field keeps the kind of input it first showed. Swapping it once the frame arrives would
+  // take the input, and focus with it, from under someone who is typing.
+  const [Host] = useState(() => HostField);
+  const builtIn = <FieldInput {...props} />;
+  for (const key of [props.field.format, props.field.kind]) {
+    const as = key && Object.hasOwn(map, key) ? map[key] : undefined;
+    if (Host && (typeof as === 'function' || (as && typeof as === 'object'))) {
+      return <Host {...props} as={as} map={map} fallback={builtIn} />;
+    }
+  }
+  return builtIn;
+}
 
 interface AddWidgetDialogProps {
   open: boolean;
@@ -189,6 +216,7 @@ function Wizard({
     labels,
     contextSchema,
     variableDefinitions = [],
+    inputComponents,
   } = useDashboardContext();
   const contextFields = useMemo(() => describeFields(contextSchema).fields, [contextSchema]);
   const [step, setStep] = useState(0);
@@ -226,6 +254,18 @@ function Wizard({
   /** The fields under a step 2 picker: a data source's params, or an action's inputs. */
   const fieldsFor = (id: string, ofForm = isForm): FormField[] =>
     ofForm ? describeFields(actions.get(id)?.inputSchema).fields : fieldsOf(dataSources.get(id));
+
+  // Fields first show on step 2, so the host's inputs have usually loaded by then. Fields
+  // already on screen keep the built-in input, as they all do if the download fails.
+  useEffect(() => {
+    if (!inputComponents || HostField) return;
+    void import('./HostField').then(
+      (module) => {
+        HostField = module.default;
+      },
+      () => {},
+    );
+  }, [inputComponents]);
 
   // Move focus to the new step's heading, so screen readers hear where they are.
   useEffect(() => {
@@ -547,7 +587,7 @@ function Wizard({
                   !isForm && (
                     <form.Field name={`params[${i}][${j}]`} validators={fieldValidator(param)}>
                       {(field) => (
-                        <FieldInput
+                        <Field
                           field={param}
                           value={field.state.value ?? ''}
                           error={field.state.meta.errors[0] as string | undefined}
@@ -617,7 +657,7 @@ function Wizard({
         <div className="tl:flex tl:flex-col tl:gap-3">
           <form.Field name="title">
             {(field) => (
-              <FieldInput
+              <Field
                 field={{ key: 'title', label: labels.widgetTitle, kind: 'text', required: false }}
                 value={field.state.value}
                 onChange={field.handleChange}
@@ -627,7 +667,7 @@ function Wizard({
           {optionFields.fields.map((option, j) => (
             <form.Field key={option.key} name={`options[${j}]`} validators={fieldValidator(option)}>
               {(field) => (
-                <FieldInput
+                <Field
                   field={option}
                   value={field.state.value ?? ''}
                   error={field.state.meta.errors[0] as string | undefined}

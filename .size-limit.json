@@ -72,6 +72,12 @@
     "rolldown": false
   },
   {
+    "name": "@tileloom/react host input chunk (loaded when inputComponents matches a field, unminified)",
+    "path": "packages/react/dist/HostField-*.js",
+    "limit": "2 kB",
+    "rolldown": false
+  },
+  {
     "name": "@tileloom/react edit filters chunk (loaded when Edit filters is opened, unminified)",
     "path": "packages/react/dist/EditFiltersDialog-*.js",
     "limit": "4.5 kB",

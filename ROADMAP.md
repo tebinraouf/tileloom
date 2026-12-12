@@ -155,7 +155,24 @@ skips this list:
 - [x] The tables in the Storybook data sources and variables guides show as raw pipe text.
       Rewrite them as lists, as the actions guide does, without adding remark-gfm (decision 73)
 - [x] Form tile widget that runs an action (decision 38), with inputs bound to `$ctx` or `$var`
-- [ ] Host-supplied input components for generated forms (decision 42)
+- [x] Host-supplied input components for generated forms (decision 42)
+- [ ] Host input components in the filter bar, the Edit filters dialog and the dashboard
+      settings dialog, which keep tileloom's own inputs (decision 160). The Edit filters chunk
+      has about 40 B of its budget left
+- [ ] The `@tileloom/react initial load` budget has about 150 B left, and its total moves by
+      about 40 B when a chunk's file name changes, with the same code shipped (decision 158).
+      Its glob also counts the chunk the wizard and the form tile share, which a view-only
+      dashboard never loads (decision 80). Count what a view-only dashboard downloads
+- [ ] Host input components, test gaps found in review: the wizard test for a slow download
+      doesn't fail if a field is swapped after it rendered (query the input again and check it
+      is the same element and still has focus); no wizard test for a failed download; the
+      own-property check on the misnamed-key message is untested; and a comment in
+      `tests/build-output.test.ts` says every dashboard downloads each `chunk-*` file, which
+      is not true of the one the wizard and the form tile share
+- [ ] Give `InputProps` a top-level `kind`, so a component written for several field types can
+      narrow `value` and `onChange` without a cast (decision 160)
+- [ ] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
+      `z.iso.date()` `type="date"` once the shared chunk has room (decision 160)
 - [ ] Form tile loose ends found in review: a run that finishes after edit mode starts leaves
       the form filled in and "Working…" in the live region; an `ActionError` with no message
       and no field messages shows nothing at all; two identical form-level messages share a

@@ -404,3 +404,63 @@ describe('@tileloom/react re-exports core by name', () => {
     },
   );
 });
+
+// The host's input components are drawn by a file of their own, which dashboards without
+// `inputComponents` never ask for (decision 158). Only the ES module build is split into files.
+describe('@tileloom/react keeps the host-input code in its own chunk', () => {
+  const dist = 'packages/react/dist';
+  const files = builtFiles('react')
+    .map((file) => basename(file))
+    .filter((file) => file.endsWith('.js'));
+  const named = (prefix: string) => files.filter((file) => file.startsWith(prefix));
+
+  it('builds one HostField chunk', () => {
+    expect(named('HostField-')).toHaveLength(1);
+  });
+
+  it.each(['FormTile-', 'AddWidgetDialog-'])('is a dynamic import in %s', (prefix) => {
+    const [chunk] = named('HostField-');
+    const [caller] = named(prefix);
+    const source = read(`${dist}/${caller}`);
+    expect(source).toContain(`import('./${chunk}')`);
+    // Nothing else in the file may name it: a static import would load it with the caller.
+    expect(source.split(chunk!)).toHaveLength(2);
+  });
+
+  it('is named by no other file, the one with FieldInput included', () => {
+    const [chunk] = named('HostField-');
+    const callers = files
+      .filter((file) => read(`${dist}/${file}`).includes(chunk!))
+      .map((file) => file.replace(/-.*/, ''));
+    expect(callers.sort()).toEqual(['AddWidgetDialog', 'FormTile', 'HostField']);
+    const fieldInput = files.filter((file) =>
+      read(`${dist}/${file}`).includes('function FieldInput('),
+    );
+    expect(fieldInput).toHaveLength(1);
+    expect(read(`${dist}/${fieldInput[0]}`)).not.toContain('HostField');
+  });
+
+  // `chunk-*` files are downloaded by every dashboard and counted by the initial-load budget.
+  // Code that only the wizard or only the form tile calls lives in their files (decision 158).
+  it('keeps code with one caller out of the files every dashboard loads', () => {
+    const shared = named('chunk-')
+      .map((file) => read(`${dist}/${file}`))
+      .join('\n');
+    expect(shared).toContain('function FieldInput(');
+    expect(shared).not.toMatch(/function (rawValue|invalidateDataSources)\(/);
+    expect(read(`${dist}/${named('AddWidgetDialog-')[0]}`)).toContain('function rawValue(');
+    expect(read(`${dist}/${named('FormTile-')[0]}`)).toContain('function invalidateDataSources(');
+  });
+
+  // If it shared a module with the other files, the bundler would move that module into a new
+  // `chunk-*` file, which every dashboard loads and the initial-load budget counts.
+  it('imports no other tileloom file', () => {
+    const [chunk] = named('HostField-');
+    const source = read(`${dist}/${chunk}`);
+    const imports = [...source.matchAll(/^import .* from ['"]([^'"]+)['"];$/gm)].map(
+      (match) => match[1],
+    );
+    expect(imports.sort()).toEqual(['react', 'react/jsx-runtime']);
+    expect(source).not.toMatch(/import\(|require\(/);
+  });
+});

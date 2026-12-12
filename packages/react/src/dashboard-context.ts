@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type * as z4 from 'zod/v4/core';
 import type { DashboardVariable, DataSourceRegistry, WidgetTypeRegistry } from '@tileloom/core';
 import type { ActionRegistry } from '@tileloom/core/actions';
+import type { InputComponents } from './input-components';
 import type { Labels } from './labels';
 import type { ReactWidgetType } from './widget-type';
 
@@ -17,6 +18,8 @@ export interface DashboardContextValue {
   variables: Readonly<Record<string, unknown>>;
   /** Declares the context keys the wizard offers for binding. */
   contextSchema?: z4.$ZodType;
+  /** The host's input components for generated forms, by field type or format. */
+  inputComponents?: InputComponents;
   labels: Labels;
   /** The dashboard's refresh interval in seconds, for widgets that don't set their own. */
   refreshInterval?: number;

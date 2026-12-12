@@ -1,3 +1,5 @@
+import { useId, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
 import { fn } from 'storybook/test';
 import * as z from 'zod';
 import {
@@ -11,6 +13,7 @@ import { ActionError, defineAction } from '@tileloom/core/actions';
 import preview from '../../../../.storybook/preview';
 import { Dashboard } from '../Dashboard';
 import { formWidget, type FormOptions } from '../form-widget';
+import type { InputComponents, InputProps } from '../input-components';
 import { defineWidgetType, type WidgetProps } from '../widget-type';
 
 // Sample code only. A real action calls the app's API, and the server checks permission there.
@@ -261,4 +264,359 @@ export const WaitingForFilter = meta.story({
  */
 export const EditMode = meta.story({
   args: { defaultMode: 'edit', onSave: fn(), onChange: fn() },
+});
+
+// The rest of this file is `inputComponents`: a host app's own inputs inside tileloom's forms.
+// The components below stand in for a host's design system. They are sample code, styled with
+// the rules in HOST_CSS so they look nothing like tileloom's inputs.
+const HOST_CSS = `
+.demo-input, .demo-select { box-sizing: border-box; width: 100%; padding: 0.4rem 0.75rem;
+  border: 2px solid currentColor; border-radius: 999px; background: transparent; color: inherit;
+  font: inherit; text-align: start; }
+.demo-input:focus-visible, .demo-select:focus-visible, .demo-switch:focus-visible {
+  outline: 3px solid #2563eb; outline-offset: 2px; }
+.demo-input[aria-invalid='true'], .demo-select[aria-invalid='true'] { border-color: #dc2626; }
+.demo-input[readonly] { border-style: dashed; }
+.demo-input:disabled, .demo-select:disabled, .demo-switch:disabled { opacity: 0.5; }
+.demo-switch { width: 2.75rem; height: 1.5rem; padding: 2px; border: 2px solid currentColor;
+  border-radius: 999px; background: transparent; color: inherit; }
+.demo-switch::before { content: ''; display: block; width: 1rem; height: 1rem;
+  border-radius: 50%; background: currentColor; transition: translate 120ms; }
+.demo-switch[aria-checked='true']::before { translate: 1.25rem; }
+[dir='rtl'] .demo-switch[aria-checked='true']::before { translate: -1.25rem; }
+.demo-list { position: fixed; z-index: 10; margin: 0; padding: 0.25rem; list-style: none;
+  border: 2px solid currentColor; border-radius: 0.75rem; background: Canvas; color: CanvasText;
+  font: 0.875rem system-ui, sans-serif; }
+.demo-list li { padding: 0.25rem 0.5rem; border-radius: 0.5rem; cursor: default; }
+.demo-list li[data-active] { background: Highlight; color: HighlightText; }
+`;
+
+function HostText({
+  value,
+  onChange,
+  onBlur,
+  controlProps,
+  disabled,
+  readOnly,
+}: InputProps<'text'>) {
+  return (
+    <input
+      {...controlProps}
+      className="demo-input"
+      value={value}
+      disabled={disabled}
+      readOnly={readOnly}
+      onChange={(event) => onChange(event.target.value)}
+      onBlur={onBlur}
+    />
+  );
+}
+
+/** For fields whose schema says `format: "date"`, such as `z.iso.date()`. */
+function HostDate({
+  value,
+  onChange,
+  onBlur,
+  controlProps,
+  disabled,
+  readOnly,
+}: InputProps<'text'>) {
+  return (
+    <input
+      {...controlProps}
+      type="date"
+      className="demo-input"
+      value={value}
+      disabled={disabled}
+      readOnly={readOnly}
+      onChange={(event) => onChange(event.target.value)}
+      onBlur={onBlur}
+    />
+  );
+}
+
+function HostNumber({
+  field,
+  value,
+  onChange,
+  onBlur,
+  controlProps,
+  disabled,
+  readOnly,
+}: InputProps<'number'>) {
+  return (
+    <input
+      {...controlProps}
+      type="number"
+      className="demo-input"
+      min={field.min}
+      max={field.max}
+      step={field.integer ? 1 : 'any'}
+      value={value ?? ''}
+      disabled={disabled}
+      readOnly={readOnly}
+      // An empty input is "no value", which is null and not 0.
+      onChange={(event) => onChange(event.target.value === '' ? null : event.target.valueAsNumber)}
+      onBlur={onBlur}
+    />
+  );
+}
+
+function HostSwitch({
+  value,
+  onChange,
+  onBlur,
+  controlProps,
+  disabled,
+  readOnly,
+}: InputProps<'boolean'>) {
+  return (
+    <button
+      {...controlProps}
+      type="button"
+      role="switch"
+      aria-checked={value}
+      className="demo-switch"
+      disabled={disabled}
+      onClick={() => !readOnly && onChange(!value)}
+      onBlur={onBlur}
+    />
+  );
+}
+
+/**
+ * A select with a popup list. Focus stays on the button and `aria-activedescendant` names the
+ * highlighted option. The list is portaled into the wizard's `<dialog>` when the control is
+ * inside one: next to a modal dialog, anything under `document.body` can't be clicked.
+ */
+function HostSelect({
+  field,
+  value,
+  onChange,
+  onBlur,
+  controlProps,
+  disabled,
+  readOnly,
+}: InputProps<'select'>) {
+  const listId = useId();
+  const [open, setOpen] = useState<{ box: DOMRect; into: Element } | null>(null);
+  const options = [...(field.required ? [] : [null]), ...field.choices];
+  const [active, setActive] = useState(0);
+  const show = (button: HTMLElement) => {
+    if (readOnly) return;
+    setActive(Math.max(0, options.indexOf(value)));
+    setOpen({
+      box: button.getBoundingClientRect(),
+      into: button.closest('dialog') ?? document.body,
+    });
+  };
+  const pick = (index: number) => {
+    onChange(options[index] ?? null);
+    setOpen(null);
+  };
+  return (
+    <>
+      <button
+        {...controlProps}
+        type="button"
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open !== null}
+        aria-controls={open ? listId : undefined}
+        aria-activedescendant={open ? `${listId}-${active}` : undefined}
+        className="demo-select"
+        disabled={disabled}
+        onClick={(event) => (open ? setOpen(null) : show(event.currentTarget))}
+        onKeyDown={(event) => {
+          const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+          if (step) {
+            // Arrow keys belong to the list, not to the page behind it.
+            event.preventDefault();
+            if (open) setActive((active + step + options.length) % options.length);
+            else show(event.currentTarget);
+          } else if (open && (event.key === 'Enter' || event.key === ' ')) {
+            // Enter is used here, so the form must not submit: tileloom checks defaultPrevented.
+            event.preventDefault();
+            pick(active);
+          } else if (open && event.key === 'Escape') {
+            // Used here too, so the wizard's dialog stays open.
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(null);
+          }
+        }}
+        onBlur={() => {
+          setOpen(null);
+          onBlur();
+        }}
+      >
+        {value === null ? 'Choose…' : String(value)}
+      </button>
+      {open &&
+        createPortal(
+          <ul
+            id={listId}
+            role="listbox"
+            aria-labelledby={controlProps['aria-labelledby']}
+            className="demo-list"
+            style={{ top: open.box.bottom + 4, left: open.box.left, minWidth: open.box.width }}
+          >
+            {options.map((option, index) => (
+              <li
+                key={String(option)}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={option === value}
+                data-active={index === active || undefined}
+                // Keeps focus on the button, so the click doesn't blur it and close the list.
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => pick(index)}
+              >
+                {option === null ? 'No choice' : String(option)}
+              </li>
+            ))}
+          </ul>,
+          open.into,
+        )}
+    </>
+  );
+}
+
+// Defined once, outside any component: a new object or new components on every render would
+// remount the inputs and drop focus.
+const hostInputs: InputComponents = {
+  text: HostText,
+  number: HostNumber,
+  boolean: HostSwitch,
+  select: HostSelect,
+  date: HostDate,
+};
+
+const deliverySchema = z.object({
+  storeId: z.string().meta({ title: 'Store' }),
+  product: z.string().min(1).meta({ title: 'Product', description: 'A product name.' }),
+  quantity: z.number().int().min(1).max(99).default(1).meta({ title: 'Quantity' }),
+  region: z.enum(['eu', 'us', 'asia']).meta({ title: 'Region' }),
+  speed: z.enum(['standard', 'express']).optional().meta({ title: 'Speed' }),
+  // z.iso.date() has the format "date", which picks HostDate over HostText.
+  due: z.iso.date().meta({ title: 'Deliver by' }),
+  gift: z.boolean().default(false).meta({ title: 'Gift wrap' }),
+});
+
+const scheduleDelivery = defineAction({
+  id: 'create-order',
+  name: 'Schedule delivery',
+  description: "Every control here is the host app's own. The labels and messages are tileloom's.",
+  inputSchema: deliverySchema,
+  invalidates: ['orders'],
+  async run({ product, quantity }, { signal }) {
+    await wait(700, signal);
+    placed.push({ product, quantity });
+  },
+});
+
+const tooSoon = defineAction({
+  ...scheduleDelivery,
+  async run(_, { signal }) {
+    await wait(500, signal);
+    throw new ActionError('The delivery was not scheduled.', {
+      product: 'Out of stock.',
+      due: 'The earliest date is next Monday.',
+    });
+  },
+});
+
+// A data source with params and a widget type with settings, so the wizard has fields to draw.
+const ordersSince = defineDataSource({
+  id: 'orders-since',
+  name: 'Orders since a date',
+  returns: 'scalar',
+  paramsSchema: z.object({
+    since: z.iso.date().meta({ title: 'Since' }),
+    region: z.enum(['eu', 'us', 'asia']).optional().meta({ title: 'Region' }),
+  }),
+  query: async () => ({ value: placed.length }),
+});
+
+const labelledCount = defineWidgetType({
+  type: 'labelled-count',
+  name: 'Count with settings',
+  inputs: { value: { shapes: ['scalar'] } },
+  component: Count,
+  optionsSchema: z.object({
+    unit: z.string().default('orders').meta({ title: 'Unit' }),
+    decimals: z.number().int().min(0).max(4).default(0).meta({ title: 'Decimals' }),
+    compact: z.boolean().default(false).meta({ title: 'Compact numbers' }),
+  }),
+});
+
+const withHostInputs = {
+  actions: [scheduleDelivery],
+  inputComponents: hostInputs,
+  dashboard: dashboardWith(boundToPage, {
+    layout: {
+      lg: [
+        { i: 'form', x: 0, y: 0, w: 4, h: 13 },
+        { i: 'count', x: 4, y: 0, w: 4, h: 3 },
+      ],
+    },
+  }),
+  widgetTypes: [countType, labelledCount, formWidget],
+  dataSources: [orders, ordersSince],
+};
+
+const withHostCss = (Story: () => ReactElement) => (
+  <>
+    <style>{HOST_CSS}</style>
+    <Story />
+  </>
+);
+
+/**
+ * `inputComponents` swaps tileloom's inputs for the host app's, by field type (`text`, `number`,
+ * `boolean`, `select`) or by a format named in the schema (`date` here, from `z.iso.date()`).
+ * tileloom still draws each label, help text and error, and decides where focus goes. Submit it
+ * empty: focus lands on the first control that needs fixing. Region is a popup list that uses
+ * Enter itself, so Enter there picks an option and doesn't submit. Store is bound, so the text
+ * component gets `readOnly`.
+ */
+export const HostInputs = meta.story({
+  args: withHostInputs,
+  decorators: [withHostCss],
+});
+
+/**
+ * `run` throws an `ActionError` naming two fields. tileloom puts each message under the host
+ * control, marks it with `aria-invalid` through `controlProps` and moves focus to the first.
+ * The components never see the message text.
+ */
+export const HostInputsRejected = meta.story({
+  args: { ...withHostInputs, actions: [tooSoon] },
+  decorators: [withHostCss],
+});
+
+/**
+ * In edit mode the components get `disabled`. A custom control isn't disabled by the fieldset
+ * around the form, so it has to honor the prop. Add widget opens the wizard: "Count with
+ * settings" has a data source param and settings drawn with the same components, and the popup
+ * list opens inside the dialog.
+ */
+export const HostInputsEditMode = meta.story({
+  args: { ...withHostInputs, defaultMode: 'edit', onSave: fn(), onChange: fn() },
+  decorators: [withHostCss],
+});
+
+function BrokenDate(): ReactElement {
+  throw new Error('HostDate needs a <CalendarProvider>');
+}
+
+/**
+ * The `date` component throws while rendering. That one field falls back to tileloom's input
+ * with the same value, the rest of the form keeps the host's components, and the console says
+ * which component failed (in development only).
+ */
+export const HostInputThrows = meta.story({
+  args: { ...withHostInputs, inputComponents: { ...hostInputs, date: BrokenDate } },
+  decorators: [withHostCss],
 });

@@ -117,6 +117,9 @@ export {
 } from '@tileloom/core/actions';
 export { Dashboard, type DashboardMode, type DashboardProps } from './Dashboard';
 export { formWidget, type FormOptions } from './form-widget';
+// For writing input components (decision 154). Types only: nothing here is in the bundle.
+export type { FormField } from '@tileloom/core/forms';
+export type { InputComponent, InputComponents, InputProps, InputValues } from './input-components';
 export { defaultLabels, type FilterEditorLabels, type Labels } from './labels';
 export {
   useWidgetData,

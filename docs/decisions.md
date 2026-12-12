@@ -1445,3 +1445,100 @@ Decided on 2026-12-11, for the second step of decision 89.
   a patched dependency to check again on every tsup upgrade.
 - Upgrading tsup: 9.0.0 is the newest version.
 - `sourcemap: false` or inline maps, which change what is published.
+
+## Host input components for generated forms
+
+Decided on 2026-12-12, while building decision 42.
+
+154. The prop is `<Dashboard inputComponents>`. `inputs` was taken twice: a widget type's data
+     slots and a form tile's saved `inputs`. It is one flat map. For each field tileloom looks
+     up the field's format, then its kind (`text`, `number`, `boolean`, `select`), then falls
+     back to its own `FieldInput`. Only the map's own keys count (`Object.hasOwn`), so a format
+     called `constructor` finds nothing, and a value that is not a function or an object is
+     skipped as if the key were absent. A bound input in a form tile is shown as read-only
+     text, so it uses the `text` component with `readOnly` whatever its format. There are no
+     per-action or per-field overrides: one map per dashboard, like `labels` (decision 74).
+155. A format comes from the schema and from nowhere else. `FormField` in
+     `@tileloom/core/forms` gained an optional `format`. `describeFields` fills it from the
+     schema's `format` metadata when that is a string, on any field kind, and otherwise from a
+     string schema's own format: `z.email()` carries it on the schema and `z.string().email()`
+     in a check. Zod files `regex`, `lowercase`, `uppercase`, `includes`, `starts_with` and
+     `ends_with` under the same check name; they describe the text, not the input to show, and
+     are skipped. Dashboard JSON has no say in this, so a saved dashboard can't choose a
+     component.
+156. Components get typed values and the form keeps strings. `form-values.ts` stores every
+     value as the string a native input shows, and that did not change. `HostField` converts
+     on the way in and out: a number or `null`, a boolean, one of `field.choices` or `null`.
+     A value of the wrong type is dropped and the field keeps what it had, which matters most
+     when a component passes the DOM event to `onChange`: without the check a text field would
+     store `[object Object]`. A blank string means "no value" everywhere in the form, so a
+     select choice that is blank reads as nothing chosen, as it does in the built-in select.
+     Nothing a component sends skips validation: the field's own check runs, then the action's
+     `inputSchema` in `runAction` or the widget's schemas in the wizard.
+157. A component gets no ref, no error text and no label. tileloom reaches the control by the
+     `id` in `controlProps`. A field with an error marks its frame with `data-tl-invalid`, and
+     the form tile focuses the first match of `[aria-invalid="true"], [data-tl-invalid]` in
+     document order, so built-in and host fields are found in one pass. When the element with
+     the id can't take focus (a radio group) or the id wasn't forwarded, the first focusable
+     element in the frame is used. A label click does the same. Enter in the form tile now
+     submits only when the key press wasn't `defaultPrevented`, its target is inside the tile
+     (React hands a tile the key presses of a portaled popup) and the target doesn't have
+     `aria-expanded="true"`. The wizard has no focus-on-error step to adapt: Next validates and
+     leaves focus where it is, as before.
+158. The frame for a host component is its own file, `HostField-*.js`, requested the first time
+     a field resolves to a host component. The reason is the initial-load budget, which was at
+     14.47 kB of 14.5 kB. That entry counts `index.js` and every `chunk-*.js`, and `FieldInput`
+     sits in one of those (decision 80), so the frame could not go into `FieldInput.tsx`. Its
+     markup is copied instead, and a test compares the two frames. `HostField.tsx` imports no
+     tileloom module, only types. An import of `FieldInput`, `isDev` or the dashboard context
+     made the bundler split those modules out of the chunks they share today, into new
+     `chunk-*` files that the budget counts: the initial load measured 14.68 kB that way. So
+     the built-in input for the fallback and the map arrive as props, and the five lines of
+     `isDev` are repeated. A build test fails if the file imports anything but React. The form
+     tile loads it with `lazy`, under the tile's existing Suspense boundary, so a viewer sees
+     "Loading" and then the finished form. If that download fails, the tile shows the built-in
+     inputs and is not retried until the page reloads; without this the failed import took
+     the whole dashboard down. The wizard loads the file with a plain `import()` when it
+     opens with a map. `lazy` with a `Suspense` around each field was tried first. In Chromium
+     the fields were then missing from the open dialog for about 300 ms after step 2 appeared,
+     although the file had already been downloaded. A wizard field keeps the input it first
+     showed. Fields first appear on step 2, so the file has usually arrived by then. On a slow
+     connection the fields already on screen stay built-in and later ones are the host's,
+     because replacing an input while someone types in it drops focus inside a modal dialog.
+     If the download fails, every field stays built-in.
+     To make room in the initial load, two functions with a single caller moved out of the
+     `chunk-*` files into the lazy file that calls them: `rawValue` from `form-values.ts` to
+     `wizard/raw-value.ts` (wizard chunk), and `invalidateDataSources` from `query-keys.ts`
+     into `FormTile.tsx`. Nothing behaves differently, and a build test keeps both out of the
+     shared files. `inputComponents` is an ordinary field of `DashboardContextValue`.
+     Measured: initial load 14.34 kB of 14.5 kB (14,339 B; it was 14,466 B before this
+     feature), wizard chunk 7.10 kB of 8 kB, form tile chunk 3.65 kB of 4 kB,
+     `@tileloom/core/forms` 1.08 kB of 2 kB, and the new chunk 1.94 kB under a new 2 kB
+     budget. The design asked for 1.5 kB for the new chunk. It does not fit: the entry
+     measures the unminified file, and with every developer message deleted the file is still
+     1.71 kB, so the messages stay and the budget is 2 kB.
+     The initial-load figure moves between builds of the same code. Chunk names contain a
+     content hash and appear in the imports of other files, and Brotli's output for a file
+     changes by up to about 40 B with the names in it. Eighteen builds with re-rolled names
+     measured 14,319 B to 14,367 B, so the budget has about 130 B to spare in the worst
+     one. Before the two functions moved, the same re-rolls gave 14,470 B to 14,519 B, and an
+     unrelated edit to `dashboard-context.ts` or `lib/utils.ts` could fail the check.
+159. A component that throws while rendering costs one field, not the form. An error boundary
+     around the frame shows `FieldInput` with the same value, since the value lives in the
+     form and not in the component, and tries again when a different component is passed. In
+     development the console names the field, and also reports a map value that is not a
+     component (an element, `<MyInput />`, is the usual one), a key that looks like a mistyped
+     field type (`string`, `checkbox`, `bool`, `enum`, `int`, `integer`), and an `onChange`
+     value of the wrong type. Each message is printed once per map object. They come from
+     `HostField`, so they only appear once some key matched a field; a general "unused key"
+     warning is not possible with open-ended format names.
+160. Left out on purpose. The filter bar, the Edit filters dialog, the dashboard settings
+     dialog and the wizard's own pickers (data source, action, "Where X comes from", the
+     widget type radios) keep the built-in inputs: decision 42 names generated forms, the
+     filter bar's draft and date-range logic is tied to native inputs, and the Edit filters
+     chunk has about 40 B of budget left. The built-in input ignores formats, because `type="email"`
+     there would add bytes to the counted shared chunk. `InputProps` without a type argument
+     is the union of the four field types, and TypeScript does not narrow `value` from
+     `props.field.kind`, a nested property. A component written for several types has to cast
+     its props; a top-level `kind` prop would fix that and can be added later without breaking
+     anything.

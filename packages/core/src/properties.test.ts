@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import * as z from 'zod';
 import {
   bind,
   bindVariable,
@@ -33,7 +34,7 @@ import {
   MIN_DERIVED_WIDTH,
   removeFromLayout,
 } from './layout';
-import { bindableVariables, type FormField } from './form-fields';
+import { bindableVariables, describeFields, type FormField } from './form-fields';
 import { loadDashboard, migrateDashboard } from './migrations';
 
 // Property-based tests: fast-check generates the inputs, so these cover shapes nobody thought
@@ -710,6 +711,44 @@ describe('variables a param can be bound to', () => {
             for (const option of options) expect(param.choices).toContain(option.value);
           }
         }
+      }),
+    );
+  });
+});
+
+describe('describeFields with arbitrary metadata', () => {
+  // Metadata is whatever the host's schema says, so `format` can be anything at all.
+  const meta = fc.record(
+    { format: fc.anything(), title: fc.anything(), description: fc.anything() },
+    { requiredKeys: [] },
+  );
+  const schemas = [
+    () => z.string(),
+    () => z.email(),
+    () => z.string().regex(/a/),
+    () => z.number(),
+    () => z.boolean(),
+    () => z.enum(['a', 'b']),
+    () => z.array(z.string()),
+  ];
+  const own = [undefined, 'email', undefined, undefined, undefined, undefined, undefined];
+
+  it('gives a string format or none, and the metadata first when it is a string', () => {
+    fc.assert(
+      fc.property(meta, fc.nat(schemas.length - 1), fc.boolean(), (data, which, wrapped) => {
+        const inner = schemas[which]!().meta(data as Record<string, unknown>);
+        const { fields, unsupported } = describeFields(
+          z.object({ field: wrapped ? inner.optional() : inner }),
+        );
+        if (which === 6) {
+          expect(unsupported).toEqual(['field']);
+          return;
+        }
+        const [field] = fields;
+        const expected = typeof data.format === 'string' ? data.format : own[which];
+        expect(field!.format).toBe(expected);
+        expect(Object.hasOwn(field!, 'format')).toBe(expected !== undefined);
+        expect(typeof field!.label).toBe('string');
       }),
     );
   });

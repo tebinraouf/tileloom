@@ -1,6 +1,15 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import { useForm } from '@tanstack/react-form';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { isContextBinding, isVariableBinding, resolveParams, type Params } from '@tileloom/core';
 import { runAction, type AnyAction } from '@tileloom/core/actions';
 import { describeFields } from '@tileloom/core/forms';
@@ -9,10 +18,12 @@ import { useDashboardContext } from '../dashboard-context';
 import { isDev } from '../dev';
 import { Message } from '../Message';
 import type { FormOptions } from '../form-widget';
+import type { InputComponents } from '../input-components';
 import { buttonClass, cn } from '../lib/utils';
-import { invalidateDataSources } from '../query-keys';
+import { sourceKey } from '../query-keys';
 import type { WidgetProps } from '../widget-type';
 import { FieldInput } from '../wizard/FieldInput';
+import type HostFieldComponent from '../wizard/HostField';
 import { checkValue, collect, initialValue } from '../wizard/form-values';
 
 /** What the last run left on screen, until the viewer changes a field or submits again. */
@@ -25,7 +36,47 @@ interface Result {
   retry?: boolean;
 }
 
+/** Refetches the queries on screen that read one of these data sources, whatever their params. */
+function invalidateDataSources(client: QueryClient, ids: readonly string[]): void {
+  for (const id of ids) void client.invalidateQueries({ queryKey: sourceKey(id) });
+}
+
 type Focus = () => HTMLElement | null | undefined;
+
+// Loaded only when a field uses one of the host's `inputComponents` (decision 158). If the
+// download fails, the fields show the built-in input.
+const HostField = lazy(() =>
+  import('../wizard/HostField').catch((): { default: typeof HostFieldComponent } => ({
+    default: (props) => props.fallback,
+  })),
+);
+
+const NO_INPUTS: InputComponents = {};
+
+/** One field: the host's component for its format or type when there is one, else the built-in. */
+function Field({ busy, ...props }: ComponentProps<typeof FieldInput> & { busy?: boolean }) {
+  const { inputComponents: map = NO_INPUTS, editing } = useDashboardContext();
+  const builtIn = <FieldInput {...props} />;
+  for (const key of [props.field.format, props.field.kind]) {
+    const as = key && Object.hasOwn(map, key) ? map[key] : undefined;
+    if (typeof as === 'function' || (as && typeof as === 'object')) {
+      return (
+        <HostField
+          {...props}
+          as={as}
+          map={map}
+          fallback={builtIn}
+          disabled={editing}
+          readOnly={props.readOnly || busy}
+        />
+      );
+    }
+  }
+  return builtIn;
+}
+
+const FOCUSABLE =
+  'input, select, textarea, button, [tabindex]:not([tabindex="-1"]), [contenteditable]';
 
 const STACK = 'tl:flex tl:flex-col tl:gap-3';
 const ROW = 'tl:flex tl:flex-wrap tl:items-center tl:gap-2';
@@ -88,7 +139,18 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
     focusNext.current = target;
     render((count) => count + 1);
   };
-  const firstInvalid: Focus = () => root.current?.querySelector<HTMLElement>('[aria-invalid]');
+  const firstInvalid: Focus = () => {
+    const found = root.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"], [data-tl-invalid]',
+    );
+    // A host component's field is marked on its frame, with the id its control was given.
+    const id = found?.dataset.tlInvalid;
+    if (!found || !id) return found;
+    const control = document.getElementById(id);
+    return control?.matches(FOCUSABLE)
+      ? control
+      : (found.querySelector<HTMLElement>(FOCUSABLE) ?? control);
+  };
 
   // Starting to edit closes the question and clears the last result.
   if (editing && phase === 'confirm') setPhase('idle');
@@ -214,7 +276,7 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
               ? labels.formFromFilter(labelOf(binding.$var.split('.')[0]!))
               : '';
           return (
-            <FieldInput
+            <Field
               key={key}
               readOnly
               field={{
@@ -246,7 +308,8 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
             validators={{ onBlur: check, onSubmit: check }}
           >
             {(api) => (
-              <FieldInput
+              <Field
+                busy={phase !== 'idle'}
                 field={
                   field.required || field.kind === 'boolean'
                     ? field
@@ -343,7 +406,12 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
         else if (
           event.key === 'Enter' &&
           event.target instanceof HTMLInputElement &&
-          !event.nativeEvent.isComposing
+          !event.nativeEvent.isComposing &&
+          // A host component's control may use Enter itself, or sit in a popup outside the tile
+          // (React hands the tile its key presses all the same).
+          !event.defaultPrevented &&
+          event.currentTarget.contains(event.target) &&
+          event.target.getAttribute('aria-expanded') !== 'true'
         ) {
           // Also keeps a form the host wrapped around the dashboard from submitting.
           event.preventDefault();
