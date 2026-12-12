@@ -15,7 +15,7 @@ about 40 B left), and the server-data examples item waits for the release with
 - [x] Design spec (2026-12-12)
 - [x] Engineer (2026-12-12): built to spec; sizes 13,132 B and 1,207 B as expected; no changeset
 - [x] Review round 1 (2026-12-12): CHANGES REQUIRED, one blocking finding
-- [ ] Engineer, round 2
+- [x] Engineer, round 2 (2026-12-12): all seven findings handled; deviations: lookbehind instead of \\b (finding 4), decision 161 quotes 4,000 re-rolls with wider ranges (finding 7), own wording for the non-.js reference message (finding 5)
 - [ ] Review round 2
 
 Review rounds used: 1 of 3.

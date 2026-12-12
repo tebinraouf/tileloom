@@ -1565,8 +1565,8 @@ Decided on 2026-12-12.
      add up to the same 14,500 B, so nothing got more room; the initial load's own headroom
      went from 161 B to 118 B. The owner can choose another split or another number.
      The figures still move when a chunk's name changes, because the files are measured as
-     shipped and a name is part of the files that import it. Over 300 re-rolled names the
-     initial load measured 13,105 B to 13,173 B and the shared chunk 1,194 B to 1,224 B, so a
+     shipped and a name is part of the files that import it. Over 4,000 re-rolled names the
+     initial load measured 13,097 B to 13,180 B and the shared chunk 1,183 B to 1,225 B, so a
      name change alone fails neither. Measuring copies with fixed names would give a steady
      figure for files that are not shipped, about 50 B lower, and was left out. The CJS build
      is one file and is not part of this figure. Nothing in the published packages changed.
