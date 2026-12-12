@@ -11,7 +11,7 @@ with `@tileloom/core/queries`.
 - [x] Engineer round 1 finished 2026-12-12 (deviations: aria-busy is asserted on the element inside the tile, test.mjs runs main() only when executed directly, extra unit test tests/examples-install.test.ts)
 - [x] Review round 1, 2026-12-12: CHANGES REQUIRED (rounds used so far: 1 of 3)
 - [x] Engineer round 2 finished 2026-12-12: all six findings addressed; new smoke check notForSharedCaches (GET responses of a prefetching example need private or no-store)
-- [ ] Review round 2
+- [x] Review round 2, 2026-12-12: PASS (4 non-blocking nits). Squash to main next.
 
 ## Reviewer's open findings
 
