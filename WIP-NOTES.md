@@ -14,9 +14,11 @@ about 40 B left), and the server-data examples item waits for the release with
 
 - [x] Design spec (2026-12-12)
 - [x] Engineer (2026-12-12): built to spec; sizes 13,132 B and 1,207 B as expected; no changeset
-- [ ] Review round 1
+- [x] Review round 1 (2026-12-12): CHANGES REQUIRED, one blocking finding
+- [ ] Engineer, round 2
+- [ ] Review round 2
 
-Review rounds used: 0 of 3.
+Review rounds used: 1 of 3.
 
 ## Design spec
 
@@ -213,4 +215,29 @@ names `.size-limit.json` (docs, workflows, package.json, check scripts) must fol
 
 ## Reviewer findings
 
-None yet.
+### Round 1: CHANGES REQUIRED
+
+Security review: no issues. Budgets compared entry by entry: nothing weakened, 20 old entries
+identical, new limits 13,250 + 1,250 = 14,500 B. `pnpm verify` passed.
+
+1. BLOCKING. `scripts/react-load-files.mjs` line 28: a missing `packages/react/dist` folder gives
+   a raw ENOENT from `readdirSync`, not the "not built" message, which is the common case (fresh
+   clone). Fix: treat a missing folder like a missing `index.js` and throw the same message; add a
+   "dist is missing" row to the `it.each` in `tests/build-output.test.ts` (about lines 567-580).
+2. Non-blocking. `scripts/react-load-files.mjs` line 17: the `.map` exclusion is untested
+   (replacing it with `count += 1` leaves all tests passing). Add a fixture where `index.js`
+   mentions `chunk-A.js.map` while importing `./chunk-A.js`, or drop the branch.
+3. Non-blocking. `tests/build-output.test.ts` lines 600-602: asserts the files containing
+   `function FieldInput(` `toEqual(sharedLazy)`; the spec says that file is in `sharedLazy`. A
+   second shared lazy chunk fails it with an unexplained diff. Use `toContain`.
+4. Non-blocking. `scripts/react-load-files.mjs` line 10: the regex has no word boundary, so
+   `myimport('./x.js')` is classed as dynamic and `xfrom './x.js'` as static. No under-count
+   found. Fix: `\b(?:from|import(\()?)`, checking `}from"./x"` and `export*from` still match.
+5. Non-blocking. `scripts/react-load-files.mjs` lines 44-49: the "isn't in dist. Run pnpm build
+   again" error also fires for `import './styles.css'` and `import './sub/x.js'`, where the advice
+   is wrong. Reword or record as a follow-up.
+6. Non-blocking. `docs/decisions.md` line 49 (decision 13): the file name was changed with no
+   reason given; that section's rule is "edit the entry and say why". Append "(a `.mjs` file
+   since decision 161)".
+7. Informational. The reviewer's 200 re-rolls gave 13,103 to 13,176 B and 1,189 to 1,223 B,
+   slightly wider than the ranges in decision 161. Conclusion unchanged; no change needed.
