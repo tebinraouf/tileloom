@@ -15,7 +15,8 @@ const BOX: CSSProperties = {
   font: 'inherit',
 };
 
-const RED = '2px solid #dc2626';
+// A ring for the invalid state. A box shadow, so the browser's focus outline still shows.
+const RED = '0 0 0 2px #dc2626';
 
 // Dimmed in edit mode, where the form is a preview.
 const dim = (disabled: boolean): CSSProperties => ({ opacity: disabled ? 0.5 : 1 });
@@ -56,7 +57,8 @@ export function Stepper({
         value={value ?? ''}
         disabled={disabled}
         readOnly={readOnly}
-        // An empty field is null, not 0. Text that isn't a number is not passed on.
+        // An empty field is null, not 0. Text that isn't a number is not passed on, which
+        // is enough for whole numbers: a half-typed "1." or "-" would be dropped.
         onChange={(event) => {
           const text = event.target.value.trim();
           if (text === '') onChange(null);
@@ -68,7 +70,7 @@ export function Stepper({
           ...dim(disabled),
           flex: 1,
           textAlign: 'center',
-          outline: invalid ? RED : undefined,
+          boxShadow: invalid ? RED : undefined,
         }}
       />
       <button
@@ -103,7 +105,7 @@ export function DateInput({
       readOnly={readOnly}
       onChange={(event) => onChange(event.target.value)}
       onBlur={onBlur}
-      style={{ ...BOX, ...dim(disabled), width: '100%', outline: invalid ? RED : undefined }}
+      style={{ ...BOX, ...dim(disabled), width: '100%', boxShadow: invalid ? RED : undefined }}
     />
   );
 }

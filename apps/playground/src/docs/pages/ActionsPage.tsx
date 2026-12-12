@@ -191,8 +191,8 @@ export default function ActionsPage() {
               <C>z.iso.date()</C>, <C>z.email()</C>, <C>z.url()</C>
             </>,
             <>
-              a text field, checked against the format; <A href="#own-inputs">your own input</A> can
-              replace it
+              a text field; the format is checked on submit, with Zod’s message, such as “Invalid
+              ISO date”. <A href="#own-inputs">Your own input</A> can replace the field
             </>,
           ],
           [
@@ -398,7 +398,7 @@ export default function ActionsPage() {
         <li>
           <strong>Pick a product and press Create order with no date.</strong> “Required” appears
           under Deliver on and focus moves into the date input. The message is tileloom’s, and so is
-          the label. The red outline is the component’s, drawn when <C>invalid</C> is true.
+          the label. The red ring is the component’s, drawn when <C>invalid</C> is true.
         </li>
         <li>
           <strong>Type or pick a date and press Enter.</strong> Enter submits from your input as it
@@ -407,7 +407,9 @@ export default function ActionsPage() {
         </li>
         <li>
           <strong>Press Edit.</strong> The form is a preview and your components get <C>disabled</C>
-          . Press Cancel to go back.
+          . Then press <strong>Add widget</strong>, pick <strong>KPI</strong> and press Next twice:
+          Decimal places, one of the KPI’s own settings, is drawn with your stepper. Press Cancel in
+          the dialog and in the toolbar to go back.
         </li>
       </Steps>
       <P>
@@ -417,9 +419,10 @@ export default function ActionsPage() {
       </P>
       <Code code={inputsSource} label="src/inputs.tsx" />
       <P>
-        And this is <C>App.tsx</C>. Next to the first example it has three changes, marked 1 to 3: a
-        date field in the schema, the map of components, and the prop. It also allows editing, so
-        you can see the preview.
+        And this is <C>App.tsx</C>. Replace the whole file with it. The parts about inputs are
+        marked 1 to 3: a date field in the schema, the map of components, and the prop. Next to the
+        first example it also gives Quantity a default, puts the date into the product name in{' '}
+        <C>run</C>, and allows editing.
       </P>
       <Code code={step4Source} label="src/App.tsx" />
       <P>
@@ -503,8 +506,13 @@ export default function ActionsPage() {
           submit.
         </li>
         <li>
-          Honor <C>disabled</C> (edit mode) and <C>readOnly</C> (a bound value, and while a confirm
-          question is open or the action runs).
+          Honor <C>disabled</C> (edit mode) and <C>readOnly</C> (while a confirm question is open or
+          the action runs, and for a bound value).
+        </li>
+        <li>
+          <A href="#bound-inputs">A bound input</A> is shown as read-only text, whatever its type.
+          It is drawn by your <C>text</C> component if the map has one, and by tileloom’s input if
+          not. A <C>number</C> or format component is never used for it.
         </li>
         <li>
           Don’t render a label, help text or an error message. tileloom renders those, as text.
