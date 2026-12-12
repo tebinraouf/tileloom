@@ -46,8 +46,9 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
     end of life.
 12. TypeScript is held at 6.x. tsup builds type declarations through the TypeScript compiler API,
     which TypeScript 7 doesn't ship. This affects our build only, not consumers.
-13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.json`.
-    Dependencies are not bundled into our output, so the host's bundler can dedupe them.
+13. Bundle size is checked in CI with size-limit. Budgets (brotli) are in `.size-limit.mjs` (a
+    `.mjs` file since decision 168). Dependencies are not bundled into our output, so the host's
+    bundler can dedupe them.
 
 - The workspace pins `@types/node` to the oldest supported Node line through a pnpm override.
   Without it, packages that don't list it get the newest version as a peer, which installed a
@@ -1576,3 +1577,30 @@ rows. The lesson is that big data has to be reduced before it reaches the main t
      a sample of rows past a size, and structural sharing is off for them.
 167. This is built in the owner's session, in this order: 165, 166, the gate (164), then 161,
      162 and 163. The app-level state list (decisions 111 to 122) waits behind it.
+
+## What the initial-load budget counts
+
+Decided on 2026-12-12.
+
+168. The `@tileloom/react initial load` entry counts what a view-only dashboard without a form
+     tile downloads: `index.js` and every file it reaches through static imports. Files behind
+     `import()` are not followed. It used to sum `index.js` and every `chunk-*.js`, which
+     included the 1,207 B chunk with `FieldInput` and the value helpers. Only the wizard, the
+     form tile and the Edit filters dialog import that chunk (decision 80 named the first two).
+     `.size-limit.json` became `.size-limit.mjs`, and `scripts/react-load-files.mjs` reads the
+     list from the built files, so a new chunk name needs no edit. If a built file names
+     another in a form the script doesn't know, the check stops with "Can't tell what a
+     view-only dashboard downloads" instead of leaving the file out.
+     The chunk that dropped out has its own entry, "shared lazy chunks": every `chunk-*.js`
+     outside the initial load. A build test fails if a file of the ES module build is counted
+     by no entry.
+     Limits: the old entry measured 14,339 B of the 14.5 kB the owner set (decision 99), 161 B
+     to spare. The new entries measure 13,132 B of 13.25 kB and 1,207 B of 1.25 kB. The limits
+     add up to the same 14,500 B, so nothing got more room; the initial load's own headroom
+     went from 161 B to 118 B. The owner can choose another split or another number.
+     The figures still move when a chunk's name changes, because the files are measured as
+     shipped and a name is part of the files that import it. Over 4,000 re-rolled names the
+     initial load measured 13,097 B to 13,180 B and the shared chunk 1,183 B to 1,225 B, so a
+     name change alone fails neither. Measuring copies with fixed names would give a steady
+     figure for files that are not shipped, about 50 B lower, and was left out. The CJS build
+     is one file and is not part of this figure. Nothing in the published packages changed.

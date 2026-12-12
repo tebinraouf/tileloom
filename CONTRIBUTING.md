@@ -37,8 +37,15 @@ command rewrites the table.
 [examples/README.md](examples/README.md): for example, its `shared/` folder differs from
 another example's, or it has a lockfile.
 
-`pnpm size` fails if a package goes over its budget in `.size-limit.json`. If an increase is
+`pnpm size` fails if a package goes over its budget in `.size-limit.mjs`. If an increase is
 justified, raise the limit in the same PR and explain why in the description.
+
+The `@tileloom/react initial load` entry counts what a view-only dashboard without a form tile
+downloads: `dist/index.js` and the files it imports statically. `scripts/react-load-files.mjs`
+works that list out from the built files, so run `pnpm build` first. Code that only the wizard, a
+form tile or Edit filters needs belongs behind their `import()`. The files are measured as built,
+and a chunk's file name is part of other files, so the figures can move by up to about 40 B when
+a name changes.
 
 ## Tests
 

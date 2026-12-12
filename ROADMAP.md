@@ -173,10 +173,11 @@ skips this list:
 - [ ] Host input components in the filter bar, the Edit filters dialog and the dashboard
       settings dialog, which keep tileloom's own inputs (decision 160). The Edit filters chunk
       has about 40 B of its budget left
-- [ ] The `@tileloom/react initial load` budget has about 150 B left, and its total moves by
-      about 40 B when a chunk's file name changes, with the same code shipped (decision 158).
-      Its glob also counts the chunk the wizard and the form tile share, which a view-only
-      dashboard never loads (decision 80). Count what a view-only dashboard downloads
+- [x] The `@tileloom/react initial load` budget counts what a view-only dashboard without a
+      form tile downloads: `index.js` and the files it imports statically, worked out from the
+      built files, with a 13.25 kB limit. The chunk the wizard, the form tile and Edit filters
+      share has its own 1.25 kB entry. The two limits add up to the 14.5 kB of decision 99
+      (decision 168)
 - [ ] Host input components, test gaps found in review: the wizard test for a slow download
       doesn't fail if a field is swapped after it rendered (query the input again and check it
       is the same element and still has focus); no wizard test for a failed download; the
