@@ -21,6 +21,21 @@ function clampWidth(w: number, cols: number): number {
   return Math.min(Math.max(1, Math.round(w)), cols);
 }
 
+/** The leftmost spot for a `w` by `h` tile on row `y` that no placed tile covers, if any. */
+function rowSpot(
+  placed: readonly LayoutItem[],
+  w: number,
+  h: number,
+  y: number,
+  cols: number,
+): Omit<LayoutItem, 'i'> | undefined {
+  for (let x = 0; x + w <= cols; x++) {
+    const candidate = { x, y, w, h };
+    if (!placed.some((other) => overlaps(candidate, other))) return candidate;
+  }
+  return undefined;
+}
+
 /**
  * The first free position for a widget of `size`, scanning rows top to bottom (from `fromRow`)
  * and each row left to right. The width is clamped to the grid.
@@ -34,10 +49,8 @@ export function findFreeSpot(
   const w = clampWidth(size.w, cols);
   const h = Math.max(1, Math.round(size.h));
   for (let y = Math.max(0, fromRow); ; y++) {
-    for (let x = 0; x + w <= cols; x++) {
-      const candidate = { x, y, w, h };
-      if (!items.some((item) => overlaps(candidate, item))) return candidate;
-    }
+    const spot = rowSpot(items, w, h, y, cols);
+    if (spot) return spot;
   }
 }
 
@@ -50,6 +63,8 @@ const KEEP_COLUMNS_FROM = 6;
 /**
  * Builds a layout for a narrower grid from the `lg` layout. Widths scale down with the column
  * count, but never below `MIN_DERIVED_WIDTH` columns, so tiles on small screens stay readable.
+ * On grids of 6 or more columns both edges of a tile are scaled and rounded, so a row that fills
+ * the `lg` grid fills the narrower one too; on narrower grids the width is rounded down.
  * Tiles are then placed in reading order (top to bottom, left to right), each at or below the
  * row of the tile before it. On grids of 6 or more columns a tile first tries its scaled `lg`
  * column, which keeps the layout's shape; on narrower grids tiles simply flow into the first
@@ -62,11 +77,21 @@ export function deriveLayout(lg: readonly LayoutItem[], cols: number): LayoutIte
   const placed: LayoutItem[] = [];
   let fromRow = 0;
   for (const item of ordered) {
-    const w = Math.min(cols, Math.max(minWidth, Math.floor(item.w * ratio)));
+    let x = Math.round(item.x * ratio);
+    // Rounding both edges keeps tiles that touch in `lg` touching, out to the last column.
+    const w = Math.min(
+      cols,
+      Math.max(
+        minWidth,
+        cols < KEEP_COLUMNS_FROM
+          ? Math.floor(item.w * ratio)
+          : Math.round((item.x + item.w) * ratio) - x,
+      ),
+    );
     const h = Math.max(1, item.h);
     let spot: Omit<LayoutItem, 'i'> | undefined;
     if (cols >= KEEP_COLUMNS_FROM) {
-      const x = Math.min(Math.round(item.x * ratio), cols - w);
+      x = Math.min(x, cols - w);
       for (let y = fromRow; !spot; y++) {
         const preferred = { x, y, w, h };
         const taken = placed.some((other) => overlaps(preferred, other));
@@ -80,20 +105,6 @@ export function deriveLayout(lg: readonly LayoutItem[], cols: number): LayoutIte
     fromRow = spot.y;
   }
   return placed;
-}
-
-function rowSpot(
-  placed: readonly LayoutItem[],
-  w: number,
-  h: number,
-  y: number,
-  cols: number,
-): Omit<LayoutItem, 'i'> | undefined {
-  for (let x = 0; x + w <= cols; x++) {
-    const candidate = { x, y, w, h };
-    if (!placed.some((other) => overlaps(candidate, other))) return candidate;
-  }
-  return undefined;
 }
 
 /** The layout to render at `breakpoint`: the stored one if someone edited at that size, else derived from `lg`. */
