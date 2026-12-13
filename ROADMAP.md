@@ -111,8 +111,9 @@ Then features:
 The app layer (decisions 169 to 182). Built in the owner's session; the scheduled pipeline skips
 this list. It takes in the app-level state list below (decision 180):
 
-- [ ] Design `defineApp`'s types against a written-out CRM spec: entities, pages, blocks, state
-      scopes, actions and nav (decisions 170, 171, 173)
+- [x] Design `defineApp`'s types against a written-out CRM spec (`apps/crm`): entities,
+      resources, pages, state and nav, checked by TypeScript and again at runtime for JSON specs.
+      Blocks and actions join the spec with their items below (decisions 170, 171, 173)
 - [ ] `@tileloom/app` package with its own size budgets (decision 177)
 - [ ] The entity contract (`list`, `get`, `create`, `update`, `remove`) and the query plan with
       declared capabilities (decisions 161, 175)

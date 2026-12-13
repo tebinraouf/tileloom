@@ -1,0 +1,42 @@
+{
+  "name": "@tileloom/app",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Build whole data apps with tileloom from a short typed spec: entities, pages, shared state and actions.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tebinraouf/tileloom.git",
+    "directory": "packages/app"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup && node ../../scripts/dedupe-source-map-comment.mjs",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "check:package": "publint --strict && attw --pack . --profile node16"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

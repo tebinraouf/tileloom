@@ -111,6 +111,15 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  apps/crm:
+    dependencies:
+      '@tileloom/app':
+        specifier: workspace:*
+        version: link:../../packages/app
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   apps/playground:
     dependencies:
       '@tanstack/react-router':
@@ -159,6 +168,12 @@ importers:
       vite:
         specifier: 8.4.2
         version: 8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  packages/app:
+    dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/core:
     dependencies:

@@ -30,6 +30,14 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'app',
+          root: './packages/app',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
         // Reads the built files in packages/*/dist, so `pnpm build` has to run first.
         test: {
           name: 'build',

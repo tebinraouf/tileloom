@@ -1,0 +1,13 @@
+{
+  "name": "crm",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tileloom/app": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
