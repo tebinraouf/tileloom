@@ -220,7 +220,7 @@ skips this list:
       pin in `wizard/Field.tsx` or the one in `EditFiltersDialog.tsx` is removed; and
       `wizard/HostField.load.test.tsx` and `HostFilter.load.test.tsx` load the dashboard afresh
       in each test, so they pass with `--sequence.shuffle`
-- [ ] Give `InputProps` a top-level `kind`, so a component written for several field types can
+- [x] Give `InputProps` a top-level `kind`, so a component written for several field types can
       narrow `value` and `onChange` without a cast (decision 160)
 - [ ] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
       `z.iso.date()` `type="date"` once the shared chunk has room (decision 160)
