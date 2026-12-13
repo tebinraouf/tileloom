@@ -16,10 +16,15 @@ import type { Labels } from './labels';
 import type HostFieldComponent from './wizard/HostField';
 
 // The filter bar's adapter for the host's input components (decision 191). Like HostField.tsx,
-// this file imports no tileloom code, only types: a module shared with index.js or another lazy
-// file would be split into a `chunk-*` file that every dashboard loads (decision 158). So
-// `isDev` and the value lookup are repeated, class names are plain strings, and HostField
-// arrives through `import()`. The file is measured as built, not minified, so its shape is
+// this file imports no tileloom code, only types. The bundler puts code that more than one built
+// file needs into a `chunk-*` file. If `index.js` reaches that file, it is part of the initial
+// load that every dashboard downloads (decision 168). If only lazy files reach it, only the
+// dashboards that load one of them download it, and the "shared lazy chunks" entry counts it.
+// Every dashboard with `inputComponents` and a filter bar downloads `HostFilter-*.js`, so a chunk
+// shared with another lazy file would add a download to view-only dashboards too. Either way an
+// import moves code between chunks and changes their budgets (decision 158). So `isDev` and the
+// value lookup are repeated, class names are plain strings, and HostField arrives through
+// `import()`. The file is measured as built, not minified, so its shape is
 // chosen for bytes: each host field reuses the built-in field's frame, label and error (with
 // `cloneElement`) and reads the value its built-in control shows, one handler serves each pair
 // of composition events, and one element serves text, number and dropdown.

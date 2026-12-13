@@ -11,9 +11,12 @@ import type { FormField } from '@tileloom/core/forms';
 import type { InputComponent, InputProps, InputValues } from '../input-components';
 import type { FieldInput } from './FieldInput';
 
-// This file imports no tileloom code, only types. Sharing a module with the rest would move
-// that module into a chunk of its own, which every dashboard would then load (decision 158).
-// So `isDev` is repeated from `../dev`, and the built-in input arrives as the `fallback` prop.
+// This file imports no tileloom code, only types. The bundler puts code that more than one built
+// file needs into a `chunk-*` file. If `index.js` reaches that file, it is part of the initial
+// load that every dashboard downloads (decision 168). If only lazy files reach it, only the
+// dashboards that load one of them download it, and the "shared lazy chunks" entry counts it.
+// Either way an import moves code between chunks and changes their budgets (decision 158). So
+// `isDev` is repeated from `../dev`, and the built-in input arrives as the `fallback` prop.
 declare const process: { env: Record<string, string | undefined> };
 const isDev: boolean = (() => {
   try {
@@ -117,9 +120,10 @@ interface HostFieldProps extends FieldInputProps {
 }
 
 /**
- * One generated form control drawn by the host's component. The frame around it (label, help
- * text, error) is the same as `FieldInput`'s, copied here and not shared so that dashboards
- * without `inputComponents` never load this file (decision 158).
+ * One generated form control drawn by the host's component. It is a file of its own, so that
+ * dashboards without `inputComponents` never download it (decision 158). The frame around it
+ * (label, help text, error) is the same as `FieldInput`'s, copied here and not imported, for the
+ * reason at the top of this file.
  */
 export default function HostField(props: HostFieldProps) {
   const { as, map, fallback } = props;

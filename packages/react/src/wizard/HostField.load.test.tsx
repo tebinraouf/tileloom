@@ -1,19 +1,23 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as z from 'zod';
 import { defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
 import { defineAction } from '@tileloom/core/actions';
-import { Dashboard, type DashboardProps } from '../Dashboard';
-import { formWidget } from '../form-widget';
+import type { DashboardProps } from '../Dashboard';
 import { TextInput } from '../test/host-inputs';
 import { defineWidgetType } from '../widget-type';
 
-// Counts how often the host-input chunk is asked for. The module itself is the real one.
-const loads = vi.hoisted(() => ({ count: 0 }));
-vi.mock('./HostField', async (original) => {
-  loads.count += 1;
-  return original();
+// Counts how often the host-input chunk is asked for. The module itself is the real one. Each
+// test loads the dashboard afresh, so none of them depends on what another one loaded before it.
+const loads = { count: 0 };
+beforeEach(() => {
+  vi.resetModules();
+  loads.count = 0;
+  vi.doMock('./HostField', async (original) => {
+    loads.count += 1;
+    return original();
+  });
 });
 
 const revenue = defineDataSource({
@@ -43,7 +47,9 @@ const dashboard: DashboardJson = {
   widgets: [{ id: 'form-1', type: 'form', queries: [], options: { action: 'note' } }],
 };
 
-function show(props: Partial<DashboardProps>) {
+async function show(props: Partial<DashboardProps>) {
+  const { Dashboard } = await import('../Dashboard');
+  const { formWidget } = await import('../form-widget');
   render(
     <Dashboard
       dashboard={dashboard}
@@ -68,24 +74,23 @@ async function walkWizard(user: ReturnType<typeof userEvent.setup>) {
   return dialog;
 }
 
-// In this order: the count only goes up, and a module is loaded once.
 describe('the host-input chunk', () => {
   it('is never loaded without inputComponents: not by a form tile, not by the wizard', async () => {
-    const user = show({ defaultMode: 'edit' });
+    const user = await show({ defaultMode: 'edit' });
     expect(await screen.findByRole('textbox', { name: 'Text' })).toBeInTheDocument();
     await walkWizard(user);
     expect(loads.count).toBe(0);
   });
 
   it('is not loaded by a form tile when no key matches one of its fields', async () => {
-    show({ inputComponents: { color: TextInput, number: TextInput as never } });
+    await show({ inputComponents: { color: TextInput, number: TextInput as never } });
     const input = await screen.findByRole('textbox', { name: 'Text' });
     expect(input).not.toHaveAttribute('data-host');
     expect(loads.count).toBe(0);
   });
 
   it('is loaded once a field uses a host component', async () => {
-    show({ inputComponents: { text: TextInput } });
+    await show({ inputComponents: { text: TextInput } });
     const input = await screen.findByRole('textbox', { name: 'Text' });
     expect(input).toHaveAttribute('data-host', 'text');
     expect(loads.count).toBe(1);
