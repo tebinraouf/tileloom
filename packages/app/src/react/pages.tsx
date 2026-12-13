@@ -89,7 +89,7 @@ function RecordTable({
       <div className="tl:overflow-x-auto tl:rounded-md tl:border tl:border-border">
         <table className="tl:w-full tl:text-sm">
           <caption className="tl:sr-only">{label}</caption>
-          <thead className="tl:bg-muted/50 tl:text-start">
+          <thead className="tl:bg-muted/50">
             <tr>
               {fields.map((field) => {
                 const direction =
@@ -103,7 +103,7 @@ function RecordTable({
                     key={field.name}
                     scope="col"
                     aria-sort={direction}
-                    className="tl:px-3 tl:py-2 tl:font-medium"
+                    className="tl:px-3 tl:py-2 tl:text-start tl:font-medium"
                   >
                     <button
                       type="button"

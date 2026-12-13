@@ -210,6 +210,10 @@ describe('AppView', () => {
       'aria-sort',
       'ascending',
     );
+    // A th centres unless it sets text-align itself: a class on thead or tr doesn't reach it.
+    for (const header of screen.getAllByRole('columnheader')) {
+      expect(header).toHaveClass('tl:text-start');
+    }
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Next' }));

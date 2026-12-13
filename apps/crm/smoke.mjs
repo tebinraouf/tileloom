@@ -82,6 +82,17 @@ await run('manager', async (page, step) => {
   const firstPage = Date.now() - started;
   step(`a million deals, first page in ${firstPage} ms (seeding included)`);
 
+  // A th centres unless its own text-align is set, so a class on thead or tr is not enough.
+  await page.addStyleTag({ content: 'body { text-align: center; }' });
+  const headers = await page
+    .getByRole('columnheader')
+    .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).textAlign));
+  check(
+    headers.length > 0 && headers.every((align) => align === 'start'),
+    `column headers are aligned ${headers.join(', ')} on a page that centers its text`,
+  );
+  step('column headers start-align on a page that centers its text');
+
   await page.getByRole('combobox', { name: 'Stage' }).selectOption('Won');
   await page.waitForURL(/stage=Won/);
   await page.waitForFunction(() => !document.body.innerText.includes('of 1,000,000'));
