@@ -11,4 +11,7 @@ Why: two package commits landed after the page was last updated.
   onBlur bullet mentions re-checking on each change.
 
 Done: draft, typecheck, prettier, walked demo 6 in Playwright (message, click, row, Edit filters).
-Todo: scratch project with pnpm pack tarballs, reviewer rounds, site-plan.md note, squash.
+Scratch project (Vite react-ts + pnpm pack tarballs, Step6 files): tsc -b, build, demo steps all pass.
+site-plan.md updated (notes + Done entry).
+Round 1 reviewer started 2026-12-13.
+Todo: reviewer rounds, squash.

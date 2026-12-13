@@ -184,14 +184,14 @@ shipped with no page on the site. Its three demos share one in-memory order list
 placed in one demo shows in another only after that demo reloads its tiles. Update the page's
 "What actions don't do" list when the roadmap's row actions or optimistic updates ship. Host
 input components (0.10.0) have their own section, "Use your own inputs", with a fourth demo
-whose components are in `docs/examples/actions/inputs.tsx`. Its steps submit with Enter, not a
-click, because of the roadmap item about the submit button ignoring a click while a field
-message is showing; change the step back to a click when that is fixed. Update the section when
-the built-in input learns to use a field's format, or `InputProps` gets a top-level `kind`.
+whose components are in `docs/examples/actions/inputs.tsx`. Update the section when the
+built-in input learns to use a field's format.
 "Draw the filter bar with your inputs" (a fifth demo, `Step5.tsx` and `select.tsx`) covers the
 filter bar and the editing dialogs. It says this needs 0.11.0, which wasn't on npm when it was
 written: once 0.11.0 is released, drop the paragraph about 0.10.0. Update its last list when
 Edit filters' dropdowns, Choices box or default dates start using the map (ROADMAP).
+"One component for several field types" (a sixth demo, `Step6.tsx` and `box-input.tsx`) covers
+`InputProps.kind`, also 0.11.0: once it is released, drop its paragraph about 0.10.0 too.
 
 ### Reference
 
@@ -264,3 +264,6 @@ Do one of these in a run when it matters more than the next page.
   `inputComponents`: a fifth demo with a select of the reader's own in the filter bar and the
   form, which keys the bar uses, and what stays built-in. The page no longer says the bar keeps
   tileloom's inputs.
+- 2026-12-13: Forms and actions matches 0.11.0's form tile and input components: the first
+  demo's steps click Create order after the field message clears as the value is fixed, and a
+  sixth demo draws text and number fields with one component that switches on `kind`.
