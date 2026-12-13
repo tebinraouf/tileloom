@@ -39,8 +39,6 @@ export function PillSelect({
         borderRadius: 999,
         background: 'transparent',
         color: 'inherit',
-        // The browser draws the list of options, so tell it the page may be dark.
-        colorScheme: 'light dark',
         font: 'inherit',
         opacity: disabled ? 0.5 : 1,
         boxShadow: invalid ? '0 0 0 2px #dc2626' : undefined,

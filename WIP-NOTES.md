@@ -29,3 +29,7 @@ input; ROADMAP item for the dialog); PillSelect sets `colorScheme: 'light dark'`
 option popup; link to Filters and variables; App.tsx note mentions new imports; date range
 never uses `text`; "waits while focus is in the bar"; note that the demo runs the new code. Not
 ours: lost click on Create order after a field message (already in ROADMAP).
+
+Round 3 (completed, light/dark/360px, dialog fits). Fixed: removed `colorScheme` from
+PillSelect (it inherits the page's; the explicit one could open a dark list in a light app).
+Left: version-number note (packages are 0.10.0 until the release bumps them).
