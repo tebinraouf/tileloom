@@ -201,6 +201,28 @@ describe('the filter bar with inputComponents', () => {
   });
 });
 
+describe('taking inputComponents away', () => {
+  it('brings the built-in fields back, and the host fields with the map again', async () => {
+    const error = vi.spyOn(console, 'error');
+    const { rerender, onVariablesChange } = setup();
+    await drawn();
+    type(field('Search'), 'tea');
+    rerender({ inputComponents: undefined });
+    expect(field('Search')).not.toHaveAttribute('data-host');
+    expect(field('Region').tagName).toBe('SELECT');
+    expect(field('Span, from')).toHaveAttribute('type', 'date');
+    // The draft lives in the filter bar, so the built-in field shows it and applies it.
+    expect(field('Search')).toHaveValue('tea');
+    expect(enter(field('Search'))).toBe(false);
+    expect(onVariablesChange).toHaveBeenLastCalledWith({ ...defaults, search: 'tea' });
+    rerender({ inputComponents: map });
+    await drawn();
+    expect(field('Search')).toHaveValue('tea');
+    expect(field('Span, to')).toHaveAttribute('data-host', 'text');
+    expect(error).not.toHaveBeenCalled();
+  });
+});
+
 describe('a text or number filter drawn by the host', () => {
   it('applies 400 ms after the last change, at once on Enter and when focus leaves', async () => {
     const { onVariablesChange, live } = setup();
@@ -279,6 +301,7 @@ describe('a text or number filter drawn by the host', () => {
     const { onVariablesChange } = setup();
     await drawn();
     vi.useFakeTimers();
+    act(() => field('Search').focus());
     fireEvent.compositionStart(field('Search'));
     type(field('Search'), 'に');
     expect(enter(field('Search'))).toBe(true);
@@ -288,6 +311,35 @@ describe('a text or number filter drawn by the host', () => {
     fireEvent.compositionEnd(field('Search'));
     pause();
     expect(onVariablesChange).toHaveBeenLastCalledWith({ ...defaults, search: '日本' });
+  });
+
+  it('is not stuck by a composition whose control went away before it ended', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail = false;
+    function Flaky(props: InputProps<'text'>) {
+      if (fail) throw new Error('boom');
+      return <TextInput {...props} />;
+    }
+    const { onVariablesChange } = setup({ inputComponents: { ...map, text: Flaky } });
+    await drawn();
+    act(() => field('Search').focus());
+    fireEvent.compositionStart(field('Search'));
+    // The component throws mid-composition, so the end never comes.
+    fail = true;
+    type(field('Search'), 'に');
+    await waitFor(() => expect(field('Search')).not.toHaveAttribute('data-host'));
+    vi.useFakeTimers();
+    // Another filter's host control still applies after the pause and on Enter. Leaving the
+    // built-in Search field applies its draft.
+    act(() => field('Floor').focus());
+    const applied = { ...defaults, search: 'に' };
+    expect(onVariablesChange).toHaveBeenLastCalledWith(applied);
+    type(field('Floor'), '3');
+    pause();
+    expect(onVariablesChange).toHaveBeenLastCalledWith({ ...applied, floor: 3 });
+    type(field('Floor'), '4');
+    expect(enter(field('Floor'))).toBe(false);
+    expect(onVariablesChange).toHaveBeenLastCalledWith({ ...applied, floor: 4 });
   });
 
   it('is put back by Reset filters, which keeps focus', async () => {

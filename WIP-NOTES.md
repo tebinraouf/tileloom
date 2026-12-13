@@ -11,6 +11,7 @@ Edit filters chunk has about 40 B of its budget left"
 - Review round 1 (2026-12-13): CHANGES REQUIRED, 1 blocking + 5 non-blocking (below).
 - Engineer round 2 (2026-12-13): all six findings addressed; HostFilter chunk 2,204 B under a 2.25 kB entry. Remaining known gap: the first focus wait in load() is not cancelled on unmount (closing it costs ~18 B initial load); documented in decision 188.
 - Review round 2 (2026-12-13): CHANGES REQUIRED, 1 blocking + 3 non-blocking (below). Round-1 findings 1, 2, 4, 5, 6 resolved; 3 partly (accepted).
+- Engineer round 3 (2026-12-13): round-2 findings 1, 2, 4 fixed with tests; initial load 13,155 B, HostFilter 2,213 B.
 - Review rounds used: 2 of 3.
 
 ## Reviewer's open findings

@@ -231,7 +231,8 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
 
   // The host-input adapter (HostFilter.tsx) reuses these elements: a field's frame with its
   // label, control and error as the three children, a date range's row with its two inputs
-  // either side of the separator, and the `value` each control shows. Keep that shape.
+  // either side of the separator, and the `value` each control shows. Keep that shape, which
+  // HostFilter.shape.test.tsx checks.
   const fields = variableDefinitions.map((variable) => {
     const { name } = variable;
     const label = variable.label ?? name;
@@ -351,7 +352,8 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
       // One column in a dashboard narrower than the grid's `xs` breakpoint: see `.tl-filters`.
       className="tl-filters tl:flex tl:flex-wrap tl:items-start tl:gap-x-3 tl:gap-y-2"
     >
-      {Host ? <Host {...{ now, fields, edit, flush }} /> : fields}
+      {/* The map can be taken away after the adapter has arrived: then the fields are built-in. */}
+      {Host && map ? <Host {...{ now, fields, edit, flush }} /> : fields}
       <button
         type="button"
         // Not `disabled`: the button keeps focus after it's pressed.

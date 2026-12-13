@@ -1777,7 +1777,10 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      The first wait, before the adapter is in the bar, has no unmount to hear without bytes in
      the initial load (about 18 B). It ends at the next look once focus is outside every filter
      bar, which is at once when the bar that had focus is gone, and what it then runs does
-     nothing. If a download fails the fields stay built-in, with no message.
+     nothing. If a download fails the fields stay built-in, with no message. When the host
+     takes the map away, the bar draws the built-in fields again, with their drafts. When the
+     map comes back, so do the host's fields, at once, since the adapter has already loaded. The
+     dialogs switch to the built-in inputs too, including one that is open.
      A component that throws costs its filter the host control. The filter shows its whole
      built-in field (both ends, for a range) with its value and draft, and a different
      component is tried again. If the control had focus, the built-in one takes it. Nothing
@@ -1804,15 +1807,18 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      width (and a range's group, label, error and separator) and swaps in the host's frame. It
      reads the value each built-in control shows, the draft or else the applied value, instead
      of working it out again. A comment in `FilterBar` names the shape the adapter relies on,
-     and the adapter's tests render every filter type through it. One handler serves both
-     composition events, and the composition flag lives in the module, since a page has one
-     composition at a time. Text, number and dropdown share one element. The first version
-     measured 2,471 B.
-     Measured with brotli: initial load 13,149 B of 13.25 kB (13,132 B before), shared lazy
+     the adapter's tests render every filter type through it, and `HostFilter.shape.test.tsx`
+     checks that shape directly and says what changed. One handler serves both composition
+     events. The module keeps the element a composition started in, since a page has one
+     composition at a time, and that element only counts while it has focus. A control that
+     unmounts or throws mid-composition never sends the end, and a plain flag would then leave
+     Enter and the pause off for every filter bar. Text, number and dropdown share one element.
+     The first version measured 2,471 B.
+     Measured with brotli: initial load 13,155 B of 13.25 kB (13,132 B before), shared lazy
      chunks 1,215 B of 1.25 kB (1,207 B before), wizard chunk 7,326 B of 8 kB, form tile chunk
      3,651 B of 4 kB, host input chunk 1,941 B of 2 kB (the file is unchanged), Edit filters
      chunk 4,481 B of 4.5 kB (4,458 B before, so about 19 B are left), and the new host filter
-     chunk 2,204 B under a new 2.25 kB entry, as the design proposed. It stays above 2 kB, so the
+     chunk 2,213 B under a new 2.25 kB entry, as the design proposed. It stays above 2 kB, so the
      design's fallback to a 2 kB entry doesn't apply. The shared lazy chunk's code didn't
      change. Its file imports `inputClass` and `cn` from an initial-load chunk whose content,
      and so whose hashed name, changed, and its own name changed with it. Those two names

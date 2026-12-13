@@ -32,9 +32,11 @@ const isDev: boolean = (() => {
   }
 })();
 
-// True during an IME composition, when nothing is applied; its end schedules the change. There
-// is one composition at a time on a page, so one flag serves every filter bar.
-let composing = false;
+// The element an IME composition is under way in, when nothing is applied; its end schedules the
+// change. There is one composition at a time on a page, so one variable serves every filter bar.
+// It only counts while that element has focus: a control that unmounts or throws mid-composition
+// never sends the end, and must not leave Enter and the pause switched off.
+let composing: unknown;
 
 // Set once the frame has arrived, so a filter bar mounted later starts with it.
 let HostField: typeof HostFieldComponent | undefined;
@@ -167,7 +169,7 @@ export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
     const change = (parts: readonly string[]) =>
       edit(variable, parts, {
         currentTarget: { validity: {} },
-        nativeEvent: { isComposing: composing },
+        nativeEvent: { isComposing: composing === document.activeElement },
       });
     const common = {
       as,
@@ -183,7 +185,7 @@ export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
       ),
     };
     const compose = (event: SyntheticEvent) => {
-      composing = event.type === 'compositionstart';
+      composing = event.type === 'compositionstart' && event.target;
       if (!composing && draft) change(draft.parts);
     };
     // Enter in a text box applies now, and keeps a form around the dashboard from being
@@ -203,7 +205,7 @@ export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
           event.currentTarget.contains(target) &&
           !event.defaultPrevented &&
           !event.nativeEvent.isComposing &&
-          !composing &&
+          composing !== target &&
           target.getAttribute('aria-expanded') !== 'true'
         ) {
           event.preventDefault();

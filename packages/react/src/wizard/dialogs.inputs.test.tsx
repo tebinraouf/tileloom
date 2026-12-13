@@ -44,22 +44,23 @@ const dashboard: DashboardJson = {
 
 async function renderEditor(props: Partial<DashboardProps> = {}) {
   const onChange = vi.fn();
-  render(
-    <Dashboard
-      dashboard={dashboard}
-      widgetTypes={[kpi]}
-      dataSources={[]}
-      defaultMode="edit"
-      onChange={onChange}
-      inputComponents={hostInputs}
-      queryClient={new QueryClient()}
-      {...props}
-    />,
-  );
+  const all: DashboardProps = {
+    dashboard,
+    widgetTypes: [kpi],
+    dataSources: [],
+    defaultMode: 'edit',
+    onChange,
+    inputComponents: hostInputs,
+    queryClient: new QueryClient(),
+    ...props,
+  };
+  const view = render(<Dashboard {...all} />);
   // The wizard's chunk, then the host-input frame it starts loading.
   await act(() => vi.dynamicImportSettled());
   await act(() => vi.dynamicImportSettled());
-  return { onChange, user: userEvent.setup() };
+  const rerender = (next: Partial<DashboardProps>) =>
+    view.rerender(<Dashboard {...all} {...next} />);
+  return { onChange, rerender, user: userEvent.setup() };
 }
 
 async function openFilters(user: ReturnType<typeof userEvent.setup>) {
@@ -123,6 +124,35 @@ describe('Edit filters with inputComponents', () => {
     const { user } = await renderEditor({ inputComponents: undefined });
     const dialog = within(await openFilters(user));
     expect(dialog.getAllByRole('textbox', { name: 'Label' })[0]).not.toHaveAttribute('data-host');
+  });
+});
+
+describe('the dialogs when inputComponents is taken away', () => {
+  it('show the built-in inputs, also in a dialog that is open, and the host ones again after', async () => {
+    const error = vi.spyOn(console, 'error');
+    const { user, rerender, onChange } = await renderEditor();
+    const label = () =>
+      within(screen.getByRole('dialog')).getAllByRole('textbox', { name: 'Label' })[0];
+    await openFilters(user);
+    expect(label()).toHaveAttribute('data-host', 'text');
+    rerender({ inputComponents: undefined });
+    expect(label()).not.toHaveAttribute('data-host');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await openFilters(user);
+    expect(label()).not.toHaveAttribute('data-host');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Dashboard settings' }));
+    const settings = within(await screen.findByRole('dialog', { name: 'Dashboard settings' }));
+    expect(settings.getByRole('textbox', { name: 'Title' })).not.toHaveAttribute('data-host');
+    rerender({ inputComponents: hostInputs });
+    const title = settings.getByRole('textbox', { name: 'Title' });
+    expect(title).toHaveAttribute('data-host', 'text');
+    await user.clear(title);
+    await user.type(title, 'Revenue');
+    await user.click(settings.getByRole('button', { name: 'Save' }));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Revenue' }));
+    expect(error).not.toHaveBeenCalled();
   });
 });
 
