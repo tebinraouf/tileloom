@@ -24,3 +24,7 @@ page says). No page fixes needed. Added to ROADMAP: submit button's focus ring i
 to the focus ring item), stale "Fix 1 field to continue." status. Storybook links 404 only on
 the dev server; check in the built site.
 Todo: build checks, squash (no round 3 needed: round 2 found no page errors).
+
+**DONE.** Squashed onto main as bf5da90 on 2026-12-13. The branch could not be deleted from the
+scheduled run (the delete was refused). Nothing here is left to do: delete this branch, and do
+not continue it.
