@@ -321,12 +321,23 @@ skips this list:
       clamp what they hold (`min-width: 0` on the grid items). Found by a docs reviewer following
       the filter bar section of the Forms and actions page; the docs' stepper now sets
       `width: 0` to avoid it.
+- [ ] Check a text field's length as the viewer leaves it, in plain words. A form field from
+      `z.string().max(30)` says nothing on blur, unlike a number's `.max(20)` ("Must be at most
+      20"); on submit it shows Zod's own "Too big: expected string to have <=30 characters".
+      `.min()` on a string is the same. Found by a docs reviewer following the Forms and actions
+      page; the docs' Note field no longer sets a length.
 
 - [ ] Make the default focus ring easier to see on a light page. With no theme tokens set, the
       ring on the Edit button, a tile's move handle and the filter inputs is the text colour at
       45% (`--color-ring` in `styles.css`), which on a white card with near-black text measures
       about 2.9:1, under the 3:1 WCAG asks of a focus indicator. Found by a reviewer tabbing
-      through the demo on the Frameworks docs page; in dark mode it measured about 4.4:1
+      through the demo on the Frameworks docs page; in dark mode it measured about 4.4:1. The
+      form tile's submit button is worse: the ring sits on the dark button with no offset, so a
+      reviewer on the Forms and actions page saw no ring in light or dark mode
+- [ ] Clear the form tile's "Fix 1 field to continue." once the fields are fixed. After a failed
+      submit, correcting the field removes its message as you type, but the status line under
+      the form keeps saying "Fix 1 field to continue." until the next submit, so a screen reader
+      user hears stale advice. Found by a docs reviewer following the Forms and actions page
 
 ## Later
 
