@@ -23,3 +23,7 @@ Round 2 (TanStack Start followed; claims held). Fixed: the three port-3000 examp
 address the terminal prints"; "Run an example" gives `npm run dev -- --port 3001`; the chart is
 described as its data table in the HTML, drawn by scripts; links to both server/data-sources.ts
 copies. Left: command blocks clip at 360px until scrolled (shared Code component, pre-existing).
+
+**DONE.** Squashed onto main as 605c198 on 2026-12-13. The branch could not be deleted from the
+scheduled run (the delete was refused). Nothing here is left to do: delete this branch, and do
+not continue it.
