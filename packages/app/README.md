@@ -176,3 +176,18 @@ in types and in `defineApp`.
 as JSON Schema, as plain JSON. `appPrompt(catalog)` is a system prompt: the spec's format, the
 rules `defineApp` checks, and those names. Pass what the model returns to `defineApp`; an
 `AppSpecError` lists every problem, which you can send back to the model to fix.
+
+## Saving dashboards
+
+`@tileloom/app/storage` holds the storage contract of decisions 112 and 113 and two adapters.
+A `DashboardStorage` needs `load` and `save`; `list`, `create`, `rename` and `remove` are
+optional. `load` may return a revision, which `save` gets back so it can refuse a stale write by
+throwing `DashboardConflictError`.
+
+- `localStorageAdapter(prefix?)` keeps dashboards in the browser. Its revision is a counter, so
+  two tabs editing one dashboard conflict instead of overwriting each other.
+- `httpAdapter(base, init?)` talks to a REST endpoint: `GET`, `PUT` with `If-Match`, `POST`,
+  `PATCH` with `{ title }` and `DELETE`, under `base`. The revision is the `ETag`; a 409 or 412
+  is a conflict. `init` adds headers or credentials to every request.
+
+Saved JSON is parsed as data and goes through `loadDashboard` before it is shown; it is never run.

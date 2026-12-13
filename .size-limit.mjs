@@ -242,6 +242,12 @@ export default [
     limit: '2.25 kB',
   },
   {
+    name: '@tileloom/app/storage (localStorage and HTTP adapters)',
+    path: 'packages/app/dist/storage.js',
+    import: '*',
+    limit: '1.25 kB',
+  },
+  {
     name: '@tileloom/app/tanstack-router (own code, deps excluded)',
     path: 'packages/app/dist/tanstack-router.js',
     import: '*',

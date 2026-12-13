@@ -4,6 +4,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     catalog: 'src/catalog/index.ts',
+    storage: 'src/storage/index.ts',
     react: 'src/react/index.ts',
     'tanstack-router': 'src/tanstack-router/index.ts',
   },

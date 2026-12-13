@@ -153,8 +153,10 @@ skips this list:
       filter store in `Dashboard.tsx` (decision 118)
 - [ ] `createTileloom` and its `Provider` (decision 111)
 - [ ] `useDashboard(selector)`, reading a dashboard's store from the provider (decision 117)
-- [ ] Storage adapters, `<tl.Dashboard id>`, revisions and conflicts, `localStorageAdapter` and
-      `httpAdapter`, the `beforeunload` guard and `initialDashboard` (decisions 112, 113, 115, 119)
+- [x] The storage contract, revisions and `DashboardConflictError`, `localStorageAdapter` and
+      `httpAdapter`: `@tileloom/app/storage` (decisions 112, 113)
+- [ ] `<tl.Dashboard id>` loading through the adapter, the `beforeunload` guard and
+      `initialDashboard` (decisions 112, 115, 119)
 - [ ] `useDashboards()` (decision 116)
 - [ ] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
       (decision 114)
