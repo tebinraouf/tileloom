@@ -57,7 +57,11 @@ const DETAILS: Record<
   nextjs: {
     versions: `Next.js ${nextPackage.dependencies.next} (App Router), React ${nextPackage.dependencies.react}`,
     node: node(nextPackage.engines.node),
-    address: <C>http://127.0.0.1:3000</C>,
+    address: (
+      <>
+        the address the terminal prints (normally <C>http://127.0.0.1:3000</C>)
+      </>
+    ),
     loads: 'A server component',
     reads: 'The server component on the first load, then route handlers',
     saves: 'A server action',
@@ -72,7 +76,11 @@ const DETAILS: Record<
   'tanstack-start': {
     versions: `TanStack Start ${startPackage.dependencies['@tanstack/react-start']}, Vite ${startPackage.devDependencies.vite}, React ${startPackage.dependencies.react}`,
     node: node(startPackage.engines.node),
-    address: <C>http://127.0.0.1:3000</C>,
+    address: (
+      <>
+        the address the terminal prints (normally <C>http://127.0.0.1:3000</C>)
+      </>
+    ),
     loads: 'A route loader that calls a server function',
     reads: 'The route loader on the first load, then server routes',
     saves: 'A server function',
@@ -80,7 +88,11 @@ const DETAILS: Record<
   'react-router': {
     versions: `React Router ${routerPackage.dependencies['react-router']} (framework mode), Vite ${routerPackage.devDependencies.vite}, React ${routerPackage.dependencies.react}`,
     node: node(routerPackage.engines.node),
-    address: <C>http://127.0.0.1:3000</C>,
+    address: (
+      <>
+        the address the terminal prints (normally <C>http://127.0.0.1:3000</C>)
+      </>
+    ),
     loads: 'A route loader',
     reads: 'Resource routes',
     saves: 'The route’s action',
@@ -199,9 +211,10 @@ export default function FrameworksPage() {
         Each command block copies one example into a new <C>my-dashboard</C> folder, installs it
         from npm and starts it. Nothing else is needed: there is no database and no sign-in to set
         up. The Next.js, TanStack Start and React Router examples all use port 3000, so stop one
-        before you start another, or start one on another port as its README says. To try a second
-        example, run its block from outside the first <C>my-dashboard</C> folder and change{' '}
-        <C>my-dashboard</C> to another name in the first two lines.
+        before you start another, or start the second one on another port with{' '}
+        <C>npm run dev -- --port 3001</C>. To try a second example, run its block from outside the
+        first <C>my-dashboard</C> folder and change <C>my-dashboard</C> to another name in the first
+        two lines.
       </P>
       {FRAMEWORKS.map((framework) => {
         const details = DETAILS[framework.id];
@@ -298,17 +311,21 @@ export default function FrameworksPage() {
         React Router the tiles show Loading in that first HTML and fetch their data in the browser.
       </P>
       <P>
-        Next.js and TanStack Start also fetch the tiles’ data on the server, so Revenue, Items sold
-        per day and Top products arrive in the first HTML with their numbers. The form tile still
-        shows Loading until the page’s scripts run. Each has a second set of data sources,{' '}
-        <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>
-          <C>server/data-sources.ts</C>
+        Next.js and TanStack Start also fetch the tiles’ data on the server, so Revenue and Top
+        products arrive in the first HTML with their numbers, and so does the table of numbers
+        behind Items sold per day. The chart itself is drawn, and the form tile stops showing
+        Loading, when the page’s scripts run. Each has a second set of data sources in{' '}
+        <C>server/data-sources.ts</C> (the{' '}
+        <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>Next.js copy</A> and the{' '}
+        <A href={`${REPO}/blob/main/examples/tanstack-start/server/data-sources.ts`}>
+          TanStack Start copy
         </A>
-        , with the same ids as the browser’s, that call the server’s own functions instead of making
-        a request. <C>dashboardQueries</C> from <C>@tileloom/core/queries</C> lists the queries the
-        dashboard will make, the server runs them, and the results go to the browser with the page.
-        A query that fails on the server is left out, and that tile loads in the browser instead.
-        After the first load, the tiles fetch in the browser, as in the other two examples. The root{' '}
+        , the same file), with the same ids as the browser’s, that call the server’s own functions
+        instead of making a request. <C>dashboardQueries</C> from <C>@tileloom/core/queries</C>{' '}
+        lists the queries the dashboard will make, the server runs them, and the results go to the
+        browser with the page. A query that fails on the server is left out, and that tile loads in
+        the browser instead. After the first load, the tiles fetch in the browser, as in the other
+        two examples. The root{' '}
         <A href={`${REPO}#fetching-data-on-the-server`}>README’s “Fetching data on the server”</A>{' '}
         shows the same steps for any framework.
       </P>

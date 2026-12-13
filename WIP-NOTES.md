@@ -18,3 +18,8 @@ Round 1 (reviewer followed Next.js and Start examples; claims held). Fixed: the 
 an H2 so it is in "On this page"; it names the three data tiles and says the form tile still
 shows Loading; "Run an example" points to each README for another port. Not fixed here: deep
 links answer 404 (the shell improvement already in site-plan.md).
+
+Round 2 (TanStack Start followed; claims held). Fixed: the three port-3000 examples say "the
+address the terminal prints"; "Run an example" gives `npm run dev -- --port 3001`; the chart is
+described as its data table in the HTML, drawn by scripts; links to both server/data-sources.ts
+copies. Left: command blocks clip at 360px until scrolled (shared Code component, pre-existing).
