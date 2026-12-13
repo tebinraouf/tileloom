@@ -502,6 +502,13 @@ function Wizard({
             const boundTo = keys.find((key) => `ctx:${key.key}` === binding);
             const filters = bindableVariables(param, variableDefinitions);
             const filter = filters.find((entry) => `var:${entry.ref}` === binding);
+            // A saved binding to a context key the picker doesn't offer is shown and kept as is.
+            const ctxKey = binding.startsWith('ctx:') ? binding.slice(4) : null;
+            const page =
+              boundTo?.label ??
+              (ctxKey === null
+                ? undefined
+                : (contextFields.find((key) => key.key === ctxKey)?.label ?? ctxKey));
             // A saved binding to a filter that's gone, or that no longer fits the param.
             const lost = binding.startsWith('var:') && !filter ? binding.slice(4) : null;
             const choices = [
@@ -514,6 +521,7 @@ function Wizard({
                     ? labels.variableDateTo
                     : labels.variableValue)(variable.label ?? variable.name),
               ]),
+              ...(boundTo || ctxKey === null ? [] : [[binding, labels.contextValue(page!)]]),
               ...(lost === null ? [] : [[binding, labels.variableUnavailable(lost)]]),
             ] as [string, string][];
             // A form input with nothing to bind to is simply left to the viewer.
@@ -530,17 +538,17 @@ function Wizard({
                 {choices.length > 0 && (
                   <BindingSelect
                     label={labels.valueSource(param.label)}
-                    value={boundTo || filter || lost !== null ? binding : ''}
+                    value={binding}
                     choices={choices}
                     fixedLabel={isForm ? labels.formViewerFills : labels.fixedValue}
                     describedBy={lost === null ? undefined : lostId}
                     onChange={(key) => form.setFieldValue(`bindings[${i}][${j}]`, key)}
                   />
                 )}
-                {boundTo || filter ? (
+                {page || filter ? (
                   <p className="tl:text-xs tl:text-muted-foreground">
-                    {boundTo
-                      ? labels.boundToContext(param.label, boundTo.label)
+                    {page
+                      ? labels.boundToContext(param.label, page)
                       : labels.boundToVariable(param.label)}
                     {isForm
                       ? ` ${labels.formInputLocked}`

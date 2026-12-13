@@ -61,7 +61,10 @@ export interface Labels {
   /** Label of the picker that chooses where a param's value comes from. */
   valueSource: (param: string) => string;
   fixedValue: string;
-  /** A context key offered as a param's value. */
+  /**
+   * A context key offered as a param's value: the key's label, or the saved key itself when the
+   * wizard doesn't offer it.
+   */
   contextValue: (key: string) => string;
   boundToContext: (param: string, key: string) => string;
   /** Names the toolbar button that opens the settings dialog, and heads the dialog. */
@@ -147,7 +150,10 @@ export interface Labels {
   actionDone: string;
   /** Announced after an action succeeds, with its name. */
   actionSucceeded: (action: string) => string;
-  /** Shown and announced when an action throws anything but an ActionError. */
+  /**
+   * Shown and announced when an action throws anything but an ActionError, or an ActionError with
+   * nothing to show.
+   */
   actionFailed: string;
   /** Announced when a form has errors, with how many inputs have one. */
   formFixFields: (count: number) => string;
