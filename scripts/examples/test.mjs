@@ -73,7 +73,7 @@ async function run(command, commandArgs, cwd) {
   }
 }
 
-/** Packs the three packages and resolves to each tarball's path, by package name. */
+/** Packs the published packages and resolves to each tarball's path, by package name. */
 async function pack(tmp) {
   const tarballs = path.join(tmp, 'tarballs');
   await mkdir(tarballs);

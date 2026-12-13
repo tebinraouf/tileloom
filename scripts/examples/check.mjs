@@ -33,14 +33,17 @@ export function listExamples() {
     .sort();
 }
 
-/** The version each @tileloom package has in this commit, by package name. */
+/**
+ * The version each published @tileloom package has in this commit, by package name. A private
+ * package (`@tileloom/app` until it's released) isn't on npm, so no example can install it.
+ */
 export function workspaceVersions() {
   const versions = {};
   for (const folder of readdirSync(path.join(root, 'packages'))) {
     const file = path.join(root, 'packages', folder, 'package.json');
     if (!existsSync(file)) continue;
-    const { name, version } = JSON.parse(readFileSync(file, 'utf8'));
-    versions[name] = version;
+    const { name, version, private: unpublished } = JSON.parse(readFileSync(file, 'utf8'));
+    if (!unpublished) versions[name] = version;
   }
   return versions;
 }
