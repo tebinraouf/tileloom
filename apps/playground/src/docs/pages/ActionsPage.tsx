@@ -22,6 +22,9 @@ import Step4 from '../examples/actions/Step4';
 import step4Source from '../examples/actions/Step4.tsx?raw';
 import Step5 from '../examples/actions/Step5';
 import step5Source from '../examples/actions/Step5.tsx?raw';
+import Step6 from '../examples/actions/Step6';
+import step6Source from '../examples/actions/Step6.tsx?raw';
+import boxInputSource from '../examples/actions/box-input.tsx?raw';
 import selectSource from '../examples/actions/select.tsx?raw';
 import inputsSource from '../examples/actions/inputs.tsx?raw';
 import ordersSource from '../examples/actions/orders.ts?raw';
@@ -111,9 +114,14 @@ export default function ActionsPage() {
           the button.
         </li>
         <li>
-          <strong>Change the quantity to 2 and press Enter again.</strong> The button shows a
-          spinner while <C>run</C> is working, and a second press does nothing. Then the form
-          resets, “Done” appears beside the button, and the other two tiles reload.
+          <strong>Change the quantity to 2.</strong> The message goes as soon as the value is right.
+          A field is first checked when you leave it; once it shows a message, it is checked again
+          as you type.
+        </li>
+        <li>
+          <strong>Press Create order.</strong> The button shows a spinner while <C>run</C> is
+          working, and a second press does nothing. Then the form resets, “Done” appears beside the
+          button, and the other two tiles reload.
         </li>
       </Steps>
       <P>
@@ -490,7 +498,8 @@ export default function ActionsPage() {
         <li>
           Type the props with the field type the component is for, as in{' '}
           <C>{"InputProps<'text'>"}</C>. That is what gives <C>value</C> and <C>onChange</C> their
-          types.
+          types. For a component that takes more than one type, see{' '}
+          <A href="#one-component">One component for several field types</A>.
         </li>
         <li>
           <C>field.label</C> is the label as the form shows it, so for a field with a default it
@@ -506,7 +515,7 @@ export default function ActionsPage() {
         </li>
         <li>
           Call <C>onBlur</C> when focus leaves the control. Fields are checked on blur and on
-          submit.
+          submit, and a field that shows a message is checked again on each change.
         </li>
         <li>
           Honor <C>disabled</C> (edit mode) and <C>readOnly</C> (while a confirm question is open or
@@ -644,6 +653,67 @@ export default function ActionsPage() {
         <li>
           If your component throws, that filter shows tileloom’s input and keeps focus. The rest of
           the bar keeps yours.
+        </li>
+      </ul>
+
+      <H2 id="one-component">One component for several field types</H2>
+      <P>
+        Your design system may have one text input for both words and numbers. One component can
+        draw both: put it under both keys, and switch on <C>kind</C>, the field’s type, to get the
+        right <C>value</C> and <C>onChange</C>. Here the Note and Quantity fields, and the text and
+        number boxes of the editing dialogs, are all drawn by one <C>BoxInput</C>.
+      </P>
+      <P>
+        <C>kind</C> is new in <C>@tileloom/react</C> 0.11.0, which isn’t on npm yet. With 0.10.0,
+        TypeScript stops at <C>props.kind</C> with “Property ‘kind’ does not exist”. The demo on
+        this page already runs the new code.
+      </P>
+      <Demo label="Live demo: one input component for text and number fields">
+        <Step6 />
+      </Demo>
+      <Steps>
+        <li>
+          <strong>Type 50 in Quantity and press Tab.</strong> “Must be at most 20” appears and the
+          box gets a red ring. Your component got a number, not the text “50”: the <C>number</C>{' '}
+          case turned it into one.
+        </li>
+        <li>
+          <strong>
+            Change it to 2, pick a product and a date, type “gift” in Note and press Create order.
+          </strong>{' '}
+          The new row reads like “Mug, due 2027-01-31 (gift)”. It is in the North region, which the
+          filter shows by default.
+        </li>
+        <li>
+          <strong>Press Edit, then Edit filters.</strong> The Region filter’s Label box is your{' '}
+          <C>BoxInput</C> too. Press Cancel in the dialog and in the toolbar to go back.
+        </li>
+      </Steps>
+      <P>Add the component as its own file:</P>
+      <Code code={boxInputSource} label="src/box-input.tsx" />
+      <P>
+        And replace <C>App.tsx</C> once more. The changes from the last version are marked 1 to 3: a
+        Note field, <C>BoxInput</C> under <C>text</C> and <C>number</C>, and a taller form tile. It
+        imports <C>BoxInput</C> and no longer imports <C>Stepper</C>.
+      </P>
+      <Code code={step6Source} label="src/App.tsx" />
+      <ul className={LIST}>
+        <li>
+          Name every type the component takes, as in <C>{"InputProps<'text' | 'number'>"}</C>.
+          Inside <C>case 'text'</C>, <C>value</C> is a string; inside <C>case 'number'</C>, it is a
+          number or <C>null</C>. No cast is needed.
+        </li>
+        <li>
+          For a format, <C>kind</C> is the type of the field the format sits on. A <C>date</C>{' '}
+          component gets <C>'text'</C>.
+        </li>
+        <li>
+          <C>kind</C> is optional in the type, so props you build yourself, in a test say, still
+          compile. tileloom always sets it. That is why the component ends with <C>return null</C>.
+        </li>
+        <li>
+          <C>kind</C> isn’t an HTML attribute. If you spread the rest of the props onto an element,
+          leave it out.
         </li>
       </ul>
 
