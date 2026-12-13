@@ -166,6 +166,13 @@ describe('the filter bar with inputComponents', () => {
       required: false,
     });
     expect(seen['span.to']!.value).toBe('');
+    // The field's type, never the format's name.
+    expect(seen.search!.kind).toBe('text');
+    expect(seen.limit!.kind).toBe('number');
+    expect(seen.region!.kind).toBe('select');
+    for (const end of ['span.from', 'span.to']) {
+      expect(seen[end]).toMatchObject({ kind: 'text', field: { format: 'date' } });
+    }
     for (const props of Object.values(seen)) {
       expect(props.disabled).toBe(false);
       expect(props.readOnly).toBe(false);

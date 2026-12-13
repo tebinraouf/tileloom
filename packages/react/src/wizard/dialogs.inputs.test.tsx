@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import type { Dashboard as DashboardJson, DashboardVariable } from '@tileloom/core';
 import { Dashboard, type DashboardProps } from '../Dashboard';
-import { hostInputs } from '../test/host-inputs';
+import type { InputProps } from '../input-components';
+import { hostInputs, NumberInput, TextInput } from '../test/host-inputs';
 import { defineWidgetType } from '../widget-type';
 
 // The Edit filters and dashboard settings dialogs with the host's input components
@@ -97,6 +98,28 @@ describe('Edit filters with inputComponents', () => {
     expect(searchCard!.getByLabelText('Default')).toHaveAttribute('data-host', 'text');
     // The first host input gets focus when the dialog opens.
     expect(regionCard!.getByRole('textbox', { name: 'Label' })).toHaveFocus();
+  });
+
+  it("tells each component its field's type", async () => {
+    const seen: InputProps[] = [];
+    const Box = (props: InputProps<'text' | 'number'>) => {
+      seen.push(props);
+      switch (props.kind) {
+        case 'text':
+          return <TextInput {...props} />;
+        case 'number':
+          return <NumberInput {...props} />;
+      }
+      return null;
+    };
+    const { user } = await renderEditor({ inputComponents: { text: Box, number: Box } });
+    await openFilters(user);
+    const labels = seen.filter((props) => props.field.label === 'Label');
+    expect(labels.length).toBeGreaterThan(0);
+    for (const props of labels) expect(props.kind).toBe('text');
+    const defaults = seen.filter((props) => props.field.label === 'Default');
+    expect(defaults.some((props) => props.kind === 'number')).toBe(true);
+    for (const props of defaults) expect(props.kind).toBe(props.field.kind);
   });
 
   it('saves what was typed into the host components, and focuses the first error', async () => {

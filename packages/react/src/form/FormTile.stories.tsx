@@ -291,27 +291,6 @@ const HOST_CSS = `
 .demo-list li[data-active] { background: Highlight; color: HighlightText; }
 `;
 
-function HostText({
-  value,
-  onChange,
-  onBlur,
-  controlProps,
-  disabled,
-  readOnly,
-}: InputProps<'text'>) {
-  return (
-    <input
-      {...controlProps}
-      className="demo-input"
-      value={value}
-      disabled={disabled}
-      readOnly={readOnly}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={onBlur}
-    />
-  );
-}
-
 /** For fields whose schema says `format: "date"`, such as `z.iso.date()`. */
 function HostDate({
   value,
@@ -335,31 +314,41 @@ function HostDate({
   );
 }
 
-function HostNumber({
-  field,
-  value,
-  onChange,
-  onBlur,
-  controlProps,
-  disabled,
-  readOnly,
-}: InputProps<'number'>) {
-  return (
-    <input
-      {...controlProps}
-      type="number"
-      className="demo-input"
-      min={field.min}
-      max={field.max}
-      step={field.integer ? 1 : 'any'}
-      value={value ?? ''}
-      disabled={disabled}
-      readOnly={readOnly}
-      // An empty input is "no value", which is null and not 0.
-      onChange={(event) => onChange(event.target.value === '' ? null : event.target.valueAsNumber)}
-      onBlur={onBlur}
-    />
-  );
+/** One component for text and number fields: `kind` says which, and narrows `value` and `onChange`. */
+function HostBox(props: InputProps<'text' | 'number'>) {
+  const common = {
+    ...props.controlProps,
+    className: 'demo-input',
+    disabled: props.disabled,
+    readOnly: props.readOnly,
+    onBlur: props.onBlur,
+  };
+  switch (props.kind) {
+    case 'text':
+      return (
+        <input
+          {...common}
+          value={props.value}
+          onChange={(event) => props.onChange(event.target.value)}
+        />
+      );
+    case 'number':
+      return (
+        <input
+          {...common}
+          type="number"
+          min={props.field.min}
+          max={props.field.max}
+          step={props.field.integer ? 1 : 'any'}
+          value={props.value ?? ''}
+          // An empty input is "no value", which is null and not 0.
+          onChange={(event) =>
+            props.onChange(event.target.value === '' ? null : event.target.valueAsNumber)
+          }
+        />
+      );
+  }
+  return null;
 }
 
 function HostSwitch({
@@ -486,8 +475,8 @@ function HostSelect({
 // Defined once, outside any component: a new object or new components on every render would
 // remount the inputs and drop focus.
 const hostInputs: InputComponents = {
-  text: HostText,
-  number: HostNumber,
+  text: HostBox,
+  number: HostBox,
   boolean: HostSwitch,
   select: HostSelect,
   date: HostDate,
@@ -499,7 +488,7 @@ const deliverySchema = z.object({
   quantity: z.number().int().min(1).max(99).default(1).meta({ title: 'Quantity' }),
   region: z.enum(['eu', 'us', 'asia']).meta({ title: 'Region' }),
   speed: z.enum(['standard', 'express']).optional().meta({ title: 'Speed' }),
-  // z.iso.date() has the format "date", which picks HostDate over HostText.
+  // z.iso.date() has the format "date", which picks HostDate over HostBox.
   due: z.iso.date().meta({ title: 'Deliver by' }),
   gift: z.boolean().default(false).meta({ title: 'Gift wrap' }),
 });

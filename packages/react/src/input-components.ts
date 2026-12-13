@@ -16,10 +16,12 @@ export interface InputValues {
  * What tileloom passes to an input component from `inputComponents`. The component draws the
  * control only: tileloom renders the label, the help text and the error around it. Name the
  * field type the component is for (`InputProps<'text'>`) to get its `value` and `onChange`
- * types. Without one, the props are the union of all four.
+ * types. Without one, the props are the union of all four: switch on `kind` to narrow them.
  */
 export type InputProps<K extends FormField['kind'] = FormField['kind']> = K extends unknown
   ? {
+      /** The field's type, the same as `field.kind`. Switch on it to narrow `value` and `onChange`. */
+      kind?: K;
       /** The field's label, description, required, kind, format, and choices, min, max or integer. */
       field: Extract<FormField, { kind: K }>;
       value: InputValues[K];

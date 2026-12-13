@@ -304,6 +304,30 @@ describe('the form tile with host input components', () => {
     expect(plain).toHaveAttribute('readonly');
   });
 
+  it('tells a component the type of the field, not the format, and text for a bound value', async () => {
+    const seen = new Map<string, InputProps>();
+    const Spy = (props: InputProps) => {
+      seen.set(props.field.key, props);
+      return <input {...props.controlProps} />;
+    };
+    const rated = defineAction({
+      id: 'create-order',
+      name: 'Create order',
+      inputSchema: z.object({
+        storeId: z.number().meta({ title: 'Store' }),
+        due: z.iso.date().meta({ title: 'Due' }),
+        stars: z.number().meta({ title: 'Stars', format: 'rating' }),
+      }),
+      run: async () => null,
+    });
+    setup(rated, { text: Spy, date: Spy, rating: Spy }, { context: { storeId: 7 } });
+    await form();
+    expect(seen.get('due')).toMatchObject({ kind: 'text', field: { format: 'date' } });
+    expect(seen.get('stars')).toMatchObject({ kind: 'number', field: { format: 'rating' } });
+    // A bound number parameter is shown as text.
+    expect(seen.get('storeId')).toMatchObject({ kind: 'text', readOnly: true });
+  });
+
   it('is read-only while a question is open or the action runs, and drops changes', async () => {
     const seen = new Map<string, InputProps>();
     const Spy = (props: InputProps<'text'>) => {

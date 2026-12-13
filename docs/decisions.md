@@ -1544,7 +1544,7 @@ Decided on 2026-12-12, while building decision 42.
      is the union of the four field types, and TypeScript does not narrow `value` from
      `props.field.kind`, a nested property. A component written for several types has to cast
      its props; a top-level `kind` prop would fix that and can be added later without breaking
-     anything.
+     anything (done in decision 192).
 
 ## Performance at 10 million rows
 
@@ -1851,3 +1851,45 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      One opens Edit filters after the wizard's chunk has arrived and holds back the frame; the
      other holds back the wizard's chunk. The two load-count tests reset the module registry
      before each test, so they pass in any order.
+
+## A `kind` prop for input components
+
+Decided on 2026-12-13, as a follow-up to decision 160.
+
+192. Each member of `InputProps<K>` now has `kind?: K`, the field's type, the same as
+     `field.kind`. TypeScript doesn't narrow `value` and `onChange` from the nested
+     `field.kind`, but it does from a top-level property, so a component written for several
+     types names them (`InputProps<'text' | 'number'>`) and does `switch (props.kind)` with no
+     cast. `InputValues`, `InputComponent` and `InputComponents` didn't change. The test
+     fixture's `AnyInput` and the Storybook `HostBox`, which replaces `HostText` and
+     `HostNumber`, use it. A text-or-number component under `boolean` is still a type error.
+     It is set in one place, the props that `Frame` in `wizard/HostField.tsx` builds, as
+     `kind: field.kind`. The form tile, the wizard, the editing dialogs and the filter bar all
+     go through it, so no other code changed, and `HostField.tsx` still imports only React and
+     types. A format component gets the type of the field the format sits on, never the format's
+     name: `z.iso.date()` gives `'text'` and `z.number().meta({ format: 'rating' })` gives
+     `'number'`. A bound value in a form tile is always `'text'`, because the form tile already
+     builds a text field for it. In the filter bar a text filter is `'text'`, a number filter
+     `'number'`, a dropdown `'select'`, and each end of a date range `'text'` with
+     `format: 'date'`. In the Edit filters and dashboard settings dialogs the text boxes are
+     `'text'` and a number Default is `'number'`. A fast-check property checks that `kind`
+     equals `field.kind` for any field.
+     `kind` is optional in the type so the change breaks nothing: components typed
+     `InputProps<'text'>`, wrappers that spread the props, the old `field.kind` check with a
+     cast, and props built by hand all still compile. The cost is that `undefined` stays in the
+     union, so a `default: const x: never = props` exhaustiveness check doesn't work. The `case`
+     branches narrow. Making `kind` required is left for the owner to decide later.
+     A component that spreads the rest of its props onto a DOM element writes an inert
+     `kind="text"` attribute, with no React warning. The README tells hosts to leave it out of
+     a spread. The name stays `kind`.
+     Measured with brotli, before and after: host input chunk 1,944 B to 1,951 B of 2 kB, the
+     one line. Every other change comes from the new hashed name of `HostField-*.js` and of
+     the files that import it (decision 168): initial load 13,117 B to 13,140 B of 13.25 kB
+     (`index.js` differs from before only in four chunk names), wizard chunk 7,320 B to
+     7,323 B of 8 kB, form tile chunk 3,655 B to 3,651 B of 4 kB, host filter chunk 2,213 B to
+     2,214 B of 2.25 kB. The shared lazy chunks (1,200 B) and the Edit filters chunk (4,478 B)
+     didn't change. No budget changed.
+     Left out, as in the design: narrowing on `field.kind`, a top-level `format` prop, safer
+     typing for `InputComponents[format]`, stripping or renaming `kind` before a DOM spread,
+     and any change to values, conversion, warnings, focus, the filter bar adapter or the
+     built-in inputs.

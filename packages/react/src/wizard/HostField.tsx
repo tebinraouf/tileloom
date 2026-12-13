@@ -189,6 +189,7 @@ function Frame({
   const slot = useRef<HTMLDivElement>(null);
   const Host = as as ComponentType<InputProps>;
   const hostProps = {
+    kind: field.kind,
     field,
     value: toHostValue(field, value),
     onChange: (next: unknown) => {

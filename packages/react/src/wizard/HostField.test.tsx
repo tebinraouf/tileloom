@@ -28,6 +28,19 @@ const select: FormField = {
   choices: ['s', 'm', 3, true],
 };
 
+const choice = fc.oneof(fc.string(), fc.double({ noNaN: true }), fc.boolean());
+const fields: fc.Arbitrary<FormField> = fc.oneof(
+  fc.constantFrom(text, number, boolean),
+  // Choices whose text differs, as a select's options must. A blank one reads as no choice
+  // everywhere in the form, the built-in select included.
+  fc
+    .uniqueArray(
+      choice.filter((value) => String(value).trim() !== ''),
+      { minLength: 1, maxLength: 5, selector: String },
+    )
+    .map((choices): FormField => ({ ...select, choices })),
+);
+
 /** A field as the form tile and the wizard render it, holding the string value like they do. */
 function Held({
   field,
@@ -107,19 +120,6 @@ describe('the value given to a host component', () => {
     expect(fromHostValue(select, 'xl')).toBeUndefined();
   });
 
-  const choice = fc.oneof(fc.string(), fc.double({ noNaN: true }), fc.boolean());
-  const fields: fc.Arbitrary<FormField> = fc.oneof(
-    fc.constantFrom(text, number, boolean),
-    // Choices whose text differs, as a select's options must. A blank one reads as no choice
-    // everywhere in the form, the built-in select included.
-    fc
-      .uniqueArray(
-        choice.filter((value) => String(value).trim() !== ''),
-        { minLength: 1, maxLength: 5, selector: String },
-      )
-      .map((choices): FormField => ({ ...select, choices })),
-  );
-
   it('survives the round trip for every value a component may send', () => {
     const sent = fields.chain((field) =>
       fc.tuple(
@@ -191,7 +191,13 @@ describe('a field drawn by a host component', () => {
     expect(input).toBeRequired();
     expect(input).toBeValid();
     expect(input).toHaveAccessibleDescription('As on the card.');
-    expect(seen.at(-1)).toMatchObject({ field, invalid: false, disabled: false, readOnly: false });
+    expect(seen.at(-1)).toMatchObject({
+      kind: 'text',
+      field,
+      invalid: false,
+      disabled: false,
+      readOnly: false,
+    });
     expect(input.closest('[data-tl-invalid]')).toBeNull();
 
     rerender(<Held field={field} as={Spy} start="Ada" error="Too long" />);
@@ -430,6 +436,30 @@ describe('a field drawn by a host component', () => {
     expect(input).toHaveValue('Ada');
   });
 
+  it("tells the component its field's type, whatever the field", () => {
+    const seen: InputProps[] = [];
+    const Spy = (props: InputProps) => {
+      seen.push(props);
+      return <input {...props.controlProps} />;
+    };
+    fc.assert(
+      fc.property(fields, (field) => {
+        seen.length = 0;
+        const view = render(<Held field={field} as={Spy} />);
+        try {
+          expect(seen.length).toBeGreaterThan(0);
+          for (const props of seen) {
+            expect(props.kind).toBe(field.kind);
+            expect(props.kind).toBe(props.field.kind);
+          }
+        } finally {
+          view.unmount();
+        }
+      }),
+      { numRuns: 60 },
+    );
+  });
+
   it('takes a component written for every field type', () => {
     render(
       <>
@@ -535,5 +565,69 @@ describe('the types a host writes against', () => {
     // Without a field type the props are a union of the four.
     expectTypeOf<InputProps['value']>().toEqualTypeOf<string | number | boolean | null>();
     expectTypeOf<InputProps<'text'>>().toExtend<InputProps>();
+  });
+
+  it('narrow value and onChange on kind, without casts', () => {
+    expectTypeOf<InputProps<'text'>['kind']>().toEqualTypeOf<'text' | undefined>();
+    expectTypeOf<InputProps<'number'>['kind']>().toEqualTypeOf<'number' | undefined>();
+    expectTypeOf<InputProps<'boolean'>['kind']>().toEqualTypeOf<'boolean' | undefined>();
+    expectTypeOf<InputProps<'select'>['kind']>().toEqualTypeOf<'select' | undefined>();
+
+    function Multi(props: InputProps) {
+      switch (props.kind) {
+        case 'text': {
+          const value: string = props.value;
+          props.onChange(value);
+          break;
+        }
+        case 'number': {
+          const value: number | null = props.value;
+          props.onChange(value);
+          break;
+        }
+        case 'boolean': {
+          const value: boolean = props.value;
+          props.onChange(!value);
+          break;
+        }
+        case 'select': {
+          const value: string | number | boolean | null = props.value;
+          props.onChange(value);
+          break;
+        }
+      }
+      return null;
+    }
+
+    // Destructured, too.
+    function TextOrNumber({ kind, value, onChange }: InputProps<'text' | 'number'>) {
+      if (kind === 'text') {
+        const text: string = value;
+        onChange(text);
+      }
+      return null;
+    }
+    const map: InputComponents = { text: TextOrNumber, number: TextOrNumber, date: TextOrNumber };
+    // @ts-expect-error A text-or-number component can't draw a checkbox.
+    const wrong: InputComponents = { boolean: TextOrNumber };
+
+    // Props built by hand, without kind, still type-check.
+    const byHand: InputProps<'text'> = {
+      field: text as Extract<FormField, { kind: 'text' }>,
+      value: '',
+      onChange: () => {},
+      onBlur: () => {},
+      controlProps: {
+        id: 'x',
+        'aria-labelledby': 'x-label',
+        'aria-describedby': undefined,
+        'aria-invalid': undefined,
+        'aria-required': undefined,
+      },
+      invalid: false,
+      disabled: false,
+      readOnly: false,
+    };
+    expect([Multi, map, wrong, byHand]).toHaveLength(4);
   });
 });
