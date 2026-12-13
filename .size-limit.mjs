@@ -235,6 +235,13 @@ export default [
     limit: '8.5 kB',
   },
   {
+    name: '@tileloom/app/catalog (the catalog as JSON and the prompt, zod excluded)',
+    path: 'packages/app/dist/catalog.js',
+    import: '*',
+    ignore: ['zod'],
+    limit: '2.25 kB',
+  },
+  {
     name: '@tileloom/app/tanstack-router (own code, deps excluded)',
     path: 'packages/app/dist/tanstack-router.js',
     import: '*',

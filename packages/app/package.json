@@ -45,6 +45,16 @@
         "default": "./dist/tanstack-router.cjs"
       }
     },
+    "./catalog": {
+      "import": {
+        "types": "./dist/catalog.d.ts",
+        "default": "./dist/catalog.js"
+      },
+      "require": {
+        "types": "./dist/catalog.d.cts",
+        "default": "./dist/catalog.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [

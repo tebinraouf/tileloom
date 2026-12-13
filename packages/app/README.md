@@ -168,3 +168,11 @@ When the spec can't say it (a Kanban board, a custom chart), write a React compo
 props as zod in the catalog's `blocks`, pass the component to `AppProvider`'s `blocks`, and place
 it on a page with `{ block: 'kanban', props: { … } }`. The props are checked against the schema,
 in types and in `defineApp`.
+
+## For models
+
+`@tileloom/app/catalog` turns a catalog into what a model needs to write a spec for it.
+`describeCatalog(catalog)` is every entity with its fields, every action and every block's props
+as JSON Schema, as plain JSON. `appPrompt(catalog)` is a system prompt: the spec's format, the
+rules `defineApp` checks, and those names. Pass what the model returns to `defineApp`; an
+`AppSpecError` lists every problem, which you can send back to the model to fix.
