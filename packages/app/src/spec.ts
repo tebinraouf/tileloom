@@ -6,19 +6,35 @@ import type { Condition, SortKey } from './plan';
 // The catalog: the app's code, registered once under names (decision 176).
 // ---------------------------------------------------------------------------------------------
 
-export interface Catalog<Entities extends Record<string, EntityDefinition<AnyFields>>> {
-  entities: Entities;
+/** A block's props, as a zod schema. Its React component is registered with the provider. */
+export interface BlockDefinition<Props extends z.ZodType = z.ZodType> {
+  description: string;
+  props: Props;
 }
 
-export type AnyCatalog = Catalog<Record<string, EntityDefinition<AnyFields>>>;
+export interface Catalog<
+  Entities extends Record<string, EntityDefinition<AnyFields>>,
+  Blocks extends Record<string, BlockDefinition> = Record<never, BlockDefinition>,
+> {
+  entities: Entities;
+  /** Components the spec can place on a page by name (decision 178). */
+  blocks?: Blocks;
+}
 
-export function defineCatalog<const Entities extends Record<string, EntityDefinition<AnyFields>>>(
-  catalog: Catalog<Entities>,
-): Catalog<Entities> {
+export type AnyCatalog = Catalog<
+  Record<string, EntityDefinition<AnyFields>>,
+  Record<string, BlockDefinition>
+>;
+
+export function defineCatalog<
+  const Entities extends Record<string, EntityDefinition<AnyFields>>,
+  const Blocks extends Record<string, BlockDefinition> = Record<never, BlockDefinition>,
+>(catalog: Catalog<Entities, Blocks>): Catalog<Entities, Blocks> {
   return catalog;
 }
 
 type EntityName<C extends AnyCatalog> = Extract<keyof C['entities'], string>;
+type BlockName<C extends AnyCatalog> = Extract<keyof NonNullable<C['blocks']>, string>;
 type RowOf<C extends AnyCatalog, E extends EntityName<C>> = z.output<C['entities'][E]['fields']>;
 type FieldOf<C extends AnyCatalog, E extends EntityName<C>> = Extract<keyof RowOf<C, E>, string>;
 
@@ -90,9 +106,15 @@ export type FormView<C extends AnyCatalog, E extends EntityName<C>> = {
 /** A dashboard the app's users can edit and save (decision 172). */
 export type DashboardView = { dashboard: string; editable?: boolean };
 
+/** A registered component with its props, checked against the catalog's schema. */
+export type BlockView<C extends AnyCatalog = AnyCatalog> = {
+  [B in BlockName<C>]: { block: B; props: z.input<NonNullable<C['blocks']>[B]['props']> };
+}[BlockName<C>];
+
 export type View<C extends AnyCatalog, S extends string> =
   | { [E in EntityName<C>]: ListView<C, E, S> | DetailView<C, E> | FormView<C, E> }[EntityName<C>]
-  | DashboardView;
+  | DashboardView
+  | BlockView<C>;
 
 export type PageSpec<C extends AnyCatalog, S extends string> = {
   /** The path under the app's base, with `:name` for a parameter: `/deals/:id`. */

@@ -20,6 +20,9 @@ export interface QueryPlan<Row> {
   limit?: number;
 }
 
+/** The parts of a plan a source can answer. */
+export type PlanPart = 'where' | 'search' | 'sort' | 'page';
+
 export interface Page<Row> {
   rows: Row[];
   /** How many rows match, before `offset` and `limit`. */

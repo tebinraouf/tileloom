@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import type { Page, QueryPlan } from './plan';
+import type { Page, PlanPart, QueryPlan } from './plan';
 
 /** Values the host app supplies, such as the signed-in user. Never read from the URL. */
 export type HostContext = Readonly<Record<string, unknown>>;
@@ -10,6 +10,13 @@ export type HostContext = Readonly<Record<string, unknown>>;
  * without `update`, records have no Edit button.
  */
 export interface EntitySource<Row> {
+  /**
+   * The parts of a plan `list` answers itself. tileloom does the rest with the rows it gets
+   * back, so a source that leaves out `page` must return every row. Defaults to all four.
+   */
+  answers?: readonly PlanPart[];
+  /** Whether the user in `context` may do this. Hides the button; the source still checks. */
+  allows?(operation: 'create' | 'update' | 'remove', context: HostContext): boolean;
   list(plan: QueryPlan<Row>, context: HostContext): Promise<Page<Row>>;
   get(id: string, context: HostContext): Promise<Row | null>;
   create?(input: Partial<Row>, context: HostContext): Promise<Row>;

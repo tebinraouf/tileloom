@@ -1,3 +1,4 @@
+import { fieldInfo } from './fields';
 import type { AnyCatalog, PageSpec, ResourceSpec, StateDeclaration, View } from './spec';
 
 /** One route of the app, with the view it shows. */
@@ -45,7 +46,7 @@ export function defineApp<
     pages?: Pages;
     nav: readonly NoInfer<Extract<keyof Resources | keyof Pages, string>>[];
   },
-): App<C> {
+): App {
   const problems: string[] = [];
   const state = (spec.state ?? {}) as Record<string, StateDeclaration<C>>;
   const routes: Route[] = [];
@@ -72,6 +73,15 @@ export function defineApp<
 
   const checkView = (where: string, view: View<AnyCatalog, string>) => {
     if ('dashboard' in view) return;
+    if ('block' in view) {
+      const block = catalog.blocks?.[view.block];
+      if (!block) problems.push(`${where}: no block named "${view.block}".`);
+      const parsed = block?.props.safeParse(view.props);
+      for (const issue of parsed?.error?.issues ?? []) {
+        problems.push(`${where}.props.${issue.path.join('.')}: ${issue.message}`);
+      }
+      return;
+    }
     if ('list' in view) {
       if (!checkEntity(where, view.list)) return;
       checkFields(`${where}.columns`, view.list, view.columns);
@@ -95,6 +105,14 @@ export function defineApp<
     }
   };
 
+  for (const [name, entity] of Object.entries(entities)) {
+    for (const field of Object.keys(entity.fields.shape)) {
+      const ref = fieldInfo(entity.fields, field).ref;
+      if (ref && !(ref in entities)) {
+        problems.push(`entities.${name}.${field}: refers to "${ref}", which isn't an entity.`);
+      }
+    }
+  }
   for (const [name, declaration] of Object.entries(state)) {
     if (declaration.type === 'record') checkEntity(`state.${name}`, declaration.entity);
   }
@@ -156,5 +174,13 @@ export function defineApp<
   });
 
   if (problems.length > 0) throw new AppSpecError(problems);
-  return { catalog, title: spec.title, state, routes, nav };
+  // The spec is checked by now, so the app's own type no longer needs the catalog's: an App of
+  // any catalog goes to the same AppProvider.
+  return {
+    catalog: catalog as AnyCatalog,
+    title: spec.title,
+    state: state as App['state'],
+    routes,
+    nav,
+  };
 }
