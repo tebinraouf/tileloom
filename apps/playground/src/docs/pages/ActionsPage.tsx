@@ -20,6 +20,9 @@ import Step3 from '../examples/actions/Step3';
 import step3Source from '../examples/actions/Step3.tsx?raw';
 import Step4 from '../examples/actions/Step4';
 import step4Source from '../examples/actions/Step4.tsx?raw';
+import Step5 from '../examples/actions/Step5';
+import step5Source from '../examples/actions/Step5.tsx?raw';
+import selectSource from '../examples/actions/select.tsx?raw';
 import inputsSource from '../examples/actions/inputs.tsx?raw';
 import ordersSource from '../examples/actions/orders.ts?raw';
 import runOutsideSource from '../examples/actions/place-order.ts?raw';
@@ -537,13 +540,112 @@ export default function ActionsPage() {
       </P>
       <P>
         The add-widget wizard draws its generated fields, such as a data source’s params and a
-        widget’s options, with the same map. The filter bar and tileloom’s own dialogs for filters
-        and dashboard settings keep the built-in inputs. Storybook has{' '}
+        widget’s options, with the same map. Storybook has{' '}
         <A href={`${BASE}storybook/?path=/story/dashboard-form-tile--host-inputs`}>
           a form with five host inputs
         </A>
         , including a switch and a select with a popup list.
       </P>
+
+      <H2 id="own-inputs-in-filters">Draw the filter bar with your inputs</H2>
+      <P>
+        The same map draws the filter bar. This demo adds a Region filter to the last one and a{' '}
+        <C>select</C> component to the map. That one entry draws both the filter and the form’s
+        Product field. If you haven’t used filters yet,{' '}
+        <A href={`${BASE}docs/variables`}>Filters and variables</A> explains them.
+      </P>
+      <P>
+        This needs <C>@tileloom/react</C> 0.11.0 or later, which isn’t on npm yet. With 0.10.0, the
+        version on npm today, the code below runs as it is, but the filter bar and the Edit filters
+        and dashboard settings dialogs keep tileloom’s inputs. The demo on this page already runs
+        the new code.
+      </P>
+      <Demo label="Live demo: a filter bar drawn with your own select">
+        <Step5 />
+      </Demo>
+      <Steps>
+        <li>
+          <strong>Open the Region filter.</strong> It is your select: North and South under a
+          disabled “Choose…” line, which it draws for a required field. Your component gets the
+          options’ texts, “North” and “South”, as <C>field.choices</C>. It never sees the values{' '}
+          <C>north</C> and <C>south</C> that the data sources get.
+        </li>
+        <li>
+          <strong>Pick South.</strong> The count and the table show only south orders. tileloom maps
+          the text your component sent back to the option’s value and applies the filter. This form
+          doesn’t ask for a region, so the orders it creates go to North: switch back to North to
+          see them.
+        </li>
+        <li>
+          <strong>Look at Product in the form.</strong> It is drawn by the same component, with the
+          five products as its choices.
+        </li>
+      </Steps>
+      <P>Add the select to your project as its own file:</P>
+      <Code code={selectSource} label="src/select.tsx" />
+      <P>
+        And replace <C>App.tsx</C> again. The changes are marked 1 to 3: the map’s new entry, the
+        filter and the two tiles that read it. It also imports <C>bindVariable</C> and{' '}
+        <C>PillSelect</C>, and drops the last version’s numbered comments.
+      </P>
+      <Code code={step5Source} label="src/App.tsx" />
+      <P>What the filter bar uses from the map:</P>
+      <Table
+        head={['Filter type', 'Drawn by', 'Notes']}
+        rows={[
+          [<C>text</C>, <C>text</C>, ''],
+          [
+            <C>number</C>,
+            <C>number</C>,
+            <>
+              no <C>field.min</C> or <C>field.max</C>
+            </>,
+          ],
+          [
+            <C>select</C>,
+            <C>select</C>,
+            <>
+              <C>field.choices</C> are the options’ texts
+            </>,
+          ],
+          [
+            <C>dateRange</C>,
+            <>
+              <C>date</C>, once for each end
+            </>,
+            <>
+              dates as <C>YYYY-MM-DD</C> strings, <C>''</C> for none. Without a <C>date</C>{' '}
+              component it keeps tileloom’s date inputs, never your <C>text</C> one
+            </>,
+          ],
+        ]}
+      />
+      <ul className={LIST}>
+        <li>
+          The bar first renders with tileloom’s inputs, also on the server, and switches to yours
+          once the page has loaded. It waits while focus is anywhere in the bar, so it never
+          switches while someone types.
+        </li>
+        <li>
+          A dropdown filter keeps tileloom’s dropdown when two of its options show the same text, or
+          when one shows no text. Your component couldn’t tell those options apart.
+        </li>
+        <li>
+          A dropdown filter with a default, like Region, always has a value. Its{' '}
+          <C>field.required</C> is true and tileloom ignores a <C>null</C> from your component. A
+          dropdown filter without a default can be cleared with <C>null</C>, and the tiles that read
+          it then wait for a value.
+        </li>
+        <li>
+          In edit mode, the text and number boxes of the Edit filters and dashboard settings dialogs
+          use your <C>text</C> and <C>number</C> components too. The dialogs’ own dropdowns, the
+          Choices box and the default dates stay tileloom’s.
+        </li>
+        <li>
+          If your component throws, that filter shows tileloom’s input and keeps focus. The rest of
+          the bar keeps yours.
+        </li>
+      </ul>
 
       <H2 id="outside-a-dashboard">Run an action from your own code</H2>
       <P>

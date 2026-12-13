@@ -40,7 +40,8 @@ export function Stepper({
   };
 
   return (
-    <div style={{ display: 'flex', gap: 6, width: '100%' }}>
+    // minWidth 0 lets the row shrink in a narrow dialog instead of spilling out of it.
+    <div style={{ display: 'flex', gap: 6, width: '100%', minWidth: 0 }}>
       <button
         type="button"
         aria-label={`Decrease ${field.label}`}
@@ -69,6 +70,7 @@ export function Stepper({
           ...BOX,
           ...dim(disabled),
           flex: 1,
+          width: 0,
           textAlign: 'center',
           boxShadow: invalid ? RED : undefined,
         }}

@@ -307,6 +307,13 @@ skips this list:
       break), trim a comment's file name before comparing it, don't follow a symlinked folder
       out of `dist`, and treat two comments with a blank line between them as duplicates. Found
       in the same review; none of it changes today's built files.
+- [ ] Keep a wide host input inside the Edit filters dialog. On a 360px phone, a number
+      component from `inputComponents` whose `<input>` keeps its default width (a stepper with a
+      button each side, say) pushes a new filter's Label, Type, Name and Default fields about
+      30px past the card's border. tileloom's own number input fits. The dialog's fields could
+      clamp what they hold (`min-width: 0` on the grid items). Found by a docs reviewer following
+      the filter bar section of the Forms and actions page; the docs' stepper now sets
+      `width: 0` to avoid it.
 
 - [ ] Make the default focus ring easier to see on a light page. With no theme tokens set, the
       ring on the Edit button, a tile's move handle and the filter inputs is the text colour at
