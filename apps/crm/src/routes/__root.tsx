@@ -1,10 +1,10 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { AppProvider, AppView } from '@tileloom/app/react';
+import { useTanStackRouter } from '@tileloom/app/tanstack-router';
 import tileloomCss from '@tileloom/react/styles.css?url';
 import { useState } from 'react';
 import { crm } from '../app.ts';
-import { useTanStackAppRouter } from '../app-router.ts';
 import { dashboards } from '../dashboards.ts';
 import { getSession } from '../session.functions.ts';
 import pageCss from '../styles.css?url';
@@ -31,7 +31,7 @@ export const Route = createRootRoute({
 // child routes only make every path a match.
 function Root() {
   const session = Route.useLoaderData();
-  const router = useTanStackAppRouter();
+  const router = useTanStackRouter();
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } }),
   );

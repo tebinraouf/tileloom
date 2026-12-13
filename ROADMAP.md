@@ -119,7 +119,8 @@ this list. It takes in the app-level state list below (decision 180):
       declared capabilities: a source names the parts it answers and tileloom runs the rest
       (decisions 161, 175). The rest runs on the main thread; a worker is left for later
 - [x] Default list, detail and edit pages from an entity, each replaceable (decision 171)
-- [ ] State scopes (`app`, `page`, URL) and router adapters (decisions 114, 173)
+- [x] State scopes (`app`, `page`, URL) and router adapters (decisions 114, 173): TanStack
+      Router and the browser's history ship; Next.js and React Router are recipes in the README
 - [x] Actions with entity invalidation and optimistic updates (decision 174)
 - [x] Typed React blocks and pages as the escape hatch (decision 178)
 - [x] Editable pages saved through the storage adapter (decisions 112, 172)

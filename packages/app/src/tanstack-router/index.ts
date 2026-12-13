@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import type { AppRouter, Location } from '@tileloom/app/react';
+import type { AppRouter, Location } from '../react/provider';
 
 const hrefOf = (to: Location) => {
   const query = new URLSearchParams(to.search ?? {}).toString();
@@ -10,7 +10,7 @@ const hrefOf = (to: Location) => {
  * TanStack Router as the app sees it. The search is read from the raw string, because the
  * router's own parser turns `?owner=7` into a number and the app's state is strings.
  */
-export function useTanStackAppRouter(): AppRouter {
+export function useTanStackRouter(): AppRouter {
   const location = useLocation();
   const navigate = useNavigate();
   return {

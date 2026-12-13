@@ -14,7 +14,7 @@ The app is two files:
 The rest is the host app. [`src/records.functions.ts`](src/records.functions.ts) answers each
 list, read and write on the server, checks the input and the role, and holds a page of rows at
 most. [`src/server/db.ts`](src/server/db.ts) stands in for a database. `src/routes/__root.tsx`
-mounts the app, and [`src/app-router.ts`](src/app-router.ts) adapts TanStack Router to it.
+mounts the app, with `useTanStackRouter` from `@tileloom/app/tanstack-router`.
 
 ```sh
 pnpm build                       # from the repository root: builds the packages
