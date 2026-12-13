@@ -137,8 +137,10 @@ describe('the value given to a host component', () => {
       fc.property(sent, ([field, value]) => {
         const stored = fromHostValue(field, value);
         expect(typeof stored).toBe('string');
-        // -0 is stored as "0", which is the same number to a form.
-        expect(toHostValue(field, stored!)).toBe(Object.is(value, -0) ? 0 : value);
+        // A number field stores -0 as "0", the same number to a form. A select gives back its
+        // own choice, which may be -0.
+        const zero = field.kind === 'number' && Object.is(value, -0);
+        expect(toHostValue(field, stored!)).toBe(zero ? 0 : value);
       }),
     );
   });
