@@ -4,11 +4,17 @@ Roadmap item: "In a new Vite app the dashboard looks broken until the starter st
 removed: the starter's `#root { text-align: center }` centers tile titles, values and the
 wizard's text, and the grid stops short of the Edit button's right edge."
 
-Status: design spec done (run of 2026-12-13 21:05 UTC). Next: engineer round 1.
+Status: engineer round 1 done (2026-12-13). Next: review round 1.
+
+Engineer round 1 notes: core (with zod/mini) at 11989/12000 B after reusing `rowSpot` in
+`findFreeSpot` to offset the fix; full-row property narrowed to lg tiles at least
+`ceil(2·12/cols)` wide (MIN_DERIVED_WIDTH makes the general claim false); browser check added to
+`scripts/examples/smoke.mjs`.
 
 ## Design spec
 
 Two causes:
+
 1. Centred text: tileloom never sets `text-align`, so everything inherits the host's.
 2. Grid short of the Edit button: a rounding bug in `deriveLayout` (packages/core/src/layout.ts).
    It shrinks width with `Math.floor(item.w * ratio)` and places at `Math.round(item.x * ratio)`.
@@ -17,58 +23,72 @@ Two causes:
    wide; the Vite 9 starter's `#root{width:1126px}` puts every fresh app in that range.
 
 ### A. CSS rule (packages/react/src/styles/tileloom.css, inside `@layer base`)
+
 ```css
 /* tileloom's own text starts at the reading edge, whatever the page around it aligns. */
-:where(.tl-root) { text-align: start; }
+:where(.tl-root) {
+  text-align: start;
+}
 ```
+
 Root only (not `*`), so `tl:text-center` children still centre. Zero specificity in `base`, so
 utilities and widget classes win and a host can still override with `.tl-root{text-align:…}`.
 Dialogs and the server-rendered grid sit inside `.tl-root`. `start` follows direction (RTL ok).
 
 ### B. Stays as it is
+
 Buttons centred; Message.tsx loading/error/empty/waiting `tl:text-center`; empty-dashboard
 `<p class="tl:text-center">`; KPI value/label start (already default); numeric table columns
 `tl:text-right`; chart's visually hidden data table.
 
 ### C. RTL correction
+
 `packages/widgets/src/table.tsx` text-column header `tl:text-left` → `tl:text-start`;
 `packages/app/src/react/pages.tsx` `thead tl:text-left` → `tl:text-start`.
 
 ### D. deriveLayout fix (packages/core)
+
 For grids of 6+ columns: `x = round(lg.x·r)`, `w = clamp(round((lg.x+lg.w)·r) − x, minWidth, cols)`.
 Grids under 6 columns keep `floor` (phone layouts unchanged). Placement code unchanged (never
 overlap). Saved per-breakpoint overrides untouched; SSR uses the same function. Add a line to the
 decision 21 notes in docs/decisions.md.
 
 ### States
+
 Default changes. Hover/focus/disabled: none. Loading/waiting/error/empty tile and empty dashboard:
 still centred. Toolbar save-failed alert, "Unsaved changes", wizard validation messages, Edit
 filters hints: start-aligned. Dragging/resizing: md grid fills full width.
 
 ### Keyboard / a11y
+
 No change. Arrow-key move/resize at md can now reach the last column; announcements report the
 real cell.
 
 ### Copy
+
 No new labels. Docs pages (apps/playground/src/docs/pages/TryItPage.tsx, VitePage.tsx) are owned
 by the docs agent — leave them; note in the report that their "center all text" sentence is now
 out of date.
 
 ### Narrow / RTL
+
 At 420px the title sits at the start edge; grid unchanged (xxs). RTL: toolbar, titles, KPI,
 dialogs right-align; table text headers match cells; numbers physically right; grid LTR.
 
 ### Public API
+
 None. No props, classes or tokens. `deriveLayout`/`layoutForBreakpoint` signatures unchanged; only
 output at 6+ cols changes. Changeset: custom widgets that relied on inheriting the page's
 alignment now start-align and should set `text-align` themselves if they want otherwise.
 
 ### Size
+
 styles.css 4.05/12 kB fine. core 5.58/6 kB fine. `core (with zod/mini)` 11.96/12 kB — only ~40 B
 headroom. If it fails, find an offsetting saving in core or split D out to its own roadmap item.
 Never raise the limit.
 
 ### Tests
+
 - packages/react/src/styles/styles.test.ts: `:where(.tl-root)` in layer base declares
   `text-align:start`; no tileloom rule sets text-align on `*`; `.tl\:text-start` generated.
 - Real browser (scripts/examples/smoke.mjs or an equivalent Playwright test): inject
@@ -82,9 +102,11 @@ Never raise the limit.
   the md grid reaching the toolbar edge.
 
 ### Left out
+
 Unlayered host element rules (`h2{}`, `button{}`) overriding layered utilities — its own roadmap
 item. Other inherited text properties. Shrink-to-fit under `body{display:flex}`. RTL grid and
 numeric mirroring. Any new prop or token.
 
 ## Review findings
+
 (none yet)

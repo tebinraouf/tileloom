@@ -89,7 +89,7 @@ function RecordTable({
       <div className="tl:overflow-x-auto tl:rounded-md tl:border tl:border-border">
         <table className="tl:w-full tl:text-sm">
           <caption className="tl:sr-only">{label}</caption>
-          <thead className="tl:bg-muted/50 tl:text-left">
+          <thead className="tl:bg-muted/50 tl:text-start">
             <tr>
               {fields.map((field) => {
                 const direction =

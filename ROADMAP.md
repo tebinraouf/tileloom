@@ -233,11 +233,11 @@ skips this list:
       mouse does nothing the first time, because the message disappears on blur and the button
       moves up from under the pointer before the click lands (decision 193)
 - [x] Set the dashboard title and refresh interval from edit mode
-- [ ] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
-      starter's `#root { text-align: center }` centers tile titles, values and the wizard's
-      text, and the grid stops short of the Edit button's right edge. A dashboard should lay
-      its own text out the same way whatever `text-align` the host page sets (found while
-      following the docs' Try it now page in a fresh `npm create vite` project)
+- [x] Stop a new Vite app's starter stylesheet from breaking the dashboard: the starter's
+      `#root { text-align: center }` centered tile titles, values and the wizard's text, so
+      `.tl-root` now sets `text-align: start` (which follows `dir="rtl"`), and the `md` grid
+      stopped one column short of the Edit button because derived widths were rounded down,
+      so grids of 6 or more columns now round both edges of a tile (decisions 21 and 29)
 - [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs

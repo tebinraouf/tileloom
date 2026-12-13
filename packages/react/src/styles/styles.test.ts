@@ -180,6 +180,34 @@ describe('styles.css', () => {
     });
   });
 
+  // A host page's `text-align: center` (the Vite starter's `#root`) mustn't center tile text.
+  describe('text alignment', () => {
+    const textAlign = () =>
+      rules().flatMap((rule) =>
+        rule.nodes.flatMap((node) =>
+          node.type === 'decl' && node.prop === 'text-align'
+            ? [{ selector: rule.selector, value: node.value, rule }]
+            : [],
+        ),
+      );
+
+    it('starts text at the reading edge on the root, at zero specificity in the base layer', () => {
+      const root = textAlign().filter((found) => found.selector === ':where(.tl-root)');
+      expect(root.map((found) => found.value)).toEqual(['start']);
+      const layer = root[0]!.rule.parent as { name: string; params: string };
+      expect(`${layer.name} ${layer.params}`).toBe('layer base');
+    });
+
+    it('sets text-align on no descendant selector, so tl:text-center inside still centers', () => {
+      const own = textAlign().filter((found) => !found.selector.startsWith('.tl\\:'));
+      expect(own.map((found) => found.selector)).toEqual([':where(.tl-root)']);
+    });
+
+    it('generates tl:text-start for the table headers', () => {
+      expect(css).toMatch(/\.tl\\:text-start\s*\{\s*text-align:\s*start/);
+    });
+  });
+
   it("follows the host's dark-mode class or attribute", () => {
     expect(css).toMatch(/\.tl\\:dark\\:bg-card:where\(\.dark, \.dark \*, \[data-theme='dark'\]/);
   });

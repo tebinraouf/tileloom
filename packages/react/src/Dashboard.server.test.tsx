@@ -127,7 +127,7 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
     );
     // Saved two rows down in `lg`, with nothing above it: it's drawn in the first row.
     expect(style('orders')).toBe(
-      '--lg:1/5/span 3/span 4;--md:1/4/span 3/span 3;--sm:1/3/span 3/span 2;--xs:1/3/span 3/span 2;--xxs:4/1/span 3/span 2',
+      '--lg:1/5/span 3/span 4;--md:1/4/span 3/span 4;--sm:1/3/span 3/span 2;--xs:1/3/span 3/span 2;--xxs:4/1/span 3/span 2',
     );
   });
 

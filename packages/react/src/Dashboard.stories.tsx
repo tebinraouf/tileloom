@@ -510,3 +510,62 @@ export const Editable = meta.story({
     );
   },
 });
+
+/**
+ * The page around the dashboard centers its text, as the Vite starter's `#root` does. tileloom's
+ * own text still starts at the reading edge: titles, numbers, the toolbar, the wizard. Press Add
+ * widget to see the wizard. A host that wants something else sets `text-align` on `.tl-root`.
+ */
+export const HostCentersText = meta.story({
+  args: { defaultMode: 'edit', onSave: fn() },
+  decorators: [
+    (Story) => (
+      <div style={{ textAlign: 'center' }}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+
+/**
+ * The same in a right-to-left page: text starts at the right edge, and the grid keeps its columns
+ * left to right.
+ */
+export const HostCentersTextRtl = meta.story({
+  args: { defaultMode: 'edit', onSave: fn() },
+  decorators: [
+    (Story) => (
+      <div dir="rtl" style={{ textAlign: 'center' }}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+
+/**
+ * 1126px wide, as in the Vite starter, which puts the grid at its `md` size of 10 columns. The
+ * layout is saved for 12 columns only, with two tiles of 4 and 8. Scaled down they take 3 and 7
+ * columns, so the second tile ends level with the Edit button.
+ */
+export const MediumWidth = meta.story({
+  args: {
+    dashboard: {
+      ...dashboard,
+      layout: {
+        lg: [
+          { i: 'revenue', x: 0, y: 0, w: 4, h: 3 },
+          { i: 'signups', x: 4, y: 0, w: 8, h: 4 },
+        ],
+      },
+      widgets: dashboard.widgets.filter((widget) => ['revenue', 'signups'].includes(widget.id)),
+    },
+    onSave: fn(),
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1126 }}>
+        <Story />
+      </div>
+    ),
+  ],
+});

@@ -110,7 +110,10 @@ describe('deriveLayout', () => {
   it('still rounds widths down on grids under six columns', () => {
     // 8 of 12 columns is 2.67 of 4: two columns, not three.
     const lg = [item('a', 0, 0, 8, 2), item('b', 8, 0, 4, 2)];
-    expect(deriveLayout(lg, GRID_COLUMNS.xs)).toEqual([item('a', 0, 0, 2, 2), item('b', 2, 0, 2, 2)]);
+    expect(deriveLayout(lg, GRID_COLUMNS.xs)).toEqual([
+      item('a', 0, 0, 2, 2),
+      item('b', 2, 0, 2, 2),
+    ]);
   });
 
   it('never produces overlaps or items outside the grid', () => {
