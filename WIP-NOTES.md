@@ -10,7 +10,8 @@ Edit filters chunk has about 40 B of its budget left"
 - 2026-12-13 07:xx UTC: engineer round 1 done (origin/main merged first). Deviations: new HostFilter chunk got a new 2.5 kB size entry (measured 2,471 B; spec proposed 2.25 kB, see decision 188); Edit filters chunk 4,481/4,500 B; focus-leave polling every 250 ms; others in the engineer's report.
 - Review round 1 (2026-12-13): CHANGES REQUIRED, 1 blocking + 5 non-blocking (below).
 - Engineer round 2 (2026-12-13): all six findings addressed; HostFilter chunk 2,204 B under a 2.25 kB entry. Remaining known gap: the first focus wait in load() is not cancelled on unmount (closing it costs ~18 B initial load); documented in decision 188.
-- Review rounds used: 1 of 3.
+- Review round 2 (2026-12-13): CHANGES REQUIRED, 1 blocking + 3 non-blocking (below). Round-1 findings 1, 2, 4, 5, 6 resolved; 3 partly (accepted).
+- Review rounds used: 2 of 3.
 
 ## Reviewer's open findings
 
@@ -25,6 +26,21 @@ Round 1:
 4. ROADMAP follow-up for Edit filters should say the chunk has about 19 B left.
 5. Decision 188 should explain the 8 B growth of shared lazy chunks.
 6. README dropdown sentence should also say an option with no text keeps the built-in dropdown.
+
+Round 2:
+
+1. Blocking: removing `inputComponents` (set to undefined) after the adapter loaded crashes the
+   dashboard: `FilterBar.tsx:354` keeps `Host` set, `HostFilter.tsx:103,121` call
+   `Object.hasOwn(undefined, key)`. Fix: render `{Host && map ? <Host .../> : fields}` in
+   FilterBar (no early return before hooks in HostFilters); add a rerender test expecting
+   built-in fields back.
+2. Module-level `composing` flag in `HostFilter.tsx:37,185-188` can stick true if a host control
+   unmounts or throws mid-composition (Enter ignored, debounce never scheduled). Use
+   `event.nativeEvent.isComposing` or reset on blur/unmount; at least comment the risk.
+3. First wait in `load()` (`HostFilter.tsx:319-321`) still polls after unmount; accepted as
+   documented in decision 188.
+4. Optional: a test that fails clearly if FilterBar's field element shape (children count) that
+   the adapter's cloneElement relies on changes.
 
 ## Design spec
 
