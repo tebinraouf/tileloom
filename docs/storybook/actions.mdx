@@ -68,7 +68,11 @@ tile shows the placeholder for an unknown widget type.
   source in `invalidates` fetches again, keeping its old data on screen meanwhile.
 - An `ActionError` shows its message above the button and its field messages under the
   fields, and focus goes to the first field with a message. Anything else shows a generic
-  message with Try again. What was typed stays in both cases.
+  message with Try again. An `ActionError` with no message at all shows the generic message,
+  without Try again. What was typed stays in every case.
+- A field message shows when focus leaves the field or on submit. Once it shows, it follows
+  what is typed and goes as soon as the value is fixed, so the button doesn't move under the
+  pointer.
 - Each result is also announced to screen readers.
 
 ### Bound inputs
@@ -95,12 +99,15 @@ value is missing, the tile waits and says what for, as a data tile does. Keys th
 schema doesn't have are ignored.
 
 In the wizard, step 2 for a form picks the action. Each input that the page or a filter can
-fill gets a "Where … comes from" picker, which starts on "Viewers fill it in".
+fill gets a "Where … comes from" picker, which starts on "Viewers fill it in". A binding made
+in code to a context key the wizard doesn't offer, such as a dot path, shows as "The page's
+shop.id" and is kept until the author picks something else.
 
 ### Editing
 
 Actions never run while a dashboard is being edited. The tile shows a disabled preview of its
-form. A run that was already going when editing started is left to finish.
+form. A run that was already going when editing started is left to finish, and says nothing:
+after a success the form is empty, and after a refusal what was typed is still there.
 
 The [form tile stories](?path=/story/dashboard-form-tile--default) show every state.
 
@@ -191,7 +198,9 @@ What a component has to do:
 - Spread `controlProps` on the one element that takes focus. It carries the `id` and the ARIA
   attributes that tie the control to tileloom's label, help text and error. A control without
   them has no accessible name. For a group, such as radio buttons, put them on the group.
-- Call `onBlur` when focus leaves the control. Fields are checked on blur and on submit.
+- Call `onBlur` when focus leaves the control. Fields are checked on blur and on submit. Once
+  a field shows a message, each change checks it again, so the message goes as soon as the
+  value is fixed.
 - Honor `disabled` (edit mode, where the form is a preview) and `readOnly` (a bound value, and
   while a confirm question is open or the action runs). A change made while read-only is
   dropped.

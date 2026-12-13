@@ -129,6 +129,10 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
     abort.current = controller;
     return () => controller.abort();
   }, []);
+  // Starting to edit mid-run takes "Working…" out of the live region; the run's end says nothing.
+  useEffect(() => {
+    if (editing && running.current) announce('');
+  }, [editing, announce]);
   // Focus moves after the render that shows its target.
   useEffect(() => {
     const target = focusNext.current;
@@ -189,7 +193,12 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
     if (outcome.status === 'success') invalidateDataSources(client, outcome.invalidates);
     setPhase('idle');
     // A run that ends after the tile is gone, or while editing, shows nothing.
-    if (outcome.status === 'aborted' || abort.current?.signal.aborted || editingNow.current) return;
+    if (outcome.status === 'aborted' || abort.current?.signal.aborted) return;
+    if (editingNow.current) {
+      // The write happened, so the form starts empty when editing ends. Nothing is shown or said.
+      if (outcome.status === 'success') form.reset();
+      return;
+    }
     if (outcome.status === 'success') {
       form.reset();
       setResult({ done: true });
@@ -202,15 +211,18 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
     } else {
       // invalid or rejected: one shape, shown the same way.
       const entries = Object.entries(outcome.fieldErrors).map(
-        ([key, messages]) => [key, messages.join(' ')] as const,
+        ([key, messages]) => [key, [...new Set(messages)].join(' ')] as const,
       );
       const shown = (key: string) => fields.some((field) => field.key === key);
       const errors = Object.fromEntries(entries.filter(([key]) => shown(key)));
       const messages = [
-        ...outcome.formErrors,
-        ...entries.filter(([key]) => !shown(key)).map(([key, text]) => `${key}: ${text}`),
+        ...new Set([
+          ...outcome.formErrors,
+          ...entries.filter(([key]) => !shown(key)).map(([key, text]) => `${key}: ${text}`),
+        ]),
       ];
       const count = Object.keys(errors).length;
+      if (!count && !messages.length) messages.push(labels.actionFailed);
       setResult({ messages, errors });
       announce([...messages, ...(count ? [labels.formFixFields(count)] : [])].join(' '));
       if (count) focusSoon(firstInvalid);
@@ -322,6 +334,7 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
                   if (phase !== 'idle') return;
                   setResult(null);
                   api.handleChange(value);
+                  if (api.state.meta.errors.length) api.validate('blur');
                 }}
                 onBlur={api.handleBlur}
               />

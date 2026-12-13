@@ -520,7 +520,9 @@ const actions = [createOrder];
 
 In edit mode the wizard lists Form next to the other widget types. Its second step picks the
 action and, for each input, whether viewers fill it in or it follows the page or a filter. A
-saved form tile looks like this:
+binding made in code to a context key the wizard doesn't offer, such as a dot path, shows as
+"The page's shop.id" and is kept until the author picks something else. A saved form tile
+looks like this:
 
 ```json
 {
@@ -548,10 +550,13 @@ saved form tile looks like this:
   action without a schema gets `{}` and its tile is a single button.
 - Throw an `ActionError` to refuse an input. Its message shows above the button and its
   per-field messages under the fields. Anything else that is thrown shows a generic message
-  with Try again, and the thrown error's text is never shown.
+  with Try again, and the thrown error's text is never shown. An `ActionError` with no message
+  at all shows the generic message, without Try again.
 - After a success the form resets and every tile that reads a data source in `invalidates`
   fetches again. `confirm` asks first, inline in the tile.
-- Actions never run in edit mode. The tile shows a disabled preview there.
+- Actions never run in edit mode. The tile shows a disabled preview there. A run that was
+  already going when editing started finishes without a word: after a success the form is
+  empty, and after a refusal what was typed is still there.
 - Pass both `formWidget` and `actions`. With no actions the wizard doesn't offer Form, and a
   saved form tile whose action isn't registered says so instead of showing a form.
 - Registering an action is not access control. You can register only the actions a user may
@@ -676,7 +681,9 @@ What a component has to do:
 - Spread `controlProps` on the one element that takes focus. It carries the `id` and the ARIA
   attributes that tie the control to tileloom's label, help text and error. A control without
   them has no accessible name. For a group, such as radio buttons, put them on the group.
-- Call `onBlur` when focus leaves the control. Fields are checked on blur and on submit.
+- Call `onBlur` when focus leaves the control. Fields are checked on blur and on submit. Once
+  a field shows a message, each change checks it again, so the message goes as soon as the
+  value is fixed.
 - Honor `disabled` (edit mode, where the form is a preview) and `readOnly` (a bound value, and
   while a confirm question is open or the action runs). A change made while read-only is
   dropped.

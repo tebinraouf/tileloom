@@ -669,6 +669,40 @@ describe('binding a param to a filter', () => {
     });
   });
 
+  it.each([
+    ['with filters', withFilters.variables],
+    ['without filters or a context schema', undefined],
+  ])('shows and keeps a context binding it does not offer, %s', async (_, dashboardVariables) => {
+    const params = { search: { $ctx: 'shop.id', default: 'x' }, paid: true };
+    const { user, dialog, onChange } = await openDataStep(
+      { ...editing(params), variables: dashboardVariables },
+      'Orders',
+    );
+    expect(source(dialog, 'search')).toHaveDisplayValue("The page's shop.id");
+    expect(within(dialog).getByText("search follows the page's shop.id.")).toBeVisible();
+    expect(within(dialog).queryByRole('textbox', { name: 'search' })).toBeNull();
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual(params);
+  });
+
+  it('turns a context binding it does not offer into a checked value set here', async () => {
+    const { user, dialog, onChange } = await openDataStep(
+      editing({ search: { $ctx: 'shop.id' } }),
+      'Orders',
+    );
+    await user.selectOptions(source(dialog, 'search'), 'A value set here');
+    expect(optionsOf(source(dialog, 'search'))).not.toContain("The page's shop.id");
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    const search = within(dialog).getByRole('textbox', { name: 'search' });
+    expect(search).toBeInvalid();
+    await user.type(search, 'typed-by-author');
+    await finish(user, dialog);
+    expect(onChange.mock.lastCall![0].widgets[0].queries[0].params).toEqual({
+      search: 'typed-by-author',
+      paid: false,
+    });
+  });
+
   it('goes back to values set in the wizard when the data source changes', async () => {
     const { user, dialog, onChange } = await openDataStep(
       editing({ search: bindVariable('search'), minTotal: bindVariable('minTotal') }),
@@ -912,6 +946,50 @@ describe('a form tile in the wizard', () => {
       action: 'create-order',
       inputs: { region: { $var: 'area', default: 'eu' }, product: { $var: 'area' } },
     });
+  });
+
+  it('shows and keeps a context binding it does not offer', async () => {
+    const inputs = {
+      storeId: { $ctx: 'shop.id', default: 'main' },
+      // A key from contextSchema that doesn't fit this input is shown by its title.
+      gift: { $ctx: 'storeId' },
+    };
+    const { dialog, user, onChange } = await openEdit({ action: 'create-order', inputs });
+    expect(source(dialog, 'Store')).toHaveDisplayValue("The page's shop.id");
+    expect(
+      within(dialog).getByText(
+        "Store follows the page's shop.id. Viewers see the value but can't change it.",
+      ),
+    ).toBeVisible();
+    expect(source(dialog, 'Gift')).toHaveDisplayValue("The page's store");
+    expect(within(dialog).getByText('Viewers fill in Product, Region.')).toBeVisible();
+    await next(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onChange.mock.lastCall![0].widgets[0].options).toEqual({
+      action: 'create-order',
+      inputs,
+    });
+  });
+
+  it('leaves an input to viewers once a binding it does not offer is cleared', async () => {
+    const options = { action: 'create-order', inputs: { storeId: { $ctx: 'shop.id' } } };
+    const { dialog, user, onChange } = await openEdit(options, {
+      contextSchema: undefined,
+      dashboard: { ...formDashboard(options), variables: undefined },
+    });
+    // Without a context schema or filters, only the kept binding gives Store a picker.
+    expect(optionsOf(source(dialog, 'Store'))).toEqual([
+      'Viewers fill it in',
+      "The page's shop.id",
+    ]);
+    expect(within(dialog).queryByRole('combobox', { name: 'Where Product comes from' })).toBeNull();
+    await user.selectOptions(source(dialog, 'Store'), 'Viewers fill it in');
+    // With the kept binding gone there is nothing left to pick, as for any other input.
+    expect(within(dialog).queryByRole('combobox', { name: /comes from/ })).toBeNull();
+    expect(within(dialog).getByText('Viewers fill in Store, Product, Region, Gift.')).toBeVisible();
+    await next(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(onChange.mock.lastCall![0].widgets[0].options).toEqual({ action: 'create-order' });
   });
 
   it('drops the old inputs when the action changes', async () => {

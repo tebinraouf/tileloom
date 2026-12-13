@@ -65,7 +65,9 @@ passes in.
 Pass `contextSchema` to let people choose bindings in the add-widget wizard. For each param, the
 wizard offers the context keys whose type fits, labelled from `.meta({ title })`: "The page's
 customer" instead of a fixed value. Without `contextSchema`, bindings can still be written in
-code or saved JSON, but the wizard only offers fixed values.
+code or saved JSON, but the wizard only offers fixed values. A saved binding to a key the
+wizard doesn't offer, such as a dot path or a key missing from `contextSchema`, is shown with
+the key itself ("The page's shop.id") and kept until the author picks something else.
 
 The [playground](https://tebinraouf.github.io/tileloom/playground) binds every widget to the
 store picked in its header.

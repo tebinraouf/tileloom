@@ -237,6 +237,36 @@ describe('the form tile', () => {
     expect(quantity).toBeValid();
   });
 
+  it('clears a field message while typing once the value is fixed', async () => {
+    const run = vi.fn<Run>(async () => null);
+    const { user, live } = setup(orderAction(run));
+    const group = await form();
+    await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
+    const quantity = within(group).getByRole('spinbutton', { name: 'Quantity (optional)' });
+    await user.clear(quantity);
+    await user.type(quantity, '0{Enter}');
+    expect(quantity).toHaveAccessibleDescription('Must be at least 1');
+    expect(live()).toHaveTextContent('Fix 1 field to continue.');
+    expect(quantity).toHaveFocus();
+
+    // Still wrong: the message follows the value, with no blur.
+    fireEvent.change(quantity, { target: { value: '1.5' } });
+    expect(quantity).toHaveAccessibleDescription('Enter a whole number');
+    await user.type(quantity, '{Backspace}{Backspace}{Backspace}2');
+    expect(quantity).toBeValid();
+    expect(quantity).not.toHaveAccessibleDescription();
+    expect(quantity).toHaveFocus();
+
+    // Once cleared, nothing new shows until focus leaves.
+    await user.clear(quantity);
+    await user.type(quantity, '0');
+    expect(quantity).not.toHaveAccessibleDescription();
+    expect(quantity).not.toHaveAttribute('aria-invalid');
+    await user.tab();
+    expect(quantity).toHaveAccessibleDescription('Must be at least 1');
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('asks first when the action says so, and Cancel or Escape runs nothing', async () => {
     const run = vi.fn<Run>(async () => null);
     const { user } = setup(orderAction(run, { confirm: 'Place this order?' }));
@@ -332,6 +362,69 @@ describe('the form tile', () => {
     expect(await within(group).findByText('Orders are closed for today.')).toBeInTheDocument();
     expect(live()).toHaveTextContent(/^Orders are closed for today\.$/);
     expect(button).toHaveFocus();
+  });
+
+  it.each([
+    ['no message', () => new ActionError('')],
+    ['no message and no field messages', () => new ActionError('', {})],
+    ['only empty field messages', () => new ActionError('', { product: '' })],
+  ])(
+    'shows the generic message, without Try again, for an ActionError with %s',
+    async (_, make) => {
+      const { user, live } = setup(
+        orderAction(async () => {
+          throw make();
+        }),
+      );
+      const group = await form();
+      const product = within(group).getByRole('textbox', { name: 'Product' });
+      await user.type(product, 'Tea');
+      const button = within(group).getByRole('button', { name: 'Create order' });
+      await user.click(button);
+
+      const message = "Couldn't finish this. What you entered is still here, so you can try again.";
+      expect(await within(group).findByText(message)).toBeInTheDocument();
+      expect(live()).toHaveTextContent(new RegExp(`^${message.replace('.', '\\.')}$`));
+      expect(within(group).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(product).toHaveValue('Tea');
+      expect(product).toBeValid();
+      expect(button).toHaveFocus();
+    },
+  );
+
+  it('shows and says a repeated message once', async () => {
+    const logged = vi.spyOn(console, 'error');
+    const action = defineAction({
+      id: 'create-order',
+      name: 'Create order',
+      inputSchema: z
+        .object({ product: z.string().meta({ title: 'Product' }) })
+        .superRefine((_, check) => {
+          check.addIssue({ code: 'custom', message: 'Orders are closed today.' });
+          check.addIssue({ code: 'custom', message: 'Orders are closed today.' });
+        }),
+      run: async () => null,
+    });
+    const { user, live } = setup(action, { action: 'create-order' });
+    const group = await form();
+    await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea{Enter}');
+    expect(await within(group).findAllByText('Orders are closed today.')).toHaveLength(1);
+    expect(live()).toHaveTextContent(/^Orders are closed today\.$/);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("shows a field's repeated message once", async () => {
+    const { user, live } = setup(
+      orderAction(async () => {
+        throw new ActionError('', { product: ['Out of stock.', 'Out of stock.'] });
+      }),
+    );
+    const group = await form();
+    const product = within(group).getByRole('textbox', { name: 'Product' });
+    await user.type(product, 'Tea');
+    await user.click(within(group).getByRole('button', { name: 'Create order' }));
+    await waitFor(() => expect(product).toHaveAccessibleDescription('Out of stock.'));
+    expect(live()).toHaveTextContent(/^Fix 1 field to continue\.$/);
   });
 
   it("shows the schema's own messages when it refuses what the form let through", async () => {
@@ -586,6 +679,52 @@ describe('the form tile', () => {
     expect(screen.queryByText('Done')).not.toBeInTheDocument();
   });
 
+  it('empties the live region when editing starts mid-run, and resets after a write', async () => {
+    let finish: () => void = () => {};
+    const run = vi.fn<Run>(() => new Promise((resolve) => (finish = () => resolve(null))));
+    const { user, rerender, live } = setup(orderAction(run), bound, { mode: 'view' });
+    const group = await form();
+    await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
+    await user.click(within(group).getByRole('button', { name: 'Create order' }));
+    await waitFor(() => expect(live()).toHaveTextContent('Working…'));
+
+    rerender({ mode: 'edit' });
+    await waitFor(() => expect(live()).toHaveTextContent(/^$/));
+    await act(async () => finish());
+    const editing = await form();
+    await waitFor(() =>
+      expect(within(editing).getByRole('textbox', { name: 'Product' })).toHaveValue(''),
+    );
+    expect(live()).toHaveTextContent(/^$/);
+
+    rerender({ mode: 'view' });
+    const viewing = await form();
+    expect(within(viewing).getByRole('textbox', { name: 'Product' })).toHaveValue('');
+    expect(screen.queryByText('Done')).not.toBeInTheDocument();
+    expect(live()).toHaveTextContent(/^$/);
+  });
+
+  it('keeps the values, and shows nothing, when a refusal ends after editing started', async () => {
+    let refuse: () => void = () => {};
+    const run = vi.fn<Run>(
+      () => new Promise((_, reject) => (refuse = () => reject(new ActionError('Closed.')))),
+    );
+    const { user, rerender, live } = setup(orderAction(run), bound, { mode: 'view' });
+    const group = await form();
+    await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
+    await user.click(within(group).getByRole('button', { name: 'Create order' }));
+    await waitFor(() => expect(run).toHaveBeenCalled());
+
+    rerender({ mode: 'edit' });
+    await act(async () => refuse());
+    rerender({ mode: 'view' });
+    const viewing = await form();
+    expect(within(viewing).getByRole('textbox', { name: 'Product' })).toHaveValue('Tea');
+    expect(within(viewing).queryByText('Closed.')).not.toBeInTheDocument();
+    expect(live()).toHaveTextContent(/^$/);
+    expect(within(viewing).getByRole('button', { name: 'Create order' })).toBeEnabled();
+  });
+
   it('aborts a run only when the tile goes away, also under StrictMode', async () => {
     let finish: () => void = () => {};
     const run = vi.fn<Run>(() => new Promise((resolve) => (finish = () => resolve(null))));
@@ -699,6 +838,75 @@ describe('untrusted form inputs', () => {
           ),
         ) as Record<string, JsonValue>,
     );
+
+  it('always shows and says something for an ActionError, each message once', async () => {
+    const text = fc.constantFrom('', 'Closed.', 'Out of stock.', 'product: Closed.');
+    const messages = fc.oneof(
+      text,
+      fc.array(fc.oneof(text, fc.integer(), fc.constant(null)), { maxLength: 3 }),
+      fc.integer(),
+      fc.constant(null),
+    );
+    const fieldErrors = fc.oneof(
+      fc.dictionary(
+        fc.constantFrom('product', 'quantity', 'warehouse', '__proto__', ''),
+        messages,
+        { maxKeys: 4 },
+      ),
+      fc.constant(undefined),
+    );
+    const failure = "Couldn't finish this. What you entered is still here, so you can try again.";
+    await fc.assert(
+      fc.asyncProperty(text, fieldErrors, async (message, errors) => {
+        const logged = vi.spyOn(console, 'error');
+        const action = orderAction(async () => {
+          throw new ActionError(message, errors as never);
+        });
+        const view = render(
+          <Dashboard
+            dashboard={dashboardWith(bound)}
+            widgetTypes={[echo, formWidget]}
+            dataSources={[
+              defineDataSource({
+                id: 'orders',
+                name: 'Orders',
+                returns: 'scalar',
+                query: async () => ({ value: 1 }),
+              }),
+            ]}
+            actions={[action]}
+            context={{ storeId: 's1' }}
+          />,
+        );
+        try {
+          const group = await form();
+          const product = within(group).getByRole('textbox', { name: 'Product' });
+          fireEvent.change(product, { target: { value: 'Tea' } });
+          fireEvent.click(within(group).getByRole('button', { name: 'Create order' }));
+          const live = view.container.querySelector('[aria-live="polite"]')!;
+          await waitFor(() => expect(live.textContent).not.toMatch(/^(|Working…)$/));
+          const shown = [...group.querySelectorAll('svg + div > p')].map((p) => p.textContent);
+          expect(new Set(shown).size).toBe(shown.length);
+          const described = [product, within(group).getByRole('spinbutton')].map(
+            (input) => input.getAttribute('aria-invalid') === 'true',
+          );
+          // Something is on screen: a message above the button, or one beside a field.
+          expect(shown.length > 0 || described.some(Boolean)).toBe(true);
+          if (shown.includes(failure)) expect(shown).toEqual([failure]);
+          // Each shown message is said once, then how many fields need fixing.
+          expect(live.textContent!.replace(/ ?Fix \d+ fields? to continue\.$/, '')).toBe(
+            shown.join(' '),
+          );
+          expect(within(group).queryByRole('button', { name: 'Try again' })).toBeNull();
+          expect(logged).not.toHaveBeenCalled();
+        } finally {
+          view.unmount();
+          logged.mockRestore();
+        }
+      }),
+      { numRuns: 30 },
+    );
+  }, 60_000);
 
   it('never throws, pollutes Object.prototype or reaches run outside the schema', async () => {
     const before = Object.getOwnPropertyNames(Object.prototype).sort();
