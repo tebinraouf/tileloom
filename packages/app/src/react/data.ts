@@ -112,3 +112,35 @@ export function useChangeRecord(entity: string) {
     onSettled: () => client.invalidateQueries({ queryKey: entityKey(entity) }),
   });
 }
+
+/**
+ * Runs a catalog action on a record: shows its optimistic change at once, rolls it back if the
+ * action fails, then refetches the record's entity and each entity the action changes.
+ */
+export function useRunAction(name: string) {
+  const { app, context } = useApp();
+  const client = useQueryClient();
+  const action = app.catalog.actions?.[name];
+  if (!action) throw new Error(`No action named "${name}".`);
+  const nameOf = (entity: unknown) =>
+    Object.keys(app.catalog.entities).find((key) => app.catalog.entities[key] === entity)!;
+  const entity = nameOf(action.entity);
+  return useMutation({
+    mutationFn: (record: Row) => action.run(record, context),
+    onMutate: async (record) => {
+      if (!action.optimistic) return { snapshot: [] as Snapshot };
+      await client.cancelQueries({ queryKey: entityKey(entity) });
+      const patch = action.optimistic(record) as Record<string, unknown>;
+      return { snapshot: patchCache(client, entity, record.id, (row) => ({ ...row, ...patch })) };
+    },
+    onError: (_error, _record, saved) => {
+      for (const [key, data] of saved?.snapshot ?? []) client.setQueryData(key, data);
+    },
+    onSettled: () =>
+      Promise.all(
+        [action.entity, ...(action.changes ?? [])].map((changed) =>
+          client.invalidateQueries({ queryKey: entityKey(nameOf(changed)) }),
+        ),
+      ),
+  });
+}

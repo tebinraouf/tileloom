@@ -1,5 +1,5 @@
 import type * as z from 'zod';
-import type { AnyFields, EntityDefinition } from './entity';
+import type { ActionDefinition, AnyFields, EntityDefinition } from './entity';
 import type { Condition, SortKey } from './plan';
 
 // ---------------------------------------------------------------------------------------------
@@ -12,29 +12,45 @@ export interface BlockDefinition<Props extends z.ZodType = z.ZodType> {
   props: Props;
 }
 
+// `any`: actions on different entities share one record.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyAction = ActionDefinition<any>;
+
 export interface Catalog<
   Entities extends Record<string, EntityDefinition<AnyFields>>,
   Blocks extends Record<string, BlockDefinition> = Record<never, BlockDefinition>,
+  Actions extends Record<string, AnyAction> = Record<never, AnyAction>,
 > {
   entities: Entities;
   /** Components the spec can place on a page by name (decision 178). */
   blocks?: Blocks;
+  /** What people can do to a record, by name (decision 174). */
+  actions?: Actions;
 }
 
 export type AnyCatalog = Catalog<
   Record<string, EntityDefinition<AnyFields>>,
-  Record<string, BlockDefinition>
+  Record<string, BlockDefinition>,
+  Record<string, AnyAction>
 >;
 
 export function defineCatalog<
   const Entities extends Record<string, EntityDefinition<AnyFields>>,
   const Blocks extends Record<string, BlockDefinition> = Record<never, BlockDefinition>,
->(catalog: Catalog<Entities, Blocks>): Catalog<Entities, Blocks> {
+  const Actions extends Record<string, AnyAction> = Record<never, AnyAction>,
+>(catalog: Catalog<Entities, Blocks, Actions>): Catalog<Entities, Blocks, Actions> {
   return catalog;
 }
 
 type EntityName<C extends AnyCatalog> = Extract<keyof C['entities'], string>;
 type BlockName<C extends AnyCatalog> = Extract<keyof NonNullable<C['blocks']>, string>;
+type Actions<C extends AnyCatalog> = NonNullable<C['actions']>;
+/** The actions registered for entity `E`. */
+type ActionOf<C extends AnyCatalog, E extends EntityName<C>> = {
+  [A in Extract<keyof Actions<C>, string>]: Actions<C>[A]['entity'] extends C['entities'][E]
+    ? A
+    : never;
+}[Extract<keyof Actions<C>, string>];
 type RowOf<C extends AnyCatalog, E extends EntityName<C>> = z.output<C['entities'][E]['fields']>;
 type FieldOf<C extends AnyCatalog, E extends EntityName<C>> = Extract<keyof RowOf<C, E>, string>;
 
@@ -85,6 +101,8 @@ export type DetailView<C extends AnyCatalog, E extends EntityName<C>> = {
   detail: E;
   fields: readonly FieldOf<C, E>[];
   related?: readonly RelatedList<C>[];
+  /** Buttons for the catalog's actions on this entity. */
+  actions?: readonly ActionOf<C, E>[];
 };
 
 type RelatedList<C extends AnyCatalog> = {

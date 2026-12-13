@@ -1,6 +1,8 @@
 export { defineApp, AppSpecError, type App, type Route } from './app';
 export {
+  defineAction,
   defineEntity,
+  type ActionDefinition,
   type AnyFields,
   type EntityDefinition,
   type EntitySource,
@@ -10,6 +12,7 @@ export {
   runPlan,
   type Condition,
   type Page,
+  type PlanPart,
   type QueryPlan,
   type SortKey,
   type Where,
@@ -18,6 +21,8 @@ export {
   defineCatalog,
   type AnyCatalog,
   type AppSpec,
+  type BlockDefinition,
+  type BlockView,
   type Binding,
   type Catalog,
   type DashboardView,

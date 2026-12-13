@@ -38,6 +38,7 @@ export const crm = defineApp(catalog, {
         related: [
           { entity: 'activity', by: 'dealId', columns: ['at', 'kind', 'summary'], sort: ['-at'] },
         ],
+        actions: ['markWon'],
       },
       form: { fields: ['name', 'companyId', 'stage', 'amount', 'ownerId', 'closeDate'] },
     },

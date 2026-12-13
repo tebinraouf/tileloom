@@ -120,7 +120,7 @@ this list. It takes in the app-level state list below (decision 180):
       (decisions 161, 175). The rest runs on the main thread; a worker is left for later
 - [x] Default list, detail and edit pages from an entity, each replaceable (decision 171)
 - [ ] State scopes (`app`, `page`, URL) and router adapters (decisions 114, 173)
-- [ ] Actions with entity invalidation and optimistic updates (decision 174)
+- [x] Actions with entity invalidation and optimistic updates (decision 174)
 - [x] Typed React blocks and pages as the escape hatch (decision 178)
 - [x] Editable pages saved through the storage adapter (decisions 112, 172)
 - [ ] `examples/crm` on TanStack Start with over a million seeded rows and two roles (decision 179)

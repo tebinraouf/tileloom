@@ -6,7 +6,7 @@ import type { FieldInfo } from '../fields';
 import type { SortKey, Where } from '../plan';
 import { pathTo, resolveWhere } from '../routes';
 import type { BlockView, DetailView, FormView, ListView } from '../spec';
-import { useChangeRecord, useRecord, useRecords } from './data';
+import { useChangeRecord, useRecord, useRecords, useRunAction } from './data';
 import { useApp } from './provider';
 import {
   buttonClass,
@@ -266,6 +266,9 @@ export function DetailPage({ view, params }: PageProps & { view: DetailView<neve
         <h1 className="tl:mr-auto tl:text-xl tl:font-semibold">
           {String(record[entity.title] ?? record.id)}
         </h1>
+        {view.actions?.map((name) => (
+          <ActionButton key={name} name={name} record={record} />
+        ))}
         {canEdit && (
           <Link to={pathTo(edit.path, { id: record.id })} className={buttonClass}>
             Edit
@@ -299,6 +302,30 @@ export function DetailPage({ view, params }: PageProps & { view: DetailView<neve
         );
       })}
     </article>
+  );
+}
+
+function ActionButton({ name, record }: { name: string; record: Row }) {
+  const { app, context } = useApp();
+  const action = app.catalog.actions![name]!;
+  const run = useRunAction(name);
+  if (action.allows && !action.allows(record, context)) return null;
+  return (
+    <span className="tl:flex tl:items-center tl:gap-2">
+      {run.error && (
+        <span role="alert" className="tl:text-sm tl:text-destructive">
+          {errorText(run.error)}
+        </span>
+      )}
+      <button
+        type="button"
+        className={buttonClass}
+        disabled={run.isPending}
+        onClick={() => run.mutate(record)}
+      >
+        {action.label}
+      </button>
+    </span>
   );
 }
 

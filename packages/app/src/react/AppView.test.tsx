@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod';
 import { defineApp, type App } from '../app';
-import { defineEntity, type EntitySource } from '../entity';
+import { defineAction, defineEntity, type EntitySource } from '../entity';
 import { runPlan } from '../plan';
 import { defineCatalog } from '../spec';
 import { AppView, useBrowserRouter } from './AppView';
@@ -41,6 +41,8 @@ function memorySource<Row extends { id: string }>(rows: Row[]): EntitySource<Row
   };
 }
 
+let failAction = false;
+
 function setup({ dealSource }: { dealSource?: Partial<EntitySource<Deal>> } = {}) {
   const users: User[] = [
     { id: 'u1', name: 'Ada' },
@@ -54,6 +56,36 @@ function setup({ dealSource }: { dealSource?: Partial<EntitySource<Deal>> } = {}
     amount: i * 100,
     closeDate: '2026-03-01',
   }));
+  const deal = defineEntity({
+    name: 'Deal',
+    plural: 'Deals',
+    fields: z.object({
+      id: z.string(),
+      name: z.string().min(1),
+      ownerId: z.string().meta({ ref: 'user' }),
+      stage: z.enum(['Open', 'Won']),
+      amount: z.number().meta({ format: 'currency' }),
+      closeDate: z.iso.date(),
+      hot: z.boolean().optional(),
+    }),
+    title: 'name',
+    search: ['name'],
+    source: { ...memorySource(deals), ...dealSource },
+  });
+  const markWon = defineAction(deal, {
+    label: 'Mark as won',
+    description: 'Closes a deal as won.',
+    changes: [],
+    optimistic: () => ({ stage: 'Won' }),
+    allows: (record) => record.stage !== 'Won',
+    run: async (record) => {
+      if (failAction) throw new Error('Could not close it.');
+      Object.assign(
+        deals.find((row) => row.id === record.id)!,
+        { stage: 'Won' },
+      );
+    },
+  });
   const catalog = defineCatalog({
     entities: {
       user: defineEntity({
@@ -63,24 +95,10 @@ function setup({ dealSource }: { dealSource?: Partial<EntitySource<Deal>> } = {}
         title: 'name',
         source: memorySource(users),
       }),
-      deal: defineEntity({
-        name: 'Deal',
-        plural: 'Deals',
-        fields: z.object({
-          id: z.string(),
-          name: z.string().min(1),
-          ownerId: z.string().meta({ ref: 'user' }),
-          stage: z.enum(['Open', 'Won']),
-          amount: z.number().meta({ format: 'currency' }),
-          closeDate: z.iso.date(),
-          hot: z.boolean().optional(),
-        }),
-        title: 'name',
-        search: ['name'],
-        source: { ...memorySource(deals), ...dealSource },
-      }),
+      deal,
     },
     blocks: { hello: { description: 'Says hello.', props: z.object({ to: z.string() }) } },
+    actions: { markWon },
   });
   const app = defineApp(catalog, {
     title: 'Test CRM',
@@ -106,7 +124,10 @@ function setup({ dealSource }: { dealSource?: Partial<EntitySource<Deal>> } = {}
           search: true,
           pageSize: 10,
         },
-        detail: { fields: ['name', 'ownerId', 'amount', 'closeDate', 'hot'] },
+        detail: {
+          fields: ['name', 'ownerId', 'stage', 'amount', 'closeDate', 'hot'],
+          actions: ['markWon'],
+        },
         form: { fields: ['name', 'ownerId', 'stage', 'amount', 'closeDate', 'hot'] },
       },
       users: {
@@ -324,6 +345,23 @@ describe('AppView', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Conflict');
     expect(deals[1]!.name).toBe('Deal 01');
+  });
+
+  it('runs an action, showing its change at once and rolling it back if it fails', async () => {
+    const { app, deals } = setup();
+    failAction = true;
+    render(<MemoryApp app={app} start={{ path: '/deals/d1' }} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Mark as won' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not close it.');
+    expect(screen.getByText('Open')).toBeInTheDocument();
+
+    failAction = false;
+    await user.click(screen.getByRole('button', { name: 'Mark as won' }));
+    expect(await screen.findByText('Won')).toBeInTheDocument();
+    await waitFor(() => expect(deals[1]!.stage).toBe('Won'));
+    // `allows` hides the action once the deal is won.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark as won' })).toBeNull());
   });
 
   it('renders blocks, explains a missing dashboard setup, and answers unknown paths', async () => {

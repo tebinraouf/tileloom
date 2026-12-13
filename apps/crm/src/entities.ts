@@ -1,7 +1,13 @@
 // The CRM's records: what each one holds and where it lives. This is code, written once; the
 // app spec in app.ts only names it.
 import * as z from 'zod';
-import { defineCatalog, defineEntity, runPlan, type EntitySource } from '@tileloom/app';
+import {
+  defineAction,
+  defineCatalog,
+  defineEntity,
+  runPlan,
+  type EntitySource,
+} from '@tileloom/app';
 import { seed } from './seed';
 
 const data = seed();
@@ -96,6 +102,27 @@ export const activity = defineEntity({
   source: memorySource(data.activities, ['summary']),
 });
 
+export const markWon = defineAction(deal, {
+  label: 'Mark as won',
+  description: 'Closes an open deal as won today and logs it as an activity.',
+  changes: [activity],
+  optimistic: () => ({ stage: 'Won' }),
+  allows: (record) => record.stage !== 'Won' && record.stage !== 'Lost',
+  run: async (record, context) => {
+    const today = new Date().toISOString().slice(0, 10);
+    await deal.source.update!(record.id, { stage: 'Won', closeDate: today }, context);
+    data.activities.push({
+      id: `a${data.activities.length}`,
+      kind: 'Note',
+      summary: `Marked ${record.name} as won`,
+      dealId: record.id,
+      ownerId: record.ownerId,
+      at: new Date().toISOString(),
+    });
+  },
+});
+
 export const catalog = defineCatalog({
   entities: { user, company, contact, deal, activity },
+  actions: { markWon },
 });

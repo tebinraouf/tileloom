@@ -51,3 +51,33 @@ export function defineEntity<Fields extends AnyFields>(
 ): EntityDefinition<Fields> {
   return definition;
 }
+
+/**
+ * Something a person can do to one record, shown on its detail page (decision 174). tileloom
+ * refetches the record's entity and every entity in `changes` once it has run.
+ */
+export interface ActionDefinition<Fields extends AnyFields = AnyFields> {
+  /** The button's text: `'Mark as won'`. */
+  label: string;
+  /** For the catalog and the generated prompt (decision 176). */
+  description: string;
+  entity: EntityDefinition<Fields>;
+  /** Other entities the action changes, such as the activity it logs. */
+  changes?: readonly EntityDefinition<AnyFields>[];
+  /** The change to show before the source answers. It's rolled back if `run` fails. */
+  optimistic?(record: z.output<Fields>): Partial<z.output<Fields>>;
+  /** Whether to offer the action for this record. `run` must still check. */
+  allows?(record: z.output<Fields>, context: HostContext): boolean;
+  run(record: z.output<Fields>, context: HostContext): Promise<unknown>;
+}
+
+/**
+ * Declares an action on an entity. The entity comes first so the record's type is known while
+ * the rest is checked: `optimistic: () => ({ stage: 'Won' })` keeps `'Won'` as a stage.
+ */
+export function defineAction<Fields extends AnyFields>(
+  entity: EntityDefinition<Fields>,
+  action: NoInfer<Omit<ActionDefinition<Fields>, 'entity'>>,
+): ActionDefinition<Fields> {
+  return { ...action, entity };
+}

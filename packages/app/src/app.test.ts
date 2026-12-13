@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as z from 'zod';
 import { AppSpecError, defineApp } from './app';
-import { defineEntity } from './entity';
+import { defineAction, defineEntity } from './entity';
 import { runPlan } from './plan';
 import { defineCatalog } from './spec';
 
@@ -161,5 +161,53 @@ describe('defineApp', () => {
       'nav: no page or resource named "ghost".',
     ]);
     expect(error?.message).toContain('14 problem(s)');
+  });
+
+  it('checks actions by entity, in types and at runtime', () => {
+    const user = catalog.entities.user;
+    const rename = defineAction(user, {
+      label: 'Rename',
+      description: 'Renames a user.',
+      run: async () => {},
+    });
+    const stray = defineAction(defineEntity({ ...user, name: 'Other' }), {
+      label: 'Stray',
+      description: 'On an entity outside the catalog.',
+      run: async () => {},
+    });
+    const withActions = defineCatalog({ ...catalog, actions: { rename, stray } });
+    const resource = (actions: string[]) => ({
+      deals: { entity: 'deal', list: { columns: [] }, detail: { fields: [], actions } },
+    });
+    expect(() =>
+      defineApp(withActions, {
+        title: 'x',
+        resources: {
+          deals: {
+            entity: 'deal',
+            list: { columns: [] },
+            // @ts-expect-error "rename" is an action on users, not deals
+            detail: { fields: [], actions: ['rename'] },
+          },
+        },
+        nav: [],
+      }),
+    ).toThrow(AppSpecError);
+    let error: AppSpecError | undefined;
+    try {
+      defineApp(
+        withActions,
+        JSON.parse(
+          JSON.stringify({ title: 'x', resources: resource(['rename', 'nope']), nav: [] }),
+        ),
+      );
+    } catch (caught) {
+      error = caught as AppSpecError;
+    }
+    expect(error?.problems).toEqual([
+      "actions.stray: names an entity that isn't in the catalog.",
+      'resources.deals.detail.actions: "rename" isn\'t an action on "deal".',
+      'resources.deals.detail.actions: no action named "nope".',
+    ]);
   });
 });

@@ -95,6 +95,13 @@ export function defineApp<
     } else if ('detail' in view) {
       if (!checkEntity(where, view.detail)) return;
       checkFields(`${where}.fields`, view.detail, view.fields);
+      for (const name of view.actions ?? []) {
+        const action = catalog.actions?.[name];
+        if (!action) problems.push(`${where}.actions: no action named "${name}".`);
+        else if (action.entity !== entities[view.detail]) {
+          problems.push(`${where}.actions: "${name}" isn't an action on "${view.detail}".`);
+        }
+      }
       view.related?.forEach((related, index) => {
         const at = `${where}.related[${index}]`;
         if (!checkEntity(at, related.entity)) return;
@@ -110,6 +117,15 @@ export function defineApp<
       const ref = fieldInfo(entity.fields, field).ref;
       if (ref && !(ref in entities)) {
         problems.push(`entities.${name}.${field}: refers to "${ref}", which isn't an entity.`);
+      }
+    }
+  }
+  const entityName = (entity: unknown) =>
+    Object.keys(entities).find((name) => entities[name] === entity);
+  for (const [name, action] of Object.entries(catalog.actions ?? {})) {
+    for (const entity of [action.entity, ...(action.changes ?? [])]) {
+      if (!entityName(entity)) {
+        problems.push(`actions.${name}: names an entity that isn't in the catalog.`);
       }
     }
   }
