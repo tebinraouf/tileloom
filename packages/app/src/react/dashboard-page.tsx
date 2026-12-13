@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dashboard, type DashboardJson } from '@tileloom/react';
+import { Dashboard, createDashboard, type DashboardJson } from '@tileloom/react';
+import { useEffect, useState } from 'react';
 import { Notice, errorText } from './pages';
 import { useApp } from './provider';
 
@@ -23,36 +24,73 @@ export default function DashboardPage({
 }) {
   const { dashboards, context } = useApp();
   const client = useQueryClient();
+  const [dirty, setDirty] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const queryKey = ['tileloom-app', '$dashboard', name];
   const { data, error } = useQuery({
     queryKey,
-    queryFn: () => dashboards!.load(name, context),
+    queryFn: async ({ signal }): Promise<{ dashboard: DashboardJson; revision?: string }> => {
+      if (!dashboards!.storage) return { dashboard: await dashboards!.load(name, context) };
+      const stored = await dashboards!.storage.load(name, { signal });
+      // Dashboard checks and upgrades what was saved, with a notice if it can't be read.
+      return stored
+        ? { ...stored, dashboard: stored.dashboard as DashboardJson }
+        : { dashboard: createDashboard(title) };
+    },
     enabled: !!dashboards,
   });
+
+  // Unsaved edits: warn before the tab closes or reloads (decision 115).
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
   if (!dashboards) {
     return <Notice role="alert">This page is a dashboard; pass dashboards to AppProvider.</Notice>;
   }
   if (error) return <Notice role="alert">{errorText(error)}</Notice>;
   if (!data) return <Notice>Loading…</Notice>;
-  const save = dashboards.save;
+  const { storage, save } = dashboards;
+  const store = async (next: DashboardJson) => {
+    let revision = data.revision;
+    if (storage) {
+      try {
+        ({ revision } = await storage.save(name, next, { revision: data.revision }));
+      } catch (failure) {
+        // By name: each entry point is bundled apart, so the class may be a different copy.
+        if ((failure as Error | undefined)?.name === 'DashboardConflictError') setConflict(true);
+        // Rejecting keeps the editor open with the changes.
+        throw failure;
+      }
+    } else {
+      await save!(name, next, context);
+    }
+    setConflict(false);
+    client.setQueryData(queryKey, { dashboard: next, revision });
+  };
+  const canSave = !!storage || !!save;
   return (
     <section className="tl:flex tl:flex-col tl:gap-4">
       <h1 className="tl:text-xl tl:font-semibold">{title}</h1>
+      {conflict && (
+        <Notice role="alert">
+          This dashboard was changed somewhere else since you opened it. Your edits are still here:
+          copy what you need, then reload to see the latest.
+        </Notice>
+      )}
       <Dashboard
-        dashboard={data}
+        dashboard={data.dashboard}
         widgetTypes={dashboards.widgetTypes}
         dataSources={dashboards.dataSources}
         actions={dashboards.actions}
         context={{ ...context, ...state }}
-        canEdit={!!editable && !!save}
-        onSave={
-          save
-            ? async (next: DashboardJson) => {
-                await save(name, next, context);
-                client.setQueryData(queryKey, next);
-              }
-            : undefined
-        }
+        canEdit={!!editable && canSave}
+        onSave={canSave ? store : undefined}
+        onChange={() => setDirty(true)}
+        onModeChange={(mode) => mode === 'view' && setDirty(false)}
       />
     </section>
   );

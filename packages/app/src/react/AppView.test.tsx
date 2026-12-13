@@ -9,7 +9,8 @@ import { defineAction, defineEntity, type EntitySource } from '../entity';
 import { runPlan } from '../plan';
 import { defineCatalog } from '../spec';
 import { AppView, useBrowserRouter } from './AppView';
-import { createDashboard } from '@tileloom/react';
+import { addWidget, createDashboard } from '@tileloom/react';
+import { localStorageAdapter } from '../storage';
 import type { AppDashboards } from './extensions';
 import { AppProvider, type AppRouter, type Location } from './provider';
 
@@ -401,6 +402,59 @@ describe('AppView', () => {
         userId: 'u1',
       }),
     );
+  });
+
+  it('keeps a dashboard page in a storage adapter, guards unsaved edits and reports conflicts', async () => {
+    localStorage.clear();
+    const { app } = setup();
+    const storage = localStorageAdapter();
+    const stored = addWidget(createDashboard('Board'), {
+      type: 'note',
+      title: 'Notes',
+      queries: [],
+    });
+    await storage.save('board', stored, {});
+    render(
+      <MemoryApp
+        app={app}
+        start={{ path: '/' }}
+        dashboards={{ widgetTypes: [], dataSources: [], storage }}
+      />,
+    );
+    const user = userEvent.setup();
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Notes' }));
+    expect(unload()).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(async () =>
+      expect(((await storage.load('board', {}))!.dashboard as { widgets: [] }).widgets).toEqual([]),
+    );
+    await waitFor(() => expect(unload()).toBe(false));
+
+    // Someone else saves; this page's next save is refused and its edits stay.
+    await storage.save('board', stored, {});
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/changed somewhere else/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it('starts an empty dashboard when storage has none saved', async () => {
+    localStorage.clear();
+    const { app } = setup();
+    render(
+      <MemoryApp
+        app={app}
+        start={{ path: '/' }}
+        dashboards={{ widgetTypes: [], dataSources: [], storage: localStorageAdapter() }}
+      />,
+    );
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
   it('shows why a dashboard did not load', async () => {

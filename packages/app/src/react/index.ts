@@ -7,6 +7,7 @@ export {
   useRunAction,
   type RecordChange,
 } from './data';
+export { useDashboards } from './dashboards';
 export type { AppBlocks, AppDashboards, BlockContext } from './extensions';
 export {
   AppProvider,

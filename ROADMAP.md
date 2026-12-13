@@ -151,13 +151,15 @@ skips this list:
 
 - [x] One TanStack Store per dashboard with named actions, replacing the editor store and the
       filter store in `Dashboard.tsx` (decision 118)
-- [ ] `createTileloom` and its `Provider` (decision 111)
+- [x] `createTileloom` and its `Provider` (decision 111): folded into `defineApp` and
+      `AppProvider` (decision 180)
 - [ ] `useDashboard(selector)`, reading a dashboard's store from the provider (decision 117)
 - [x] The storage contract, revisions and `DashboardConflictError`, `localStorageAdapter` and
       `httpAdapter`: `@tileloom/app/storage` (decisions 112, 113)
-- [ ] `<tl.Dashboard id>` loading through the adapter, the `beforeunload` guard and
-      `initialDashboard` (decisions 112, 115, 119)
-- [ ] `useDashboards()` (decision 116)
+- [x] Dashboard pages loading and saving through the adapter, with the conflict notice and the
+      `beforeunload` guard (decisions 112, 113, 115)
+- [ ] `initialDashboard` for server rendering (decision 119)
+- [x] `useDashboards()` (decision 116)
 - [ ] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
       (decision 114)
 - [ ] Rewrite the examples on the new API, keeping a before-and-after in the docs (decision 122)

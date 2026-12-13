@@ -191,3 +191,11 @@ throwing `DashboardConflictError`.
   is a conflict. `init` adds headers or credentials to every request.
 
 Saved JSON is parsed as data and goes through `loadDashboard` before it is shown; it is never run.
+
+Pass an adapter as `dashboards.storage` on `AppProvider`, instead of `load` and `save`. A
+dashboard page then loads and saves under its name, starts empty when nothing is saved, warns
+before the tab closes while it has unsaved edits, and on a conflict keeps the edits and says the
+dashboard changed elsewhere.
+
+`useDashboards()` lists the saved dashboards and returns `create`, `rename` and `remove`,
+refreshing the list after each. tileloom ships no list UI; build one from these.
