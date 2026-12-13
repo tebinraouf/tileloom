@@ -57,9 +57,13 @@ const DETAILS: Record<
   nextjs: {
     versions: `Next.js ${nextPackage.dependencies.next} (App Router), React ${nextPackage.dependencies.react}`,
     node: node(nextPackage.engines.node),
-    address: <C>http://127.0.0.1:3000</C>,
+    address: (
+      <>
+        the address the terminal prints (normally <C>http://127.0.0.1:3000</C>)
+      </>
+    ),
     loads: 'A server component',
-    reads: 'Route handlers',
+    reads: 'The server component on the first load, then route handlers',
     saves: 'A server action',
     note: (
       <>
@@ -72,15 +76,23 @@ const DETAILS: Record<
   'tanstack-start': {
     versions: `TanStack Start ${startPackage.dependencies['@tanstack/react-start']}, Vite ${startPackage.devDependencies.vite}, React ${startPackage.dependencies.react}`,
     node: node(startPackage.engines.node),
-    address: <C>http://127.0.0.1:3000</C>,
+    address: (
+      <>
+        the address the terminal prints (normally <C>http://127.0.0.1:3000</C>)
+      </>
+    ),
     loads: 'A route loader that calls a server function',
-    reads: 'Server routes',
+    reads: 'The route loader on the first load, then server routes',
     saves: 'A server function',
   },
   'react-router': {
     versions: `React Router ${routerPackage.dependencies['react-router']} (framework mode), Vite ${routerPackage.devDependencies.vite}, React ${routerPackage.dependencies.react}`,
     node: node(routerPackage.engines.node),
-    address: <C>http://127.0.0.1:3000</C>,
+    address: (
+      <>
+        the address the terminal prints (normally <C>http://127.0.0.1:3000</C>)
+      </>
+    ),
     loads: 'A route loader',
     reads: 'Resource routes',
     saves: 'The route’s action',
@@ -152,10 +164,11 @@ export default function FrameworksPage() {
         repository, installs the tileloom packages built from that commit in place of the published
         ones, and runs <C>npm run build</C> and <C>npm start</C> on Node.js 26. Then it drives the
         built app in Chromium: the tiles load, a filter changes them, a sale is logged, the
-        dashboard is renamed and saved, and a viewer is refused. The development server you start
-        with <C>npm run dev</C> isn’t part of that test. A framework is added to the table once its
-        example passes. The versions in the table are read from the examples’ <C>package.json</C>{' '}
-        files when this site is built.
+        dashboard is renamed and saved, and a viewer is refused. For Next.js and TanStack Start it
+        also loads the page with JavaScript turned off and checks that the numbers are already in
+        the HTML. The development server you start with <C>npm run dev</C> isn’t part of that test.
+        A framework is added to the table once its example passes. The versions in the table are
+        read from the examples’ <C>package.json</C> files when this site is built.
       </P>
 
       <H2 id="the-dashboard">The dashboard they all run</H2>
@@ -198,9 +211,10 @@ export default function FrameworksPage() {
         Each command block copies one example into a new <C>my-dashboard</C> folder, installs it
         from npm and starts it. Nothing else is needed: there is no database and no sign-in to set
         up. The Next.js, TanStack Start and React Router examples all use port 3000, so stop one
-        before you start another. To try a second example, run its block from outside the first{' '}
-        <C>my-dashboard</C> folder and change <C>my-dashboard</C> to another name in the first two
-        lines.
+        before you start another, or start the second one on another port with{' '}
+        <C>npm run dev -- --port 3001</C>. To try a second example, run its block from outside the
+        first <C>my-dashboard</C> folder and change <C>my-dashboard</C> to another name in the first
+        two lines.
       </P>
       {FRAMEWORKS.map((framework) => {
         const details = DETAILS[framework.id];
@@ -244,6 +258,12 @@ export default function FrameworksPage() {
         <C>set DEMO_USER=viewer</C> in Command Prompt, then <C>npm run dev</C>. The variable stays
         set until you close that terminal.
       </P>
+      <P>
+        In the Next.js and TanStack Start examples, also open the page’s source (View Source).
+        Revenue and Top products are already in the HTML, and the browser’s Network tab shows no
+        request to <C>/api/stores/</C> on the first load. In the Vite and React Router examples the
+        tiles show Loading first and fetch their data from the browser.
+      </P>
 
       <H2 id="what-differs">What differs between them</H2>
       <P>
@@ -273,7 +293,8 @@ export default function FrameworksPage() {
       <ul className={LIST}>
         <li>
           Data sources, actions and <C>onSave</C> are functions you write, and they run in the
-          browser. tileloom never makes a request itself, so which server they call is up to you.
+          browser (apart from the server data sources described below). tileloom never makes a
+          request itself, so which server they call is up to you.
         </li>
         <li>
           The server checks a dashboard with <C>loadDashboard</C> before it saves it and again when
@@ -283,11 +304,31 @@ export default function FrameworksPage() {
           The signed-in user decides the <C>context</C>, whether Edit is offered, and which actions
           are registered. The server checks each of those again on every request.
         </li>
-        <li>
-          With Next.js, TanStack Start and React Router the page is rendered on the server first:
-          you get the tile frames showing Loading, and the data is fetched in the browser.
-        </li>
       </ul>
+      <H2 id="first-load">Data in the first response</H2>
+      <P>
+        Vite renders in the browser only. The other three render the page on the server first. With
+        React Router the tiles show Loading in that first HTML and fetch their data in the browser.
+      </P>
+      <P>
+        Next.js and TanStack Start also fetch the tiles’ data on the server, so Revenue and Top
+        products arrive in the first HTML with their numbers, and so does the table of numbers
+        behind Items sold per day, which only screen readers see. The chart itself is drawn, and the
+        form tile stops showing Loading, when the page’s scripts run. Each has a second set of data
+        sources in <C>server/data-sources.ts</C> (the{' '}
+        <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>Next.js copy</A> and the{' '}
+        <A href={`${REPO}/blob/main/examples/tanstack-start/server/data-sources.ts`}>
+          TanStack Start copy
+        </A>
+        , the same file), with the same ids as the browser’s, that call the server’s own functions
+        instead of making a request. <C>dashboardQueries</C> from <C>@tileloom/core/queries</C>{' '}
+        lists the queries the dashboard will make, the server runs them, and the results go to the
+        browser with the page. A query that fails on the server is left out, and that tile loads in
+        the browser instead. After the first load, the tiles fetch in the browser, as in the other
+        two examples. The root{' '}
+        <A href={`${REPO}#fetching-data-on-the-server`}>README’s “Fetching data on the server”</A>{' '}
+        shows the same steps for any framework.
+      </P>
 
       <H2 id="other-frameworks">If your framework isn’t listed</H2>
       <P>
