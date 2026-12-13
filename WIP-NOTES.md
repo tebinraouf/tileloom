@@ -133,3 +133,5 @@ numeric mirroring. Any new prop or token.
 Non-blocking: no regression test for the widgets table `tl:text-start` header; the left-out
 "unlayered host element rules" follow-up is not on the ROADMAP (added in the main commit); docs
 pages still say the starter centres all text (docs agent).
+
+DONE: merged to main as c4d484d. Branch deletion is refused from the cloud session; delete this branch.
