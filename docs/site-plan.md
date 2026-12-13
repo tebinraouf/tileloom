@@ -191,7 +191,8 @@ filter bar and the editing dialogs. It says this needs 0.11.0, which wasn't on n
 written: once 0.11.0 is released, drop the paragraph about 0.10.0. Update its last list when
 Edit filters' dropdowns, Choices box or default dates start using the map (ROADMAP).
 "One component for several field types" (a sixth demo, `Step6.tsx` and `box-input.tsx`) covers
-`InputProps.kind`, also 0.11.0: once it is released, drop its paragraph about 0.10.0 too.
+`InputProps.kind`, also 0.11.0: once it is released, drop its paragraph about 0.10.0 too, and
+the paragraph in "Run it in your own project" that names the two 0.11.0 sections.
 
 ### Reference
 

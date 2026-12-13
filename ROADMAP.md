@@ -321,6 +321,11 @@ skips this list:
       clamp what they hold (`min-width: 0` on the grid items). Found by a docs reviewer following
       the filter bar section of the Forms and actions page; the docs' stepper now sets
       `width: 0` to avoid it.
+- [ ] Check a text field's length as the viewer leaves it, in plain words. A form field from
+      `z.string().max(30)` says nothing on blur, unlike a number's `.max(20)` ("Must be at most
+      20"); on submit it shows Zod's own "Too big: expected string to have <=30 characters".
+      `.min()` on a string is the same. Found by a docs reviewer following the Forms and actions
+      page; the docs' Note field no longer sets a length.
 
 - [ ] Make the default focus ring easier to see on a light page. With no theme tokens set, the
       ring on the Edit button, a tile's move handle and the filter inputs is the text colour at

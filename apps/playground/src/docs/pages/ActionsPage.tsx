@@ -137,6 +137,13 @@ export default function ActionsPage() {
         whether to install and start now, answer No. If you already have a React 18.2 or 19 app, run
         only the last line, inside it. The examples use Zod 4.
       </P>
+      <P>
+        Everything on this page runs with 0.10.0, the version on npm today, except two sections that
+        need 0.11.0, which isn’t released yet:{' '}
+        <A href="#own-inputs-in-filters">Draw the filter bar with your inputs</A> and{' '}
+        <A href="#one-component">One component for several field types</A>. Each says what happens
+        with 0.10.0.
+      </P>
       <Code code={INSTALL} label="terminal" />
       <Steps>
         <li>

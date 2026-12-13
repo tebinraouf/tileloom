@@ -23,7 +23,7 @@ const createOrder = defineAction({
     quantity: z.number().int().min(1).max(20).default(1).meta({ title: 'Quantity' }),
     deliverOn: z.iso.date().meta({ title: 'Deliver on' }),
     // 1. A text field, so the form has one of each kind for BoxInput.
-    note: z.string().max(30).default('').meta({ title: 'Note' }),
+    note: z.string().default('').meta({ title: 'Note' }),
   }),
   invalidates: ['order-count', 'order-list'],
   async run({ product, quantity, deliverOn, note }) {

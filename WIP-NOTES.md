@@ -3,6 +3,7 @@
 Started 2026-12-13 18:40 UTC. Page: `apps/playground/src/docs/pages/ActionsPage.tsx`.
 
 Why: two package commits landed after the page was last updated.
+
 - 2ffce8c `InputProps.kind` (0.11.0, unreleased): new H2 "One component for several field types"
   (`one-component`), after the filter bar section. Sixth demo `Step6.tsx` (Step5 + Note text
   field, `BoxInput` under `text` and `number`, taller form tile) and `box-input.tsx`.
@@ -13,5 +14,10 @@ Why: two package commits landed after the page was last updated.
 Done: draft, typecheck, prettier, walked demo 6 in Playwright (message, click, row, Edit filters).
 Scratch project (Vite react-ts + pnpm pack tarballs, Step6 files): tsc -b, build, demo steps all pass.
 site-plan.md updated (notes + Done entry).
-Round 1 reviewer started 2026-12-13.
-Todo: reviewer rounds, squash.
+Round 1 (completed the page; scratch build passed at every App.tsx; XSS escaped). Fixed:
+Note's `.max(30)` wasn't checked on blur and showed Zod's raw text (dropped from the example,
+ROADMAP item added); "Run it" now says which two sections need 0.11.0. Left: version labels
+(packages are 0.10.0 until the release); table cut off at 360px (scrolls inside the tile, as in
+every demo).
+Round 2 started.
+Todo: rounds 2-3, squash.
