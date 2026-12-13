@@ -12,7 +12,7 @@ Done:
   `examples/actions/select.tsx`, walkthrough, table of filter type -> key, notes.
 - Removed the stale sentence.
 
-Todo: reviewer round 2, site-plan.md note, squash.
+Todo: reviewer round 3, site-plan.md note, squash.
 
 Scratch project (Vite + pnpm pack tarballs): built and ran as the page says.
 
@@ -22,3 +22,10 @@ select.tsx comment said clearing a filter shows every region (tiles wait instead
 0.10.0 sentence names Edit filters and settings dialogs (wizard already used the map); step 2
 says new orders go to North; step 1 mentions the disabled "Choose…" line. Not ours: possible
 scripted-focus "Required" on a filled Product (low confidence, also in demo 1).
+
+Round 2 (completed; all table/bullet claims checked, XSS tried, 0.10.0 claim checked). Fixed:
+Stepper overflowed the Edit filters card at 360px (`minWidth: 0` on the row, `width: 0` on the
+input; ROADMAP item for the dialog); PillSelect sets `colorScheme: 'light dark'` for the
+option popup; link to Filters and variables; App.tsx note mentions new imports; date range
+never uses `text`; "waits while focus is in the bar"; note that the demo runs the new code. Not
+ours: lost click on Create order after a field message (already in ROADMAP).

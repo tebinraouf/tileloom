@@ -551,12 +551,14 @@ export default function ActionsPage() {
       <P>
         The same map draws the filter bar. This demo adds a Region filter to the last one and a{' '}
         <C>select</C> component to the map. That one entry draws both the filter and the form’s
-        Product field.
+        Product field. If you haven’t used filters yet,{' '}
+        <A href={`${BASE}docs/variables`}>Filters and variables</A> explains them.
       </P>
       <P>
         This needs <C>@tileloom/react</C> 0.11.0 or later, which isn’t on npm yet. With 0.10.0, the
         version on npm today, the code below runs as it is, but the filter bar and the Edit filters
-        and dashboard settings dialogs keep tileloom’s inputs.
+        and dashboard settings dialogs keep tileloom’s inputs. The demo on this page already runs
+        the new code.
       </P>
       <Demo label="Live demo: a filter bar drawn with your own select">
         <Step5 />
@@ -583,7 +585,8 @@ export default function ActionsPage() {
       <Code code={selectSource} label="src/select.tsx" />
       <P>
         And replace <C>App.tsx</C> again. The changes are marked 1 to 3: the map’s new entry, the
-        filter and the two tiles that read it.
+        filter and the two tiles that read it. It also imports <C>bindVariable</C> and{' '}
+        <C>PillSelect</C>, and drops the last version’s numbered comments.
       </P>
       <Code code={step5Source} label="src/App.tsx" />
       <P>What the filter bar uses from the map:</P>
@@ -611,7 +614,8 @@ export default function ActionsPage() {
               <C>date</C>, once for each end
             </>,
             <>
-              dates as <C>YYYY-MM-DD</C> strings, <C>''</C> for none
+              dates as <C>YYYY-MM-DD</C> strings, <C>''</C> for none. Without a <C>date</C>{' '}
+              component it keeps tileloom’s date inputs, never your <C>text</C> one
             </>,
           ],
         ]}
@@ -619,7 +623,8 @@ export default function ActionsPage() {
       <ul className={LIST}>
         <li>
           The bar first renders with tileloom’s inputs, also on the server, and switches to yours
-          once the page has loaded. It never switches while someone is typing in the bar.
+          once the page has loaded. It waits while focus is anywhere in the bar, so it never
+          switches while someone types.
         </li>
         <li>
           A dropdown filter keeps tileloom’s dropdown when two of its options show the same text, or
