@@ -46,7 +46,7 @@ async function run(role, steps) {
   const browser = await chromium.launch(
     process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
   );
-  const page = await browser.newPage();
+  const page = await (await browser.newContext()).newPage();
   const problems = [];
   page.on('console', (message) => {
     if (['error', 'warning'].includes(message.type())) problems.push(message.text());
@@ -117,6 +117,25 @@ await run('manager', async (page, step) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
   step('pipeline dashboard shows every owner and saves');
+
+  // A second tab saves a change first; this tab's save is refused and keeps its edits.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByRole('button', { name: 'Edit', exact: true }).click();
+  // A real change: the revision is a hash of the saved text, so saving the same text isn't one.
+  await other.getByRole('button', { name: 'Remove Won per month' }).click();
+  await other.getByRole('button', { name: 'Save', exact: true }).click();
+  await other.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+  await other.close();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('changed somewhere else').waitFor();
+  check(await page.getByRole('button', { name: 'Save', exact: true }).count(), 'the edits closed');
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+  step('a stale save says the dashboard changed elsewhere; after a reload it saves');
 
   await page.getByRole('link', { name: 'Contacts' }).click();
   await page.getByRole('combobox', { name: 'Owner' }).selectOption('u3');

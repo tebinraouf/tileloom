@@ -1,5 +1,6 @@
 // What the app's dashboard pages need: widgets, data sources and storage, all on the server.
 import type { AppDashboards } from '@tileloom/app/react';
+import { DashboardConflictError } from '@tileloom/app/storage';
 import { defineDataSource } from '@tileloom/core';
 import { kpi } from '@tileloom/widgets';
 import { bar } from '@tileloom/widgets/bar';
@@ -33,6 +34,13 @@ export const dashboards: AppDashboards = {
     source('pipeline-by-stage', 'Pipeline by stage', 'series'),
     source('won-per-month', 'Won per month', 'series'),
   ],
-  load: () => loadPipeline(),
-  save: (_name, dashboard) => savePipeline({ data: dashboard }),
+  // The storage contract over server functions: revisions and conflicts, as one page name.
+  storage: {
+    load: () => loadPipeline(),
+    save: async (_name, dashboard, { revision }) => {
+      const result = await savePipeline({ data: { dashboard, revision } });
+      if ('conflict' in result) throw new DashboardConflictError();
+      return result;
+    },
+  },
 };

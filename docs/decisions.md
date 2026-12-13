@@ -1744,3 +1744,22 @@ is named must import it.
      example's other direct dependencies (decision 102). The `@tileloom/*` range is
      `>=0.10.0 <1` in these two examples only; vite and react-router use nothing newer than
      0.9.0.
+
+## After the app layer
+
+Decided on 2026-12-13, once the app-layer list was done.
+
+188. `useDashboard(selector)` (decision 117) waits until someone embeds a lone `<Dashboard>` and
+     needs it. Its main use, guarding unsaved edits, is built into the app's dashboard pages, and
+     blocking in-app navigation belongs in `@tileloom/app`, which owns the router. Building it
+     now would move save, cancel and undo from the component into the store and add a provider
+     to the view-only first load, which has 0.12 kB of its budget left.
+189. `@tileloom/app` and `@tileloom/mcp` stay private for one more release cycle while the CRM
+     uses them, then go out together as 0.11.0 in a regular release, with the owner's go-ahead
+     to publish. After that the CRM moves to `examples/crm` and the four examples are rewritten
+     on the app API, with a before and after (decision 122).
+190. The CRM saves its pipeline through the storage contract over server functions. The
+     revision is a hash of the saved text, so saving the same text again isn't a conflict;
+     saves run one at a time in the server process, so the check and the write can't
+     interleave. The smoke test saves a change from a second tab and checks that the first
+     tab's save is refused with its edits kept.

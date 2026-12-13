@@ -1,5 +1,6 @@
 // The pipeline dashboard's server side: its numbers, computed over every deal, and where the
 // edited dashboard is saved.
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createServerFn } from '@tanstack/react-start';
@@ -59,28 +60,48 @@ export const pipelineData = createServerFn()
 const file = path.resolve(process.env.DASHBOARD_FILE || 'data/pipeline.json');
 const LIMIT = 256 * 1024;
 
-export const loadPipeline = createServerFn().handler(async (): Promise<Dashboard> => {
-  setResponseHeader('Cache-Control', 'private, no-store');
-  currentSession();
-  let text: string;
+/** The saved text and its revision, a hash of that text; none before the first save. */
+async function readSaved(): Promise<{ text: string; revision: string } | null> {
   try {
-    text = await readFile(file, 'utf8');
+    const text = await readFile(file, 'utf8');
+    return { text, revision: createHash('sha256').update(text).digest('base64url').slice(0, 16) };
   } catch {
-    return pipelineStarter;
+    return null;
   }
-  // JSON.parse only: a saved dashboard is data and is never run.
-  const result = text.length <= LIMIT ? loadDashboard(JSON.parse(text)) : null;
-  return result?.ok ? result.dashboard : pipelineStarter;
-});
+}
 
+export const loadPipeline = createServerFn().handler(
+  async (): Promise<{ dashboard: Dashboard; revision?: string }> => {
+    setResponseHeader('Cache-Control', 'private, no-store');
+    currentSession();
+    const saved = await readSaved();
+    if (!saved) return { dashboard: pipelineStarter };
+    // JSON.parse only: a saved dashboard is data and is never run.
+    const result = saved.text.length <= LIMIT ? loadDashboard(JSON.parse(saved.text)) : null;
+    return result?.ok
+      ? { dashboard: result.dashboard, revision: saved.revision }
+      : { dashboard: pipelineStarter, revision: saved.revision };
+  },
+);
+
+let saving: Promise<unknown> = Promise.resolve();
+
+/** Saves unless someone saved since `revision` was read: then it answers `conflict`. */
 export const savePipeline = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => input)
-  .handler(async ({ data }) => {
+  .validator(z.object({ dashboard: z.unknown(), revision: z.string().max(64).optional() }))
+  .handler(async ({ data }): Promise<{ conflict: true } | { revision: string }> => {
     requireManager();
-    const result = loadDashboard(data);
+    const result = loadDashboard(data.dashboard);
     if (!result.ok) throw new Error('That is not a dashboard tileloom can show.');
     const text = JSON.stringify(result.dashboard, null, 2);
     if (text.length > LIMIT) throw new Error('The dashboard is larger than 256 kB.');
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, text);
+    // One save at a time, so the revision check and the write can't interleave.
+    const write = saving.then(async () => {
+      if ((await readSaved())?.revision !== data.revision) return { conflict: true as const };
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, text);
+      return { revision: (await readSaved())!.revision };
+    });
+    saving = write.catch(() => {});
+    return write;
   });

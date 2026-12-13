@@ -153,7 +153,8 @@ skips this list:
       filter store in `Dashboard.tsx` (decision 118)
 - [x] `createTileloom` and its `Provider` (decision 111): folded into `defineApp` and
       `AppProvider` (decision 180)
-- [ ] `useDashboard(selector)`, reading a dashboard's store from the provider (decision 117)
+- [ ] `useDashboard(selector)`, reading a dashboard's store from the provider (decision 117).
+      Waits for a user who needs it (decision 188)
 - [x] The storage contract, revisions and `DashboardConflictError`, `localStorageAdapter` and
       `httpAdapter`: `@tileloom/app/storage` (decisions 112, 113)
 - [x] Dashboard pages loading and saving through the adapter, with the conflict notice and the
@@ -162,7 +163,8 @@ skips this list:
 - [x] `useDashboards()` (decision 116)
 - [x] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
       (decision 114): a dashboard view's option, through the app's router adapters
-- [ ] Rewrite the examples on the new API, keeping a before-and-after in the docs (decision 122)
+- [ ] Rewrite the examples on the new API, keeping a before-and-after in the docs (decision 122).
+      After `@tileloom/app` is published (decision 189)
 
 - [x] Every built `.js` and `.cjs` file in the three packages ended with two identical
       `//# sourceMappingURL` lines, written by tsup's `treeshake` step and by tsup itself (not
