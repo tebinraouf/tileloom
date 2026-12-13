@@ -88,6 +88,14 @@ const outOfStock = defineAction({
   },
 });
 
+const refusedSilently = defineAction({
+  ...createOrder,
+  async run(_, { signal }) {
+    await wait(500, signal);
+    throw new ActionError('');
+  },
+});
+
 let attempts = 0;
 const flaky = defineAction({
   ...createOrder,
@@ -207,6 +215,14 @@ export const Confirm = meta.story({
  */
 export const Rejected = meta.story({
   args: { actions: [outOfStock] },
+});
+
+/**
+ * `run` throws an `ActionError` with no message and no field messages. Viewers get the generic
+ * message so the click doesn't look lost, but no Try again: the button is the retry.
+ */
+export const RejectedWithoutMessage = meta.story({
+  args: { actions: [refusedSilently] },
 });
 
 /**

@@ -1893,3 +1893,60 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      typing for `InputComponents[format]`, stripping or renaming `kind` before a DOM spread,
      and any change to values, conversion, warnings, focus, the filter bar adapter or the
      built-in inputs.
+
+## Form tile loose ends
+
+Decided on 2026-12-13, from the review of the form tile (decisions 76, 77 and 79).
+
+193. Five small fixes to the form tile and the wizard. No prop, type, label key or export is
+     added, and the dashboard JSON doesn't change. Every message reuses an existing label, so
+     the initial load gains no copy.
+     A run that ends while the dashboard is being edited still shows nothing (decision 79). When
+     editing starts mid-run, the tile empties the live region so "Working…" isn't left there.
+     It does this when editing starts, not when the run ends, so it can't cut off something
+     said later. When the run ends, a success resets the form, because the write happened and
+     the old values would invite a duplicate record. A refusal or an error keeps the values,
+     so the viewer can submit again once editing ends.
+     An `ActionError` with no message and no field messages shows and announces
+     `labels.actionFailed`, the same text and placement as an unexpected error but without Try
+     again. A refusal is deliberate, so running the same input again without `confirm` is the
+     wrong offer. The submit button is the retry, and the copy already says so. An empty
+     message, `{}` and field messages that are all empty or not strings all count as nothing to
+     show.
+     Form-level messages are deduplicated in first-seen order, and so are the messages of one
+     field. A sentence is shown and said once, and `key={message}` stays unique. The list is
+     replaced as a whole and never reordered, so there are no index keys.
+     In the wizard, a saved `$ctx` binding to a key the picker doesn't offer (a dot path, a key
+     the host passes but left out of `contextSchema`, or a schema key that no longer fits) gets
+     one extra selected option, `labels.contextValue(name)`, and the usual muted sentence under
+     the picker. `name` is the key's title when `contextSchema` has it, or else the saved key.
+     The binding may well work at runtime, and if the key is missing the tile already says what
+     it waits for, so unlike decision 63 it isn't marked as an error. It is written back as
+     loaded, `default` included (decisions 16 and 62), and the extra option leaves the list once
+     the author picks something else. A data param that the author turns back into a value set
+     here gets its box and is checked on Next. A form input with nothing else to bind to has a
+     picker only while the kept binding is selected.
+     Once a field shows a client message, each change checks the field again through its blur
+     validator (`api.validate('blur')`), because TanStack Form's change event doesn't run
+     `onBlur` validators. A valid value clears the blur and submit errors at once, so the
+     message goes while the viewer types and the button no longer moves up under the pointer
+     between mousedown and click. After it clears, nothing new shows until the next blur or
+     submit, so emptying a required field mid-edit doesn't flash "Required". This matches the
+     server's field messages, which already clear on the first change. Reserving a line per
+     field would waste about 22px per field and still break when a message wraps.
+     `preventDefault` on the button's mousedown would stop the blur, so a host component that
+     commits on blur could submit a stale value.
+     One case is left: a value that is invalid but shows no message yet, then a click on the
+     button. Blur adds the message, the button moves down and that click is lost. The viewer
+     sees the same message submit would have shown, and the button keeps focus, so Enter or
+     Space submits. What's missing is focus moving to the field and the "Fix 1 field"
+     announcement. Fixing it needs blur to know where focus goes, which the input `onBlur`
+     contract (`() => void`) doesn't carry.
+     Measured with brotli, before and after: form tile chunk 3,651 B to 3,731 B of 4 kB, wizard
+     chunk 7,323 B to 7,374 B of 8 kB, initial load 13,140 B to 13,139 B of 13.25 kB (only new
+     chunk names, decision 168). The shared lazy chunks (1,200 B), host input (1,951 B), host
+     filter (2,214 B) and Edit filters (4,478 B) chunks didn't change. No budget changed.
+     Left out: showing or announcing the outcome of a run that ends while editing (it would
+     reverse decision 79), keeping the extra option after the author switches away, a new label,
+     Try again for an empty `ActionError`, trimming whitespace-only `ActionError` messages in
+     core, and the same duplicate-key fix for the wizard's schema issue list.

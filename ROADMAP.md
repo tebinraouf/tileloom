@@ -224,14 +224,14 @@ skips this list:
       narrow `value` and `onChange` without a cast (decision 160)
 - [ ] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
       `z.iso.date()` `type="date"` once the shared chunk has room (decision 160)
-- [ ] Form tile loose ends found in review: a run that finishes after edit mode starts leaves
+- [x] Form tile loose ends found in review: a run that finishes after edit mode starts leaves
       the form filled in and "Working…" in the live region; an `ActionError` with no message
       and no field messages shows nothing at all; two identical form-level messages share a
       React key; and in the wizard a saved `$ctx` binding to a key that is no longer bindable
       shows as "Viewers fill it in" but is written back on save (data params have the same gap);
       and after a failed validation, fixing the field and clicking the submit button with the
       mouse does nothing the first time, because the message disappears on blur and the button
-      moves up from under the pointer before the click lands
+      moves up from under the pointer before the click lands (decision 193)
 - [x] Set the dashboard title and refresh interval from edit mode
 - [ ] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
       starter's `#root { text-align: center }` centers tile titles, values and the wizard's
@@ -283,12 +283,14 @@ skips this list:
       (or Save or Cancel) with Enter finds focus back on the page's `<body>`, because the button
       they pressed is replaced, so a screen reader loses its place in the dashboard. Found while
       writing the Forms and actions docs page.
-- [ ] A form tile's submit button ignores a click while a field message is showing. Type 50 in
+- [x] A form tile's submit button ignores a click while a field message is showing. Type 50 in
       a number field limited to 20 and press Enter ("Must be at most 20" appears), correct it to
       2, then click the button: the field's blur removes the message, the button moves up 22px
       under the pointer, and the click never lands. The second click works. Reserve room for the
       message or keep the button still. Found by a docs reviewer following the Forms and actions
-      page.
+      page. The message now goes while typing, so the button is still by the time of the click.
+      Left: a click while an invalid value shows no message yet is still lost to the blur that
+      adds it (decision 193).
 - [ ] Make a table tile's sideways scroll reachable by keyboard. In a narrow tile (a 360px
       phone, say) the table widget's columns overflow and scroll sideways with touch or a mouse,
       but the scrolling box can't be focused, so a keyboard user can't reach the hidden columns.

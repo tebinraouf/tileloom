@@ -368,38 +368,41 @@ describe('the form tile', () => {
     ['no message', () => new ActionError('')],
     ['no message and no field messages', () => new ActionError('', {})],
     ['only empty field messages', () => new ActionError('', { product: '' })],
-  ])('shows the generic message, without Try again, for an ActionError with %s', async (_, make) => {
-    const { user, live } = setup(
-      orderAction(async () => {
-        throw make();
-      }),
-    );
-    const group = await form();
-    const product = within(group).getByRole('textbox', { name: 'Product' });
-    await user.type(product, 'Tea');
-    const button = within(group).getByRole('button', { name: 'Create order' });
-    await user.click(button);
+  ])(
+    'shows the generic message, without Try again, for an ActionError with %s',
+    async (_, make) => {
+      const { user, live } = setup(
+        orderAction(async () => {
+          throw make();
+        }),
+      );
+      const group = await form();
+      const product = within(group).getByRole('textbox', { name: 'Product' });
+      await user.type(product, 'Tea');
+      const button = within(group).getByRole('button', { name: 'Create order' });
+      await user.click(button);
 
-    const message = "Couldn't finish this. What you entered is still here, so you can try again.";
-    expect(await within(group).findByText(message)).toBeInTheDocument();
-    expect(live()).toHaveTextContent(new RegExp(`^${message.replace('.', '\\.')}$`));
-    expect(within(group).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
-    expect(product).toHaveValue('Tea');
-    expect(product).toBeValid();
-    expect(button).toHaveFocus();
-  });
+      const message = "Couldn't finish this. What you entered is still here, so you can try again.";
+      expect(await within(group).findByText(message)).toBeInTheDocument();
+      expect(live()).toHaveTextContent(new RegExp(`^${message.replace('.', '\\.')}$`));
+      expect(within(group).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(product).toHaveValue('Tea');
+      expect(product).toBeValid();
+      expect(button).toHaveFocus();
+    },
+  );
 
   it('shows and says a repeated message once', async () => {
     const logged = vi.spyOn(console, 'error');
     const action = defineAction({
       id: 'create-order',
       name: 'Create order',
-      inputSchema: z.object({ product: z.string().meta({ title: 'Product' }) }).superRefine(
-        (_, check) => {
+      inputSchema: z
+        .object({ product: z.string().meta({ title: 'Product' }) })
+        .superRefine((_, check) => {
           check.addIssue({ code: 'custom', message: 'Orders are closed today.' });
           check.addIssue({ code: 'custom', message: 'Orders are closed today.' });
-        },
-      ),
+        }),
       run: async () => null,
     });
     const { user, live } = setup(action, { action: 'create-order' });
@@ -835,6 +838,75 @@ describe('untrusted form inputs', () => {
           ),
         ) as Record<string, JsonValue>,
     );
+
+  it('always shows and says something for an ActionError, each message once', async () => {
+    const text = fc.constantFrom('', 'Closed.', 'Out of stock.', 'product: Closed.');
+    const messages = fc.oneof(
+      text,
+      fc.array(fc.oneof(text, fc.integer(), fc.constant(null)), { maxLength: 3 }),
+      fc.integer(),
+      fc.constant(null),
+    );
+    const fieldErrors = fc.oneof(
+      fc.dictionary(
+        fc.constantFrom('product', 'quantity', 'warehouse', '__proto__', ''),
+        messages,
+        { maxKeys: 4 },
+      ),
+      fc.constant(undefined),
+    );
+    const failure = "Couldn't finish this. What you entered is still here, so you can try again.";
+    await fc.assert(
+      fc.asyncProperty(text, fieldErrors, async (message, errors) => {
+        const logged = vi.spyOn(console, 'error');
+        const action = orderAction(async () => {
+          throw new ActionError(message, errors as never);
+        });
+        const view = render(
+          <Dashboard
+            dashboard={dashboardWith(bound)}
+            widgetTypes={[echo, formWidget]}
+            dataSources={[
+              defineDataSource({
+                id: 'orders',
+                name: 'Orders',
+                returns: 'scalar',
+                query: async () => ({ value: 1 }),
+              }),
+            ]}
+            actions={[action]}
+            context={{ storeId: 's1' }}
+          />,
+        );
+        try {
+          const group = await form();
+          const product = within(group).getByRole('textbox', { name: 'Product' });
+          fireEvent.change(product, { target: { value: 'Tea' } });
+          fireEvent.click(within(group).getByRole('button', { name: 'Create order' }));
+          const live = view.container.querySelector('[aria-live="polite"]')!;
+          await waitFor(() => expect(live.textContent).not.toMatch(/^(|Working…)$/));
+          const shown = [...group.querySelectorAll('svg + div > p')].map((p) => p.textContent);
+          expect(new Set(shown).size).toBe(shown.length);
+          const described = [product, within(group).getByRole('spinbutton')].map(
+            (input) => input.getAttribute('aria-invalid') === 'true',
+          );
+          // Something is on screen: a message above the button, or one beside a field.
+          expect(shown.length > 0 || described.some(Boolean)).toBe(true);
+          if (shown.includes(failure)) expect(shown).toEqual([failure]);
+          // Each shown message is said once, then how many fields need fixing.
+          expect(live.textContent!.replace(/ ?Fix \d+ fields? to continue\.$/, '')).toBe(
+            shown.join(' '),
+          );
+          expect(within(group).queryByRole('button', { name: 'Try again' })).toBeNull();
+          expect(logged).not.toHaveBeenCalled();
+        } finally {
+          view.unmount();
+          logged.mockRestore();
+        }
+      }),
+      { numRuns: 30 },
+    );
+  }, 60_000);
 
   it('never throws, pollutes Object.prototype or reaches run outside the schema', async () => {
     const before = Object.getOwnPropertyNames(Object.prototype).sort();
