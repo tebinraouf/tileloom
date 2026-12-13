@@ -7,7 +7,7 @@ check on the misnamed-key message is untested; and a comment in `tests/build-out
 every dashboard downloads each `chunk-*` file, which is not true of the one the wizard and the
 form tile share"
 
-Status: engineer round 2 done. Next: review round 2. Review rounds used: 1 of 3.
+Status: DONE. Merged to main as 4c545a2. Delete this branch; do not continue it.
 
 Coordinator decision: keep optional part (b) of gap 2 and add the sentence to decision 158.
 
