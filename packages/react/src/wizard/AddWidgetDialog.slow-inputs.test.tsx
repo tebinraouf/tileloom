@@ -63,7 +63,12 @@ it('keeps the input someone is typing in when the host-input chunk arrives late'
   expect(within(dialog).getByRole('textbox', { name: 'Store' })).toBe(store);
   expect(store).toHaveFocus();
   await user.type(store, 'b');
-  expect(store).toHaveValue('ab');
+  // Typing re-renders the field, so a swap would show here.
+  const after = within(dialog).getByRole('textbox', { name: 'Store' });
+  expect(after).toBe(store);
+  expect(after).not.toHaveAttribute('data-host');
+  expect(document.activeElement).toBe(store);
+  expect(after).toHaveValue('ab');
 
   // Fields that first show after it arrived are the host's.
   await user.click(within(dialog).getByRole('button', { name: 'Next' }));

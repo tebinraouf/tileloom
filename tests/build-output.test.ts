@@ -443,10 +443,12 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
     expect(read(`${dist}/${fieldInput[0]}`)).not.toContain('HostField');
   });
 
-  // A `chunk-*` file that `index.js` imports statically is in the initial load. The others are
-  // counted by the shared lazy chunks entry (decision 168).
-  // Code that only the wizard or only the form tile calls lives in their files (decision 158).
-  it('keeps code with one caller out of the files every dashboard loads', () => {
+  // `chunk-*` files hold code that more than one built file needs. A view-only dashboard
+  // downloads only the ones `index.js` imports statically: the initial load. The chunk with
+  // `FieldInput` is downloaded only by the wizard, the form tile and Edit filters, and the
+  // shared lazy chunks entry counts it (decision 168). Code that only the wizard or only the
+  // form tile calls lives in their own files (decision 158), so it costs neither budget.
+  it('keeps code with one caller out of the shared chunk-* files', () => {
     const shared = named('chunk-')
       .map((file) => read(`${dist}/${file}`))
       .join('\n');

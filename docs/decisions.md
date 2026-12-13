@@ -1507,7 +1507,8 @@ Decided on 2026-12-12, while building decision 42.
      showed. Fields first appear on step 2, so the file has usually arrived by then. On a slow
      connection the fields already on screen stay built-in and later ones are the host's,
      because replacing an input while someone types in it drops focus inside a modal dialog.
-     If the download fails, every field stays built-in.
+     If the download fails, every field stays built-in. The wizard asks for the file again the
+     next time it opens.
      To make room in the initial load, two functions with a single caller moved out of the
      `chunk-*` files into the lazy file that calls them: `rawValue` from `form-values.ts` to
      `wizard/raw-value.ts` (wizard chunk), and `invalidateDataSources` from `query-keys.ts`
