@@ -402,6 +402,25 @@ describe('a field drawn by a host component', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it('says nothing about a key named after something every object inherits', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // A computed key, so __proto__ is an own key and not the object's prototype.
+    const map = {
+      text: TextInput,
+      constructor: TextInput,
+      toString: TextInput,
+      hasOwnProperty: TextInput,
+      valueOf: TextInput,
+      ['__proto__']: TextInput,
+      checkbox: Switch,
+    } as unknown as InputComponents;
+    expect(Object.keys(map)).toContain('__proto__');
+    render(<Held field={text} as={TextInput} map={map} />);
+    expect(error.mock.calls.map(([m]) => m)).toEqual([
+      'tileloom: inputComponents has a "checkbox" key, but no field type has that name. Field types are text, number, boolean and select. Did you mean "boolean"?',
+    ]);
+  });
+
   it('shows the built-in input for an element passed where a component belongs', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const element = <TextInput {...({} as InputProps<'text'>)} />;

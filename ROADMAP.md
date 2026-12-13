@@ -209,12 +209,15 @@ skips this list:
       built files, with a 13.25 kB limit. The chunk the wizard, the form tile and Edit filters
       share has its own 1.25 kB entry. The two limits add up to the 14.5 kB of decision 99
       (decision 168)
-- [ ] Host input components, test gaps found in review: the wizard test for a slow download
-      doesn't fail if a field is swapped after it rendered (query the input again and check it
-      is the same element and still has focus); no wizard test for a failed download; the
-      own-property check on the misnamed-key message is untested; and a comment in
-      `tests/build-output.test.ts` says every dashboard downloads each `chunk-*` file, which
-      is not true of the one the wizard and the form tile share
+- [x] Host input components, test gaps found in review: the wizard test for a slow download
+      now fails if a field is swapped after it rendered; a wizard test covers a failed
+      download, and that the next opening tries again; a test covers the own-property check
+      on the misnamed-key message; and the `tests/build-output.test.ts` comment no longer says
+      every dashboard downloads each `chunk-*` file
+- [ ] Host input components, follow-ups: the source comments in `HostFilter.tsx` and
+      `wizard/HostField.tsx` still say a split-off chunk is loaded by every dashboard; and the
+      Edit filters slow-download test (`dialogs.slow-inputs.test.tsx`) doesn't fail when the
+      `useState` pin in `wizard/Field.tsx` is removed
 - [ ] Give `InputProps` a top-level `kind`, so a component written for several field types can
       narrow `value` and `onChange` without a cast (decision 160)
 - [ ] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
