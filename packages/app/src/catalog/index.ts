@@ -135,7 +135,7 @@ listed below; it never holds code.
 
 A view is one of: { "list": "<entity>", "columns": … } with the list options above;
 { "detail": "<entity>", "fields": … }; { "form": "<entity>", "fields": … };
-{ "dashboard": "<saved dashboard name>", "editable": true }; or
+{ "dashboard": "<saved dashboard name>", "editable": true, "filtersInUrl": true }; or
 { "block": "<block>", "props": { … } }.
 
 # Rules

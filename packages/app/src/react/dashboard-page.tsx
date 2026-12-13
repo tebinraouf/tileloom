@@ -1,8 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Dashboard, createDashboard, type DashboardJson } from '@tileloom/react';
+import {
+  Dashboard,
+  createDashboard,
+  type DashboardJson,
+  type VariableValue,
+} from '@tileloom/react';
 import { useEffect, useState } from 'react';
 import { Notice, errorText } from './pages';
-import { useApp } from './provider';
+import { parse, serialize, useApp } from './provider';
 
 // Its own file, loaded with import() the first time a dashboard page opens, so an app without
 // one never downloads the dashboard renderer.
@@ -14,15 +19,17 @@ import { useApp } from './provider';
 export default function DashboardPage({
   name,
   editable,
+  filtersInUrl,
   title,
   state,
 }: {
   name: string;
   editable?: boolean;
+  filtersInUrl?: boolean;
   title: string;
   state: Readonly<Record<string, unknown>>;
 }) {
-  const { dashboards, context } = useApp();
+  const { app, router, dashboards, context } = useApp();
   const client = useQueryClient();
   const [dirty, setDirty] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -72,6 +79,24 @@ export default function DashboardPage({
     client.setQueryData(queryKey, { dashboard: next, revision });
   };
   const canSave = !!storage || !!save;
+  // Filters in the URL (decision 114): the dashboard checks these like any initialVariables.
+  const inUrl = (data.dashboard.variables ?? []).filter(
+    (variable) => filtersInUrl && !(variable.name in app.state),
+  );
+  const fromUrl: Record<string, VariableValue> = {};
+  for (const variable of inUrl) {
+    const raw = router.search[variable.name];
+    const value = raw === undefined ? undefined : parse(variable, raw);
+    if (value !== undefined) fromUrl[variable.name] = value as VariableValue;
+  }
+  const toUrl = (values: Record<string, VariableValue>) => {
+    const search = { ...router.search };
+    for (const { name: key } of inUrl) {
+      if (key in values) search[key] = serialize(values[key]);
+      else delete search[key];
+    }
+    router.navigate({ path: router.path, search }, { replace: true });
+  };
   return (
     <section className="tl:flex tl:flex-col tl:gap-4">
       <h1 className="tl:text-xl tl:font-semibold">{title}</h1>
@@ -89,6 +114,8 @@ export default function DashboardPage({
         context={{ ...context, ...state }}
         canEdit={!!editable && canSave}
         onSave={canSave ? store : undefined}
+        initialVariables={inUrl.length ? fromUrl : undefined}
+        onVariablesChange={inUrl.length ? toUrl : undefined}
         onChange={() => setDirty(true)}
         onModeChange={(mode) => mode === 'view' && setDirty(false)}
       />

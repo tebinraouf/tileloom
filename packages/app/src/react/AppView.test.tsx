@@ -142,7 +142,11 @@ function setup({ dealSource }: { dealSource?: Partial<EntitySource<Deal>> } = {}
     },
     pages: {
       hello: { path: '/hello', title: 'Hello', view: { block: 'hello', props: { to: 'you' } } },
-      board: { path: '/', title: 'Board', view: { dashboard: 'board', editable: true } },
+      board: {
+        path: '/',
+        title: 'Board',
+        view: { dashboard: 'board', editable: true, filtersInUrl: true },
+      },
     },
     nav: ['board', 'deals', 'users', 'hello'],
   });
@@ -442,6 +446,34 @@ describe('AppView', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/changed somewhere else/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+  });
+
+  it("keeps a dashboard's filters in the URL, apart from names the app state uses", async () => {
+    const { app } = setup();
+    const load = async () => ({
+      ...createDashboard('Board'),
+      variables: [
+        { name: 'region', type: 'text' as const },
+        { name: 'days', type: 'number' as const },
+        { name: 'owner', type: 'text' as const, label: 'Owner filter' },
+      ],
+    });
+    render(
+      <MemoryApp
+        app={app}
+        start={{ path: '/', search: { region: 'EU', days: '7', owner: 'u1' } }}
+        dashboards={{ widgetTypes: [], dataSources: [], load }}
+      />,
+    );
+    const region = await screen.findByRole('textbox', { name: 'region' });
+    expect(region).toHaveValue('EU');
+    expect(screen.getByRole('spinbutton', { name: 'days' })).toHaveValue(7);
+    expect(screen.getByRole('textbox', { name: 'Owner filter' })).toHaveValue('');
+    const user = userEvent.setup();
+    await user.clear(region);
+    await user.type(region, 'US');
+    await waitFor(() => expect(latest.router!.search).toMatchObject({ region: 'US', days: '7' }));
+    expect(latest.router!.search.owner).toBe('u1');
   });
 
   it('starts an empty dashboard when storage has none saved', async () => {

@@ -122,7 +122,15 @@ export type FormView<C extends AnyCatalog, E extends EntityName<C>> = {
 };
 
 /** A dashboard the app's users can edit and save (decision 172). */
-export type DashboardView = { dashboard: string; editable?: boolean };
+export type DashboardView = {
+  dashboard: string;
+  editable?: boolean;
+  /**
+   * Keep the dashboard's filter values in the URL, so a link reopens it filtered (decision 114).
+   * A variable named like a shared state value stays out of the URL.
+   */
+  filtersInUrl?: boolean;
+};
 
 /** A registered component with its props, checked against the catalog's schema. */
 export type BlockView<C extends AnyCatalog = AnyCatalog> = {

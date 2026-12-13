@@ -160,8 +160,8 @@ skips this list:
       `beforeunload` guard (decisions 112, 113, 115)
 - [ ] `initialDashboard` for server rendering (decision 119)
 - [x] `useDashboards()` (decision 116)
-- [ ] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
-      (decision 114)
+- [x] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
+      (decision 114): a dashboard view's option, through the app's router adapters
 - [ ] Rewrite the examples on the new API, keeping a before-and-after in the docs (decision 122)
 
 - [x] Every built `.js` and `.cjs` file in the three packages ended with two identical

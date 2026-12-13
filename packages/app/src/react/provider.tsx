@@ -87,7 +87,8 @@ export function useApp(): AppContextValue {
 // TanStack Store, page values only while the page they were set on is open.
 // ---------------------------------------------------------------------------------------------
 
-function parse(declaration: StateDeclaration<never>, raw: string): unknown {
+/** A URL value read for a declaration's type: `''` is no value, a date range is `from..to`. */
+export function parse(declaration: Pick<StateDeclaration<never>, 'type'>, raw: string): unknown {
   if (raw === '') return undefined;
   if (declaration.type === 'number') {
     const number = Number(raw);
@@ -100,7 +101,7 @@ function parse(declaration: StateDeclaration<never>, raw: string): unknown {
   return raw;
 }
 
-function serialize(value: unknown): string {
+export function serialize(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value === 'object' && 'from' in value && 'to' in value) {
     return `${String(value.from)}..${String(value.to)}`;

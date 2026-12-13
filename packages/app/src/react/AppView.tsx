@@ -75,6 +75,7 @@ export function AppPage() {
           key={route.name}
           name={view.dashboard}
           editable={view.editable}
+          filtersInUrl={view.filtersInUrl}
           title={route.title}
           state={state}
         />

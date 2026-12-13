@@ -199,3 +199,8 @@ dashboard changed elsewhere.
 
 `useDashboards()` lists the saved dashboards and returns `create`, `rename` and `remove`,
 refreshing the list after each. tileloom ships no list UI; build one from these.
+
+A dashboard view with `filtersInUrl: true` keeps its filter values in the URL, through the same
+router adapter as the shared state, so a link reopens the dashboard filtered. Values read from
+the URL are checked like `initialVariables`. A variable named like a shared state value stays
+out of the URL.
