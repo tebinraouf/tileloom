@@ -1,20 +1,26 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import type { Dashboard as DashboardJson } from '@tileloom/core';
-import { Dashboard, type DashboardProps } from './Dashboard';
+import type { DashboardProps } from './Dashboard';
 import { Switch, TextInput } from './test/host-inputs';
 
 // Counts how often the filter bar's adapter and the host-input frame are asked for. The modules
-// themselves are the real ones.
-const loads = vi.hoisted(() => ({ adapter: 0, frame: 0 }));
-vi.mock('./HostFilter', async (original) => {
-  loads.adapter += 1;
-  return original();
-});
-vi.mock('./wizard/HostField', async (original) => {
-  loads.frame += 1;
-  return original();
+// themselves are the real ones. Each test loads the dashboard afresh, so none of them depends on
+// what another one loaded before it.
+const loads = { adapter: 0, frame: 0 };
+beforeEach(() => {
+  vi.resetModules();
+  loads.adapter = 0;
+  loads.frame = 0;
+  vi.doMock('./HostFilter', async (original) => {
+    loads.adapter += 1;
+    return original();
+  });
+  vi.doMock('./wizard/HostField', async (original) => {
+    loads.frame += 1;
+    return original();
+  });
 });
 
 const dashboard: DashboardJson = {
@@ -29,6 +35,7 @@ const dashboard: DashboardJson = {
 };
 
 async function show(props: Partial<DashboardProps>) {
+  const { Dashboard } = await import('./Dashboard');
   const view = render(
     <Dashboard
       dashboard={dashboard}
@@ -46,7 +53,6 @@ async function show(props: Partial<DashboardProps>) {
 const search = () =>
   within(screen.getByRole('group', { name: 'Filters' })).getByRole('textbox', { name: 'Search' });
 
-// In this order: the counts only go up, and a module is loaded once.
 describe('the filter bar', () => {
   it('asks for nothing without inputComponents', async () => {
     await show({});

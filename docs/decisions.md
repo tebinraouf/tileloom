@@ -1846,3 +1846,8 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      Left out, as in the design: an opt-out prop, a single range-picker component,
      `choiceLabels`, server rendering of host inputs, and a module-level cache for a remounted
      bar.
+     Follow-up: both `useState` pins that keep the input a field first showed, in
+     `wizard/Field.tsx` and in the Edit filters card, now have a test that fails without them.
+     One opens Edit filters after the wizard's chunk has arrived and holds back the frame; the
+     other holds back the wizard's chunk. The two load-count tests reset the module registry
+     before each test, so they pass in any order.

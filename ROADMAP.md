@@ -214,12 +214,12 @@ skips this list:
       download, and that the next opening tries again; a test covers the own-property check
       on the misnamed-key message; and the `tests/build-output.test.ts` comment no longer says
       every dashboard downloads each `chunk-*` file
-- [ ] Host input components, follow-ups: the source comments in `HostFilter.tsx` and
-      `wizard/HostField.tsx` still say a split-off chunk is loaded by every dashboard; and the
-      Edit filters slow-download test (`dialogs.slow-inputs.test.tsx`) doesn't fail when the
-      `useState` pin in `wizard/Field.tsx` is removed; and with `--sequence.shuffle` some tests in
-      `wizard/HostField.load.test.tsx` and `HostFilter.load.test.tsx` fail, because they share
-      module state in the order they run
+- [x] Host input components, follow-ups: the source comments in `HostFilter.tsx` and
+      `wizard/HostField.tsx` now tell a chunk in the initial load from a shared lazy chunk; the
+      Edit filters slow-download tests (`dialogs.slow-inputs.test.tsx`) fail when the `useState`
+      pin in `wizard/Field.tsx` or the one in `EditFiltersDialog.tsx` is removed; and
+      `wizard/HostField.load.test.tsx` and `HostFilter.load.test.tsx` load the dashboard afresh
+      in each test, so they pass with `--sequence.shuffle`
 - [ ] Give `InputProps` a top-level `kind`, so a component written for several field types can
       narrow `value` and `onChange` without a cast (decision 160)
 - [ ] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
