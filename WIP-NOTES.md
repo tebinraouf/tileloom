@@ -7,7 +7,7 @@ check on the misnamed-key message is untested; and a comment in `tests/build-out
 every dashboard downloads each `chunk-*` file, which is not true of the one the wizard and the
 form tile share"
 
-Status: review round 1 CHANGES REQUIRED. Next: engineer round 2. Review rounds used: 1 of 3.
+Status: engineer round 2 done. Next: review round 2. Review rounds used: 1 of 3.
 
 Coordinator decision: keep optional part (b) of gap 2 and add the sentence to decision 158.
 
@@ -160,3 +160,5 @@ Non-blocking: line 84 title reads oddly as a top-level title if (b) stays separa
 module-level `console.error` spy never restored (fine).
 
 Everything else (mutations 1-3, spec coverage, security, pnpm verify) passed.
+
+Note for later: under `--sequence.shuffle` (seeds 3, 9) two tests in `packages/react/src/wizard/HostField.load.test.tsx` fail on main too; pre-existing, not part of this item.

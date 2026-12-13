@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as z from 'zod';
@@ -12,6 +12,9 @@ const net = vi.hoisted(() => ({ online: false }));
 vi.mock('./HostField', async (original) => {
   if (!net.online) throw new Error('Failed to fetch dynamically imported module');
   return original();
+});
+afterEach(() => {
+  net.online = false;
 });
 
 const revenue = defineDataSource({
@@ -78,26 +81,15 @@ it("keeps the built-in inputs, working, when the host-input chunk can't be downl
   // Nothing tells the person about it.
   expect(error.mock.calls.filter(([m]) => String(m).startsWith('tileloom:'))).toEqual([]);
   expect(screen.queryByRole('alert')).toBeNull();
-});
 
-it('the next opening tries again', async () => {
+  // The next opening asks for the file again (decision 158).
   net.online = true;
-  const user = userEvent.setup();
-  render(
-    <Dashboard
-      dashboard={empty}
-      widgetTypes={[kpi]}
-      dataSources={[revenue]}
-      defaultMode="edit"
-      inputComponents={{ text: TextInput }}
-    />,
-  );
   await user.click(screen.getByRole('button', { name: 'Add widget' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
+  const again = await screen.findByRole('dialog', { name: 'Add a widget' });
   await act(() => vi.dynamicImportSettled());
-  await user.click(within(dialog).getByRole('radio', { name: 'KPI' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Next' }));
-  expect(await within(dialog).findByRole('textbox', { name: 'Store' })).toHaveAttribute(
+  await user.click(within(again).getByRole('radio', { name: 'KPI' }));
+  await user.click(within(again).getByRole('button', { name: 'Next' }));
+  expect(await within(again).findByRole('textbox', { name: 'Store' })).toHaveAttribute(
     'data-host',
     'text',
   );
