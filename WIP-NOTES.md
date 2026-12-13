@@ -4,7 +4,7 @@
 
 - [x] Design spec (below)
 - [x] Engineer round 1 (ActionsPage.tsx left to the docs agent: its "Type the props" bullet should mention switching on `kind`)
-- [ ] Review round 1
+- [x] Review round 1: PASS (3 non-blocking nits: a host component with its own `kind` prop now gets the field type; README snippet not compiled by check:readme; dialogs test could assert the settings Title box)
 
 ## Coordinator decision on the spec
 
