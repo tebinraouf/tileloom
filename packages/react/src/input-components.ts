@@ -48,7 +48,8 @@ export type InputComponent<K extends FormField['kind'] = FormField['kind']> = K 
   : never;
 
 /**
- * Input components for generated forms. The keys `text`, `number`, `boolean` and `select` are
+ * Input components for generated forms, the filter bar and the text and number boxes of the
+ * editing dialogs. The keys `text`, `number`, `boolean` and `select` are
  * field types; any other key is a format named in a schema, such as `date` or `email`. A format
  * wins over the field's type. A key that no field uses is ignored.
  */

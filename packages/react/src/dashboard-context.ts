@@ -4,6 +4,7 @@ import type { DashboardVariable, DataSourceRegistry, WidgetTypeRegistry } from '
 import type { ActionRegistry } from '@tileloom/core/actions';
 import type { InputComponents } from './input-components';
 import type { Labels } from './labels';
+import type { FieldInput } from './wizard/FieldInput';
 import type { ReactWidgetType } from './widget-type';
 
 export interface DashboardContextValue {
@@ -20,6 +21,11 @@ export interface DashboardContextValue {
   contextSchema?: z4.$ZodType;
   /** The host's input components for generated forms, by field type or format. */
   inputComponents?: InputComponents;
+  /**
+   * The wizard's field, which draws a host's input where `inputComponents` has one, once the
+   * wizard's code has arrived. Edit filters, in a chunk of its own, uses it (decision 191).
+   */
+  Field?: typeof FieldInput;
   labels: Labels;
   /** The dashboard's refresh interval in seconds, for widgets that don't set their own. */
   refreshInterval?: number;

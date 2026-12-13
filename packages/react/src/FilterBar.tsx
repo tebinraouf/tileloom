@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { isVariableValue, type DashboardVariable, type VariableValue } from '@tileloom/core';
 import { useDashboardContext } from './dashboard-context';
+import type { HostFilters } from './HostFilter';
 import type { Labels } from './labels';
 import { buttonClass, cn, inputClass } from './lib/utils';
 import { sameValue, valueOf, variableValues } from './variable-values';
@@ -9,7 +10,7 @@ import { sameValue, valueOf, variableValues } from './variable-values';
 export const FILTER_DEBOUNCE_MS = 400;
 
 /** What a field holds that hasn't been applied. A date range has two parts, the others one. */
-interface Draft {
+export interface Draft {
   parts: readonly string[];
   /** The browser couldn't read what was typed into a number input. */
   bad?: boolean;
@@ -63,6 +64,15 @@ function without<T>(map: ReadonlyMap<string, T>, name: string): ReadonlyMap<stri
   return next;
 }
 
+/**
+ * What `edit` reads from an input event. The host-input adapter passes a stand-in with the same
+ * shape, since a host component's `onChange` gets a value and not an event (decision 191).
+ */
+export interface EditEvent {
+  currentTarget: { validity: { badInput?: boolean } };
+  nativeEvent: Event | { isComposing: boolean };
+}
+
 const NO_DRAFTS: ReadonlyMap<string, Draft> = new Map();
 const NO_ERRORS: ReadonlyMap<string, string> = new Map();
 
@@ -81,12 +91,27 @@ interface FilterBarProps {
  * in the field with an error while widgets keep the last value that did.
  */
 export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
-  const { variableDefinitions = [], variables, labels } = useDashboardContext();
+  const {
+    variableDefinitions = [],
+    variables,
+    labels,
+    inputComponents: map,
+  } = useDashboardContext();
   const values = variables as Readonly<Record<string, VariableValue>>;
   const id = useId();
   const [drafts, setDrafts] = useState(NO_DRAFTS);
   const [errors, setErrors] = useState(NO_ERRORS);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // The host's input components draw the fields once their adapter has arrived, after the first
+  // render and never on the server (decision 191). If the download fails, the fields stay built-in.
+  const [Host, setHost] = useState<typeof HostFilters>();
+  useEffect(() => {
+    if (map)
+      void import('./HostFilter').then(
+        (module) => module.default(setHost),
+        () => {},
+      );
+  }, [map]);
 
   // When a value changes for a reason other than its own field (Reset, or a new dashboard that
   // no longer accepts it), the field shows the new value and drops its draft and error.
@@ -108,10 +133,12 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
     }
   }
 
-  // Timers and event handlers read the newest state and props through this.
-  const latest = useRef({ variableDefinitions, drafts, errors, labels, onCommit, announce });
+  // Timers and event handlers read the newest state and props through this. The adapter for the
+  // host's inputs renders from it.
+  const now = { variableDefinitions, drafts, errors, labels, onCommit, announce, map };
+  const latest = useRef(now);
   useEffect(() => {
-    latest.current = { variableDefinitions, drafts, errors, labels, onCommit, announce };
+    latest.current = now;
   });
 
   // A pending change is dropped on unmount, so nothing is reported for a dashboard that's gone.
@@ -155,11 +182,7 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
     );
   };
 
-  const edit = (
-    variable: DashboardVariable,
-    parts: readonly string[],
-    event: FormEvent<HTMLInputElement>,
-  ) => {
+  const edit = (variable: DashboardVariable, parts: readonly string[], event: EditEvent) => {
     const { name } = variable;
     const draft: Draft = { parts, bad: event.currentTarget.validity.badInput };
     setDrafts((current) => new Map(current).set(name, draft));
@@ -206,6 +229,122 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
     onReset();
   };
 
+  // The host-input adapter (HostFilter.tsx) reuses these elements: a field's frame with its
+  // label, control and error as the three children, a date range's row with its two inputs
+  // either side of the separator, and the `value` each control shows. Keep that shape, which
+  // HostFilter.shape.test.tsx checks.
+  const fields = variableDefinitions.map((variable) => {
+    const { name } = variable;
+    const label = variable.label ?? name;
+    const value = valueOf(values, name);
+    const draft = drafts.get(name);
+    const error = errors.get(name);
+    const fieldId = `${id}-${name}`;
+    const fieldClass = cn(
+      'tl:flex tl:max-w-full tl:min-w-0 tl:flex-col tl:gap-1.5 tl:text-sm',
+      variable.type === 'dateRange' ? 'tl:w-80' : 'tl:w-48',
+    );
+    const message = error && (
+      <p id={`${fieldId}-error`} className="tl:text-xs tl:text-destructive">
+        {error}
+      </p>
+    );
+
+    if (variable.type === 'dateRange') {
+      const range = typeof value === 'object' ? value : undefined;
+      const parts = draft?.parts ?? [range?.from ?? '', range?.to ?? ''];
+      const end = (index: 0 | 1) => (
+        <input
+          {...inputProps(name)}
+          type="date"
+          aria-label={(index ? labels.filterDateTo : labels.filterDateFrom)(label)}
+          value={parts[index] ?? ''}
+          onChange={(event) =>
+            edit(
+              variable,
+              index
+                ? [parts[0] ?? '', event.currentTarget.value]
+                : [event.currentTarget.value, parts[1] ?? ''],
+              event,
+            )
+          }
+          className={cn(inputClass, 'tl:min-w-32 tl:flex-1')}
+        />
+      );
+      return (
+        <div
+          key={name}
+          role="group"
+          aria-labelledby={`${fieldId}-label`}
+          // Focus moving between the two inputs hasn't left the field.
+          onBlur={(event) => flush(name, !event.currentTarget.contains(event.relatedTarget))}
+          className={fieldClass}
+        >
+          <span id={`${fieldId}-label`} title={label} className="tl:truncate tl:font-medium">
+            {label}
+          </span>
+          <div className="tl:flex tl:flex-wrap tl:items-center tl:gap-1.5">
+            {end(0)}
+            <span aria-hidden className="tl:text-muted-foreground">
+              {labels.filterDateSeparator}
+            </span>
+            {end(1)}
+          </div>
+          {message}
+        </div>
+      );
+    }
+
+    let control;
+    if (variable.type === 'select') {
+      control = (
+        <select
+          id={fieldId}
+          autoComplete="off"
+          value={typeof value === 'string' ? value : ''}
+          onChange={(event) => onCommit(variable, event.currentTarget.value || undefined)}
+          className={inputClass}
+        >
+          {variable.default === undefined && <option value="">{labels.filterChoose}</option>}
+          {variable.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label ?? option.value}
+            </option>
+          ))}
+        </select>
+      );
+    } else {
+      const number = variable.type === 'number';
+      control = (
+        <input
+          {...inputProps(name)}
+          id={fieldId}
+          type={number ? 'number' : 'text'}
+          step={number ? 'any' : undefined}
+          inputMode={number ? 'decimal' : undefined}
+          aria-required={(number && variable.default !== undefined) || undefined}
+          value={draft?.parts[0] ?? value?.toString() ?? ''}
+          onChange={(event) => edit(variable, [event.currentTarget.value], event)}
+          // React skips onChange when a number input goes from unreadable text to empty,
+          // because its value is '' both times. onInput hears every edit.
+          onInput={
+            number ? (event) => edit(variable, [event.currentTarget.value], event) : undefined
+          }
+          onBlur={() => flush(name, true)}
+        />
+      );
+    }
+    return (
+      <div key={name} className={fieldClass}>
+        <label htmlFor={fieldId} title={label} className="tl:truncate tl:font-medium">
+          {label}
+        </label>
+        {control}
+        {message}
+      </div>
+    );
+  });
+
   return (
     <div
       role="group"
@@ -213,117 +352,8 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
       // One column in a dashboard narrower than the grid's `xs` breakpoint: see `.tl-filters`.
       className="tl-filters tl:flex tl:flex-wrap tl:items-start tl:gap-x-3 tl:gap-y-2"
     >
-      {variableDefinitions.map((variable) => {
-        const { name } = variable;
-        const label = variable.label ?? name;
-        const value = valueOf(values, name);
-        const draft = drafts.get(name);
-        const error = errors.get(name);
-        const fieldId = `${id}-${name}`;
-        const fieldClass = cn(
-          'tl:flex tl:max-w-full tl:min-w-0 tl:flex-col tl:gap-1.5 tl:text-sm',
-          variable.type === 'dateRange' ? 'tl:w-80' : 'tl:w-48',
-        );
-        const message = error && (
-          <p id={`${fieldId}-error`} className="tl:text-xs tl:text-destructive">
-            {error}
-          </p>
-        );
-
-        if (variable.type === 'dateRange') {
-          const range = typeof value === 'object' ? value : undefined;
-          const parts = draft?.parts ?? [range?.from ?? '', range?.to ?? ''];
-          const end = (index: 0 | 1) => (
-            <input
-              {...inputProps(name)}
-              type="date"
-              aria-label={(index ? labels.filterDateTo : labels.filterDateFrom)(label)}
-              value={parts[index] ?? ''}
-              onChange={(event) =>
-                edit(
-                  variable,
-                  index
-                    ? [parts[0] ?? '', event.currentTarget.value]
-                    : [event.currentTarget.value, parts[1] ?? ''],
-                  event,
-                )
-              }
-              className={cn(inputClass, 'tl:min-w-32 tl:flex-1')}
-            />
-          );
-          return (
-            <div
-              key={name}
-              role="group"
-              aria-labelledby={`${fieldId}-label`}
-              // Focus moving between the two inputs hasn't left the field.
-              onBlur={(event) => flush(name, !event.currentTarget.contains(event.relatedTarget))}
-              className={fieldClass}
-            >
-              <span id={`${fieldId}-label`} title={label} className="tl:truncate tl:font-medium">
-                {label}
-              </span>
-              <div className="tl:flex tl:flex-wrap tl:items-center tl:gap-1.5">
-                {end(0)}
-                <span aria-hidden className="tl:text-muted-foreground">
-                  {labels.filterDateSeparator}
-                </span>
-                {end(1)}
-              </div>
-              {message}
-            </div>
-          );
-        }
-
-        let control;
-        if (variable.type === 'select') {
-          control = (
-            <select
-              id={fieldId}
-              autoComplete="off"
-              value={typeof value === 'string' ? value : ''}
-              onChange={(event) => onCommit(variable, event.currentTarget.value || undefined)}
-              className={inputClass}
-            >
-              {variable.default === undefined && <option value="">{labels.filterChoose}</option>}
-              {variable.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label ?? option.value}
-                </option>
-              ))}
-            </select>
-          );
-        } else {
-          const number = variable.type === 'number';
-          control = (
-            <input
-              {...inputProps(name)}
-              id={fieldId}
-              type={number ? 'number' : 'text'}
-              step={number ? 'any' : undefined}
-              inputMode={number ? 'decimal' : undefined}
-              aria-required={(number && variable.default !== undefined) || undefined}
-              value={draft?.parts[0] ?? value?.toString() ?? ''}
-              onChange={(event) => edit(variable, [event.currentTarget.value], event)}
-              // React skips onChange when a number input goes from unreadable text to empty,
-              // because its value is '' both times. onInput hears every edit.
-              onInput={
-                number ? (event) => edit(variable, [event.currentTarget.value], event) : undefined
-              }
-              onBlur={() => flush(name, true)}
-            />
-          );
-        }
-        return (
-          <div key={name} className={fieldClass}>
-            <label htmlFor={fieldId} title={label} className="tl:truncate tl:font-medium">
-              {label}
-            </label>
-            {control}
-            {message}
-          </div>
-        );
-      })}
+      {/* The map can be taken away after the adapter has arrived: then the fields are built-in. */}
+      {Host && map ? <Host {...{ now, fields, edit, flush }} /> : fields}
       <button
         type="button"
         // Not `disabled`: the button keeps focus after it's pressed.

@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import type { DashboardSettings } from '@tileloom/core';
 import { useDashboardContext } from '../dashboard-context';
 import { buttonClass, cn, inputClass } from '../lib/utils';
-import { FieldInput } from './FieldInput';
+import { Field } from './Field';
 import { ModalDialog } from './ModalDialog';
 
 /** The refresh intervals the dialog offers, in seconds. */
@@ -81,7 +81,7 @@ function SettingsForm({
         {labels.dashboardSettings}
       </h2>
       <div className="tl:flex tl:flex-col tl:gap-3">
-        <FieldInput
+        <Field
           field={{ key: 'title', label: labels.dashboardTitle, kind: 'text', required: false }}
           value={title}
           onChange={setTitle}

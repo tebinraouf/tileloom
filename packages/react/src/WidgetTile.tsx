@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useDashboardContext } from './dashboard-context';
-import type { Nudge } from './keyboard-layout';
+import type { NudgeKey } from './keyboard-layout';
 import type { Labels } from './labels';
 import { Message } from './Message';
 import { buttonClass, cn } from './lib/utils';
@@ -64,17 +64,10 @@ interface EditProps {
   /** Opens the wizard for this widget. Not offered for a type that isn't registered. */
   onEdit?: () => void;
   /** Moves or resizes the tile by grid cells, from the keyboard. */
-  onNudge?: (nudge: Nudge) => void;
+  onNudge?: (key: NudgeKey) => void;
   /** Id of the element that explains the keyboard controls. */
   keyboardHintId?: string;
 }
-
-const ARROWS: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
 
 /** Drag handle, edit and remove buttons shown in each tile's header while editing. */
 function EditControls({
@@ -86,11 +79,17 @@ function EditControls({
 }: { title: string } & Omit<EditProps, 'editing'>) {
   const { labels } = useDashboardContext();
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const arrow = ARROWS[event.key];
-    if (!arrow || !onNudge || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Which arrow it is, and what it does, is worked out with the wizard's code (decision 14).
+    if (
+      !event.key.startsWith('Arrow') ||
+      !onNudge ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
     event.preventDefault();
-    const [x, y] = arrow;
-    onNudge(event.shiftKey ? { dw: x, dh: y } : { dx: x, dy: y });
+    onNudge([event.key, event.shiftKey]);
   };
   return (
     <>

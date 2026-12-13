@@ -1763,3 +1763,85 @@ Decided on 2026-12-13, once the app-layer list was done.
      saves run one at a time in the server process, so the check and the write can't
      interleave. The smoke test saves a change from a second tab and checks that the first
      tab's save is refused with its edits kept.
+
+## Host input components in the filter bar and the editing dialogs
+
+Decided on 2026-12-13, as a follow-up to decision 160.
+
+191. `inputComponents` now also draws the filter bar and the text and number boxes of the Edit
+     filters and dashboard settings dialogs. There is no new prop, type or `labels` key, and a
+     component written for form tiles works unchanged. The lookup is decision 154's.
+     In the filter bar, `text`, `number` and `select` draw those filter types. A date range
+     uses `date` for each end, with a `YYYY-MM-DD` string or `''`, and never falls back to
+     `text`: a text box is worse than the native date picker. A dropdown's component gets the
+     options' visible texts as `field.choices`, and tileloom maps the chosen text back to the
+     option's value, so a host select shows "Europe" and not `eu`. A dropdown with two options
+     that show the same text, or one with a blank text, keeps the built-in dropdown; the
+     console names the first case in development, and also a date component that sends
+     something other than a date. tileloom keeps the label, the error, the draft, the 400 ms
+     pause, validation, Reset and the announcements. Enter applies a text box at once, except
+     on a button, on a control with `aria-expanded="true"`, during an IME composition, when the
+     key press was `defaultPrevented`, or when React hands it over from a portaled popup. A
+     range has lost focus when, a moment after the component's `onBlur`, the active element is
+     outside it. DOM `focusout` with `relatedTarget` would count a portaled date picker as
+     leaving.
+     The bar renders with the built-in inputs, also on the server and at hydration. With a map,
+     `FilterBar` requests a new lazy file, `HostFilter-*.js`, after the first render. That file
+     asks for `HostField-*.js` only when some filter has a component, so a map without one
+     downloads nothing more. No field is replaced while focus is inside any `.tl-filters`
+     element, and the drafts live in `FilterBar`, so nothing typed is lost. `HostFilter.tsx`
+     imports only React and types, like `HostField.tsx` (decision 158), and a build test checks
+     that. It waits for focus to leave by looking again every quarter second, which cost fewer
+     bytes than listening for `focusout`. The wait for `HostField` stops when the bar unmounts.
+     The first wait, before the adapter is in the bar, has no unmount to hear without bytes in
+     the initial load (about 18 B). It ends at the next look once focus is outside every filter
+     bar, which is at once when the bar that had focus is gone, and what it then runs does
+     nothing. If a download fails the fields stay built-in, with no message. When the host
+     takes the map away, the bar draws the built-in fields again, with their drafts. When the
+     map comes back, so do the host's fields, at once, since the adapter has already loaded. The
+     dialogs switch to the built-in inputs too, including one that is open.
+     A component that throws costs its filter the host control. The filter shows its whole
+     built-in field (both ends, for a range) with its value and draft, and a different
+     component is tried again. If the control had focus, the built-in one takes it. Nothing
+     remembers which field had focus: the stand-in that `HostField` renders for a failed
+     component notes the focused element while it renders, when the control that threw is still
+     on the page, and after the commit checks whether that element is gone. Focus that had left
+     the field before the throw is left alone.
+     In the dialogs, the wizard's `Field` moved to `wizard/Field.tsx` with `warm(map)`, which
+     starts the `HostField` download. The dashboard keeps the wizard's module in state, calls
+     `warm` once it has arrived, and passes `Field` to Edit filters through the internal
+     dashboard context: a static import from that chunk would split off a new shared chunk.
+     Label, Name, a text or number Default, the dashboard's Title, and the read-only Type and
+     Name of a filter in use are the host's. A field keeps the input it first showed, also when
+     the wizard's code arrives while Edit filters is open. The Type and Default dropdowns,
+     Choices, the default dates and Auto-refresh stay built-in. The first four need fallbacks
+     the Edit filters chunk has no room for, and Auto-refresh picks among tileloom's presets,
+     like the wizard's pickers in decision 160.
+     To make room in the initial load, the arrow-key table and the "Moved" and "Resized"
+     announcements of keyboard nudging moved into `keyboard-layout.ts` as `nudgeByKey`, in the
+     wizard's chunk. The move handle now passes the key and Shift. Keyboard nudging already
+     waited for that chunk, so nothing a user sees changed.
+     To fit the design's 2.25 kB for the new chunk, the adapter reuses the built-in field
+     elements that `FilterBar` already made. With `cloneElement` it keeps a field's frame and
+     width (and a range's group, label, error and separator) and swaps in the host's frame. It
+     reads the value each built-in control shows, the draft or else the applied value, instead
+     of working it out again. A comment in `FilterBar` names the shape the adapter relies on,
+     the adapter's tests render every filter type through it, and `HostFilter.shape.test.tsx`
+     checks that shape directly and says what changed. One handler serves both composition
+     events. The module keeps the element a composition started in, since a page has one
+     composition at a time, and that element only counts while it has focus. A control that
+     unmounts or throws mid-composition never sends the end, and a plain flag would then leave
+     Enter and the pause off for every filter bar. Text, number and dropdown share one element.
+     The first version measured 2,471 B.
+     Measured with brotli: initial load 13,155 B of 13.25 kB (13,132 B before), shared lazy
+     chunks 1,215 B of 1.25 kB (1,207 B before), wizard chunk 7,326 B of 8 kB, form tile chunk
+     3,651 B of 4 kB, host input chunk 1,941 B of 2 kB (the file is unchanged), Edit filters
+     chunk 4,481 B of 4.5 kB (4,458 B before, so about 19 B are left), and the new host filter
+     chunk 2,213 B under a new 2.25 kB entry, as the design proposed. It stays above 2 kB, so the
+     design's fallback to a 2 kB entry doesn't apply. The shared lazy chunk's code didn't
+     change. Its file imports `inputClass` and `cn` from an initial-load chunk whose content,
+     and so whose hashed name, changed, and its own name changed with it. Those two names
+     account for all 8 B (decision 168). No other budget changed.
+     Left out, as in the design: an opt-out prop, a single range-picker component,
+     `choiceLabels`, server rendering of host inputs, and a module-level cache for a remounted
+     bar.

@@ -620,3 +620,57 @@ export const HostInputThrows = meta.story({
   args: { ...withHostInputs, inputComponents: { ...hostInputs, date: BrokenDate } },
   decorators: [withHostCss],
 });
+
+// Filters of all four types, for the stories below. The form's Region follows the Region
+// filter, so that filter is in use.
+const withHostFilters = {
+  ...withHostInputs,
+  dashboard: dashboardWith(
+    {
+      action: 'create-order',
+      inputs: { storeId: bind('storeId'), region: bindVariable('region') },
+    },
+    {
+      layout: withHostInputs.dashboard.layout,
+      variables: [
+        { name: 'product', type: 'text', label: 'Product' },
+        { name: 'minimum', type: 'number', label: 'Minimum quantity', default: 1 },
+        {
+          name: 'region',
+          type: 'select',
+          label: 'Region',
+          options: [
+            { value: 'eu', label: 'Europe' },
+            { value: 'us', label: 'United States' },
+          ],
+        },
+        { name: 'period', type: 'dateRange', label: 'Period' },
+      ],
+    },
+  ),
+};
+
+/**
+ * The same components draw the filter bar: `text`, `number` and `select` for those filter
+ * types, and `date` twice for the date range. Region's component gets the options' texts
+ * ("Europe"), and tileloom maps the choice back to its value. The bar renders with tileloom's
+ * inputs first and switches once the page has loaded, never while focus is in the bar. Typing
+ * applies after a pause, or at once on Enter or when focus leaves.
+ */
+export const HostInputsInFilterBar = meta.story({
+  name: 'Host inputs in the filter bar',
+  args: withHostFilters,
+  decorators: [withHostCss],
+});
+
+/**
+ * In edit mode, Edit filters and the settings dialog (the gear) use the `text` and `number`
+ * components for their text and number boxes: Label, Name, a text or number default, and the
+ * dashboard's Title. Region is in use by the form, so its Type and Name are read-only. tileloom's own
+ * dropdowns, the Choices box and the default dates stay built-in.
+ */
+export const HostInputsInEditFilters = meta.story({
+  name: 'Host inputs in Edit filters',
+  args: { ...withHostFilters, defaultMode: 'edit', onSave: fn(), onChange: fn() },
+  decorators: [withHostCss],
+});

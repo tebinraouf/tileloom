@@ -559,10 +559,11 @@ saved form tile looks like this:
 
 ### Your own input components
 
-Generated forms use plain `<input>` and `<select>` elements. To use your design system's
-inputs in the form tile and the add-widget wizard, pass them as `inputComponents`. tileloom
-still renders each label, help text and error message, checks the values and moves focus. Your
-component draws the control and nothing else.
+Generated forms and the filter bar use plain `<input>` and `<select>` elements. To use your
+design system's inputs in the form tile, the add-widget wizard, the filter bar and the text and
+number boxes of the editing dialogs, pass them as `inputComponents`. tileloom still renders each
+label, help text and error message, checks the values and moves focus. Your component draws the
+control and nothing else.
 
 ```tsx
 import { Dashboard, type InputComponents, type InputProps } from '@tileloom/react';
@@ -658,11 +659,23 @@ Whatever a component sends is checked like the built-in input's value: the field
 then the action's `inputSchema` or the widget's schema. A value of the wrong type, such as the
 DOM event passed straight to `onChange`, is ignored, and the console says so in development. If
 a component throws while rendering, that field shows the built-in input, and so do the fields
-when the code that draws your components can't be downloaded. The filter bar and
-tileloom's own dialogs for filters and dashboard settings keep the built-in inputs. The
+when the code that draws your components can't be downloaded.
+
+The same components draw the filter bar: `text`, `number` and `select` for those filter types,
+and `date`, twice, for a date range. Without a `date` component a date range keeps the built-in
+date inputs. A filter's control fills in after the page loads, and never while someone is typing
+in the bar. In the Edit filters and dashboard settings dialogs, text and number boxes use your
+`text` and `number` components. tileloom's own dropdowns, the Choices box and the default dates
+stay built-in.
+
+A dropdown filter's component gets the options' visible texts as `field.choices` ("Europe", not
+`eu`), and tileloom maps the chosen text back to the option's value. A dropdown filter keeps the
+built-in dropdown when two of its options show the same text, or when an option has no text (or
+only spaces). A date range's component gets dates as `YYYY-MM-DD` strings, `''` for none, and
+must send them back the same way. The
 [host input stories](https://tebinraouf.github.io/tileloom/storybook/?path=/story/dashboard-form-tile--host-inputs)
-show a text input, a number input, a switch, a popup select and a date input in a form tile and
-in the wizard.
+show a text input, a number input, a switch, a popup select and a date input in a form tile, in
+the wizard, in the filter bar and in Edit filters.
 
 `defineAction`, `ActionError`, `createActionRegistry` and `runAction` also come from
 `@tileloom/core/actions`, for running an action outside a dashboard. `runAction` never rejects.
