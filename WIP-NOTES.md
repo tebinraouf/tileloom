@@ -19,5 +19,8 @@ Note's `.max(30)` wasn't checked on blur and showed Zod's raw text (dropped from
 ROADMAP item added); "Run it" now says which two sections need 0.11.0. Left: version labels
 (packages are 0.10.0 until the release); table cut off at 360px (scrolls inside the tile, as in
 every demo).
-Round 2 started.
-Todo: rounds 2-3, squash.
+Round 2 (completed the page; all six App.tsx compiled; npm 0.10.0 fails at props.kind as the
+page says). No page fixes needed. Added to ROADMAP: submit button's focus ring invisible (added
+to the focus ring item), stale "Fix 1 field to continue." status. Storybook links 404 only on
+the dev server; check in the built site.
+Todo: build checks, squash (no round 3 needed: round 2 found no page errors).
