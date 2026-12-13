@@ -280,27 +280,8 @@ export default function FrameworksPage() {
       <ul className={LIST}>
         <li>
           Data sources, actions and <C>onSave</C> are functions you write, and they run in the
-          browser (apart from the server data sources in the last point). tileloom never makes a
+          browser (apart from the server data sources described below). tileloom never makes a
           request itself, so which server they call is up to you.
-        </li>
-        <li>
-          The page is rendered on the server first, except with Vite. With React Router the tiles
-          show Loading in that first HTML and fetch their data in the browser.
-        </li>
-        <li>
-          Next.js and TanStack Start also fetch the tiles’ data on the server, so the first HTML has
-          the numbers. Each has a second set of data sources,{' '}
-          <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>
-            <C>server/data-sources.ts</C>
-          </A>
-          , with the same ids as the browser’s, that call the server’s own functions instead of
-          making a request. <C>dashboardQueries</C> from <C>@tileloom/core/queries</C> lists the
-          queries the dashboard will make, the server runs them, and the results go to the browser
-          with the page. After that first load, the tiles fetch in the browser as in the other two.
-          A query that fails on the server is left out, and that tile loads in the browser instead.
-          The{' '}
-          <A href={`${REPO}#fetching-data-on-the-server`}>README’s “Fetching data on the server”</A>{' '}
-          shows the same steps for any framework.
         </li>
         <li>
           The server checks a dashboard with <C>loadDashboard</C> before it saves it and again when
@@ -311,6 +292,25 @@ export default function FrameworksPage() {
           are registered. The server checks each of those again on every request.
         </li>
       </ul>
+      <H3 id="first-load">Data in the first response</H3>
+      <P>
+        Vite renders in the browser only. The other three render the page on the server first. With
+        React Router the tiles show Loading in that first HTML and fetch their data in the browser.
+      </P>
+      <P>
+        Next.js and TanStack Start also fetch the tiles’ data on the server, so the first HTML has
+        the numbers. Each has a second set of data sources,{' '}
+        <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>
+          <C>server/data-sources.ts</C>
+        </A>
+        , with the same ids as the browser’s, that call the server’s own functions instead of making
+        a request. <C>dashboardQueries</C> from <C>@tileloom/core/queries</C> lists the queries the
+        dashboard will make, the server runs them, and the results go to the browser with the page.
+        A query that fails on the server is left out, and that tile loads in the browser instead.
+        After the first load, the tiles fetch in the browser, as in the other two examples. The root{' '}
+        <A href={`${REPO}#fetching-data-on-the-server`}>README’s “Fetching data on the server”</A>{' '}
+        shows the same steps for any framework.
+      </P>
 
       <H2 id="other-frameworks">If your framework isn’t listed</H2>
       <P>
