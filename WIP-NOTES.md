@@ -7,7 +7,7 @@ check on the misnamed-key message is untested; and a comment in `tests/build-out
 every dashboard downloads each `chunk-*` file, which is not true of the one the wizard and the
 form tile share"
 
-Status: engineer round 1 done. Next: review round 1. Review rounds used: 0 of 3.
+Status: review round 1 CHANGES REQUIRED. Next: engineer round 2. Review rounds used: 1 of 3.
 
 Coordinator decision: keep optional part (b) of gap 2 and add the sentence to decision 158.
 
@@ -145,3 +145,18 @@ None (tests and comments only; direct commit to main).
   make it fail; needs its own investigation.
 - Source comments in `HostFilter.tsx:19-20` and `wizard/HostField.tsx:15` that say a split-off
   chunk is loaded by every dashboard: candidate one-line follow-up for the roadmap.
+
+## Review round 1: CHANGES REQUIRED
+
+1. Blocking: `packages/react/src/wizard/AddWidgetDialog.offline-inputs.test.tsx` lines 83-104,
+   test "the next opening tries again" depends on test (a) running first (Field.tsx caches the
+   module-level `HostField`). Run alone it passes even with the latching mutation; with
+   `--sequence.shuffle --sequence.seed=3` test (a) fails. Fix: fold part (b) into the end of
+   test (a) (after "Add", set `net.online = true`, reopen the wizard, walk to step 2, expect
+   Store `data-host="text"`), or move (b) to its own file that first fails offline, then goes
+   online and reopens. Reset `net.online` in `afterEach` if the flag stays shared.
+
+Non-blocking: line 84 title reads oddly as a top-level title if (b) stays separate; line 35
+module-level `console.error` spy never restored (fine).
+
+Everything else (mutations 1-3, spec coverage, security, pnpm verify) passed.
