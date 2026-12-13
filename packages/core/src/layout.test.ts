@@ -83,12 +83,36 @@ describe('deriveLayout', () => {
       item('notes', 9, 4, 3, 2),
     ];
     expect(deriveLayout(lg, GRID_COLUMNS.md)).toEqual([
-      item('revenue', 0, 0, 2, 2),
+      item('revenue', 0, 0, 3, 2),
       item('orders', 3, 0, 2, 2),
       item('trend', 5, 0, 5, 4),
       item('top', 0, 2, 5, 4),
-      item('map', 5, 4, 2, 2),
+      item('map', 5, 4, 3, 2),
       item('notes', 8, 4, 2, 2),
+    ]);
+  });
+
+  // Rounding each width down left the last md column empty (decision 21).
+  it('fills a full lg row out to the last column of the md grid', () => {
+    const tryIt = [item('a', 0, 0, 4, 3), item('b', 4, 0, 8, 3)];
+    expect(deriveLayout(tryIt, GRID_COLUMNS.md)).toEqual([
+      item('a', 0, 0, 3, 3),
+      item('b', 3, 0, 7, 3),
+    ]);
+    const thirds = [item('a', 0, 0, 4, 2), item('b', 4, 0, 4, 2), item('c', 8, 0, 4, 2)];
+    expect(deriveLayout(thirds, GRID_COLUMNS.md)).toEqual([
+      item('a', 0, 0, 3, 2),
+      item('b', 3, 0, 4, 2),
+      item('c', 7, 0, 3, 2),
+    ]);
+  });
+
+  it('still rounds widths down on grids under six columns', () => {
+    // 8 of 12 columns is 2.67 of 4: two columns, not three.
+    const lg = [item('a', 0, 0, 8, 2), item('b', 8, 0, 4, 2)];
+    expect(deriveLayout(lg, GRID_COLUMNS.xs)).toEqual([
+      item('a', 0, 0, 2, 2),
+      item('b', 2, 0, 2, 2),
     ]);
   });
 

@@ -218,6 +218,12 @@ this kind or a decision to raise it.
   `md` and `sm` look like `lg`; on narrower grids tiles flow into the first free spot, which
   reads like a stacked mobile view. Derived layouts never overlap. Adding a widget puts it in
   the first free spot of every stored breakpoint; derived breakpoints pick it up from `lg`.
+- On grids of 6 or more columns a derived tile's two edges are scaled and rounded, and its
+  width is the gap between them. Rounding each width down left the last `md` column empty:
+  4 + 8 of 12 columns became 3 + 6 of 10, short of the toolbar's right edge, which is what a
+  dashboard 997 to 1200px wide (the Vite starter's `#root` is 1126px) showed with no host CSS.
+  Grids under 6 columns still round widths down, so phone layouts didn't change. Stored
+  overrides are left as they are.
 
 ## Runtime
 
@@ -314,6 +320,12 @@ this kind or a decision to raise it.
     Presets: `themes/shadcn.css` (Tailwind v4 tokens) and `themes/shadcn-v3.css` (HSL channels).
     They're opt-in because mapping `--primary` automatically would break pages that define it in
     a different format.
+    Text alignment is the exception to inheriting: `.tl-root` sets `text-align: start` in the
+    `base` layer at zero specificity. A page that centers its text, as the Vite starter's `#root`
+    does, otherwise centered tile titles, numbers and the wizard. It is set on the root only, so
+    `tl:text-center` inside still centers, `start` follows `dir="rtl"`, and a host can override
+    it with `.tl-root { text-align: … }`. Unlayered host rules on elements (`h2 {}`) still win
+    over tileloom's layered styles; that is left for later.
 30. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
 
 ## Docs

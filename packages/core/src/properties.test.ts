@@ -390,6 +390,67 @@ describe('layout placement', () => {
     );
   });
 
+  // A row of lg tiles from edge to edge, each wide enough to stay at least MIN_DERIVED_WIDTH
+  // columns on a grid of `count` columns (narrower ones are widened, and then can't all fit).
+  const fullRow = (count: number): fc.Arbitrary<LayoutItem[]> => {
+    const least = Math.ceil((MIN_DERIVED_WIDTH * GRID_COLUMNS.lg) / count);
+    return fc
+      .array(
+        fc.record({
+          w: fc.integer({ min: least, max: GRID_COLUMNS.lg }),
+          h: fc.integer({ min: 1, max: 6 }),
+        }),
+        { minLength: 1, maxLength: 6 },
+      )
+      .map((tiles) => {
+        const row: LayoutItem[] = [];
+        let x = 0;
+        for (const [index, tile] of tiles.entries()) {
+          // The last tile, or one that would leave too little room for another, takes the rest.
+          const last = index === tiles.length - 1 || x + tile.w > GRID_COLUMNS.lg - least;
+          const w = last ? GRID_COLUMNS.lg - x : tile.w;
+          row.push({ i: `t${index}`, x, y: 0, w, h: tile.h });
+          x += w;
+          if (last) break;
+        }
+        return row;
+      });
+  };
+
+  it('deriveLayout fills the whole row on grids of 6 or more columns when lg does', () => {
+    fc.assert(
+      fc.property(
+        fc
+          .integer({ min: 6, max: GRID_COLUMNS.lg })
+          .chain((count) => fc.tuple(fc.constant(count), fullRow(count))),
+        ([count, row]) => {
+          const derived = deriveLayout(row, count);
+          expect(derived.every((entry) => entry.y === 0)).toBe(true);
+          let edge = 0;
+          for (const entry of [...derived].sort((a, b) => a.x - b.x)) {
+            expect(entry.x).toBe(edge);
+            edge = entry.x + entry.w;
+          }
+          expect(edge).toBe(count);
+        },
+      ),
+    );
+  });
+
+  it('deriveLayout still rounds widths down on grids under 6 columns', () => {
+    fc.assert(
+      fc.property(items(GRID_COLUMNS.lg), fc.integer({ min: 1, max: 5 }), (lg, count) => {
+        const widths = new Map(deriveLayout(lg, count).map((entry) => [entry.i, entry.w]));
+        for (const entry of lg) {
+          const scaled = Math.floor((entry.w * count) / GRID_COLUMNS.lg);
+          expect(widths.get(entry.i)).toBe(
+            Math.min(count, Math.max(Math.min(MIN_DERIVED_WIDTH, count), scaled)),
+          );
+        }
+      }),
+    );
+  });
+
   it('adding a tile and removing it again leaves every stored layout as it was', () => {
     fc.assert(
       fc.property(items(GRID_COLUMNS.lg), items(GRID_COLUMNS.sm), (lg, sm) => {

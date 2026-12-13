@@ -233,11 +233,19 @@ skips this list:
       mouse does nothing the first time, because the message disappears on blur and the button
       moves up from under the pointer before the click lands (decision 193)
 - [x] Set the dashboard title and refresh interval from edit mode
-- [ ] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
+- [x] In a new Vite app the dashboard looks broken until the starter stylesheet is removed: the
       starter's `#root { text-align: center }` centers tile titles, values and the wizard's
       text, and the grid stops short of the Edit button's right edge. A dashboard should lay
       its own text out the same way whatever `text-align` the host page sets (found while
-      following the docs' Try it now page in a fresh `npm create vite` project)
+      following the docs' Try it now page in a fresh `npm create vite` project). `.tl-root` now
+      sets `text-align: start`, which follows `dir="rtl"`. Grids of 6 or more columns round both
+      edges of a tile, so the `md` grid fills the row (decisions 21 and 29)
+- [ ] A host's own element rules outside a cascade layer beat tileloom's layered utilities: the
+      Vite starter's `h2 { font-size: 24px; margin: 0 0 8px }` makes the dashboard title and
+      dialog headings 24px and lifts the title above the toolbar buttons, and an older starter's
+      `button { padding: … }` restyles tileloom's buttons. Decide how tileloom keeps its own
+      layout without raising specificity everywhere (found while fixing the host `text-align`
+      item, 2026-12-13)
 - [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs

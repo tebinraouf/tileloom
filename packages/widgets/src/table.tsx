@@ -135,7 +135,7 @@ function TableView({
                 const label = String(header.column.columnDef.header);
                 const sorted = header.column.getIsSorted();
                 const numeric = result.columns[index]?.type === 'number';
-                const align = numeric ? 'tl:text-right' : 'tl:text-left';
+                const align = numeric ? 'tl:text-right' : 'tl:text-start';
                 return (
                   <th
                     key={header.id}

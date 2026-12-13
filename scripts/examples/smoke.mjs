@@ -537,6 +537,26 @@ async function manager({
   const save = page.getByRole('button', { name: 'Save', exact: true });
   await save.waitFor();
 
+  step("the page's text-align doesn't reach the dashboard's text");
+  // The Vite starter centers everything in #root. The style is gone after the reload below.
+  await page.addStyleTag({ content: 'body { text-align: center; }' });
+  await page.getByRole('button', { name: 'Add widget', exact: true }).click();
+  const wizard = page.getByRole('dialog', { name: 'Add a widget' });
+  for (const [what, locator] of [
+    ["the dashboard's title", page.getByRole('heading', { level: 2, name: 'Store overview' })],
+    ["a tile's title", tile(page, 'Revenue').getByRole('heading', { level: 3 })],
+    ["the KPI's value", tile(page, 'Revenue').getByText(MONEY).first()],
+    ["the wizard's title", wizard.getByRole('heading', { level: 2 })],
+    ["the wizard's first widget type", wizard.getByRole('radio').first().locator('xpath=..')],
+  ]) {
+    const align = await locator.evaluate(
+      (node) => node.ownerDocument.defaultView.getComputedStyle(node).textAlign,
+    );
+    assert.equal(align, 'start', `${what} is aligned ${align} on a page that centers its text`);
+  }
+  await wizard.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await wizard.waitFor({ state: 'hidden' });
+
   step('an edit is saved and survives a reload');
   await page.getByRole('button', { name: 'Dashboard settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Dashboard settings' });

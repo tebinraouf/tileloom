@@ -210,6 +210,10 @@ describe('AppView', () => {
       'aria-sort',
       'ascending',
     );
+    // Browsers center a th whose parent's text-align is `start`, so the th must set it itself.
+    for (const header of screen.getAllByRole('columnheader')) {
+      expect(header).toHaveClass('tl:text-start');
+    }
 
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Next' }));
