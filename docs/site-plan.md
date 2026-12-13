@@ -188,6 +188,10 @@ whose components are in `docs/examples/actions/inputs.tsx`. Its steps submit wit
 click, because of the roadmap item about the submit button ignoring a click while a field
 message is showing; change the step back to a click when that is fixed. Update the section when
 the built-in input learns to use a field's format, or `InputProps` gets a top-level `kind`.
+"Draw the filter bar with your inputs" (a fifth demo, `Step5.tsx` and `select.tsx`) covers the
+filter bar and the editing dialogs. It says this needs 0.11.0, which wasn't on npm when it was
+written: once 0.11.0 is released, drop the paragraph about 0.10.0. Update its last list when
+Edit filters' dropdowns, Choices box or default dates start using the map (ROADMAP).
 
 ### Reference
 
@@ -256,3 +260,7 @@ Do one of these in a run when it matters more than the next page.
   tiles' data on the server (a "Data in the first response" section, the View Source check, the
   smoke test's scripts-off check), and the port-3000 examples say to open the address the
   terminal prints, with the command for another port.
+- 2026-12-13: Forms and actions covers the filter bar and the editing dialogs drawn with
+  `inputComponents`: a fifth demo with a select of the reader's own in the filter bar and the
+  form, which keys the bar uses, and what stays built-in. The page no longer says the bar keeps
+  tileloom's inputs.
