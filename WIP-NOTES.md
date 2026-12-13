@@ -4,7 +4,7 @@ Roadmap item: "In a new Vite app the dashboard looks broken until the starter st
 removed: the starter's `#root { text-align: center }` centers tile titles, values and the
 wizard's text, and the grid stops short of the Edit button's right edge."
 
-Status: engineer round 2 done (2026-12-13). Next: review round 2.
+Status: review round 2 PASSED (2026-12-13). Next: squash to main.
 
 Engineer round 2: `tl:text-start` moved from `<thead>` to each `<th>` in pages.tsx; AppView test
 and `apps/crm/smoke.mjs` assert it; ROADMAP item text restored with a short summary. Note: the
@@ -127,3 +127,9 @@ numeric mirroring. Any new prop or token.
 4. Non-blocking. ROADMAP.md item reword dropped the provenance ("found while following the docs'
    Try it now page in a fresh `npm create vite` project") and is one long sentence. Keep the
    original finding and add a short summary.
+
+### Round 2: PASS
+
+Non-blocking: no regression test for the widgets table `tl:text-start` header; the left-out
+"unlayered host element rules" follow-up is not on the ROADMAP (added in the main commit); docs
+pages still say the starter centres all text (docs agent).
