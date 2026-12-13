@@ -33,3 +33,7 @@ ours: lost click on Create order after a field message (already in ROADMAP).
 Round 3 (completed, light/dark/360px, dialog fits). Fixed: removed `colorScheme` from
 PillSelect (it inherits the page's; the explicit one could open a dark list in a light app).
 Left: version-number note (packages are 0.10.0 until the release bumps them).
+
+**DONE.** Squashed onto main as d14b7cf on 2026-12-13. The branch could not be deleted from the
+scheduled run (the delete was refused). Nothing here is left to do: delete this branch, and do
+not continue it.
