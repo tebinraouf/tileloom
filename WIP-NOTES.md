@@ -4,7 +4,7 @@ Roadmap item: "In a new Vite app the dashboard looks broken until the starter st
 removed: the starter's `#root { text-align: center }` centers tile titles, values and the
 wizard's text, and the grid stops short of the Edit button's right edge."
 
-Status: engineer round 1 done (2026-12-13). Next: review round 1.
+Status: review round 1 CHANGES REQUIRED (2026-12-13). Next: engineer round 2.
 
 Engineer round 1 notes: core (with zod/mini) at 11989/12000 B after reusing `rowSpot` in
 `findFreeSpot` to offset the fix; full-row property narrowed to lg tiles at least
@@ -109,4 +109,17 @@ numeric mirroring. Any new prop or token.
 
 ## Review findings
 
-(none yet)
+### Round 1: CHANGES REQUIRED
+
+1. Blocking. `packages/app/src/react/pages.tsx:92`: `tl:text-start` on `<thead>` makes every
+   `<th>` centre (the UA centres a `th` whose parent's text-align is the initial value, and
+   `start` is the initial value). Fix: remove the class from `<thead>` and put `tl:text-start` on
+   each `<th>`, as `packages/widgets/src/table.tsx` does. Ideally add a browser assertion on an
+   app table header's computed text-align.
+2. Non-blocking. core (with zod/mini) at 11.99/12 kB, about 10 B headroom; note it for the next
+   core change. Never raise the limit.
+3. Non-blocking. Docs pages owned by the docs agent are now out of date: TryItPage.tsx:116-117,
+   VitePage.tsx:143 and :362. Report to the owner/docs agent; do not edit.
+4. Non-blocking. ROADMAP.md item reword dropped the provenance ("found while following the docs'
+   Try it now page in a fresh `npm create vite` project") and is one long sentence. Keep the
+   original finding and add a short summary.
