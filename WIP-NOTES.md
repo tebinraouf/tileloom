@@ -12,6 +12,13 @@ Done:
   `examples/actions/select.tsx`, walkthrough, table of filter type -> key, notes.
 - Removed the stale sentence.
 
-Todo: scratch-project check with packed tarballs, reviewer rounds, site-plan.md note, squash.
+Todo: reviewer round 2, site-plan.md note, squash.
 
-Review rounds: 0 so far.
+Scratch project (Vite + pnpm pack tarballs): built and ran as the page says.
+
+Round 1 (completed the section; table and bullets checked against HostFilter.tsx). Fixed:
+select.tsx comment said clearing a filter shows every region (tiles wait instead; label now
+"None"); the default/null bullet is now about dropdown filters only (text and number differ);
+0.10.0 sentence names Edit filters and settings dialogs (wizard already used the map); step 2
+says new orders go to North; step 1 mentions the disabled "Choose…" line. Not ours: possible
+scripted-focus "Required" on a filled Product (low confidence, also in demo 1).

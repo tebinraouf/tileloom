@@ -44,9 +44,9 @@ export function PillSelect({
         boxShadow: invalid ? '0 0 0 2px #dc2626' : undefined,
       }}
     >
-      {/* A field that isn't required can go back to nothing: for a filter, every region. */}
+      {/* A required field starts on this line. One that isn't required can go back to it. */}
       <option value="" disabled={field.required}>
-        {field.required ? 'Choose…' : 'Any'}
+        {field.required ? 'Choose…' : 'None'}
       </option>
       {field.choices.map((choice, at) => (
         <option key={String(choice)} value={String(at)}>

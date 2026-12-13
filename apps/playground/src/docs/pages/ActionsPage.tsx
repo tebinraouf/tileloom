@@ -555,21 +555,24 @@ export default function ActionsPage() {
       </P>
       <P>
         This needs <C>@tileloom/react</C> 0.11.0 or later, which isn’t on npm yet. With 0.10.0, the
-        version on npm today, the code below runs as it is, but the filter bar and the editing
-        dialogs keep tileloom’s inputs.
+        version on npm today, the code below runs as it is, but the filter bar and the Edit filters
+        and dashboard settings dialogs keep tileloom’s inputs.
       </P>
       <Demo label="Live demo: a filter bar drawn with your own select">
         <Step5 />
       </Demo>
       <Steps>
         <li>
-          <strong>Open the Region filter.</strong> It is your select, with North and South. Your
-          component gets the options’ texts, “North” and “South”, as <C>field.choices</C>. It never
-          sees the values <C>north</C> and <C>south</C> that the data sources get.
+          <strong>Open the Region filter.</strong> It is your select: North and South under a
+          disabled “Choose…” line, which it draws for a required field. Your component gets the
+          options’ texts, “North” and “South”, as <C>field.choices</C>. It never sees the values{' '}
+          <C>north</C> and <C>south</C> that the data sources get.
         </li>
         <li>
           <strong>Pick South.</strong> The count and the table show only south orders. tileloom maps
-          the text your component sent back to the option’s value and applies the filter.
+          the text your component sent back to the option’s value and applies the filter. This form
+          doesn’t ask for a region, so the orders it creates go to North: switch back to North to
+          see them.
         </li>
         <li>
           <strong>Look at Product in the form.</strong> It is drawn by the same component, with the
@@ -623,9 +626,10 @@ export default function ActionsPage() {
           when one shows no text. Your component couldn’t tell those options apart.
         </li>
         <li>
-          A filter with a default, like Region, always has a value. Its <C>field.required</C> is
-          true and a <C>null</C> from your component is ignored. A filter without one can be cleared
-          with <C>null</C>, but then the tiles that read it wait for a value.
+          A dropdown filter with a default, like Region, always has a value. Its{' '}
+          <C>field.required</C> is true and tileloom ignores a <C>null</C> from your component. A
+          dropdown filter without a default can be cleared with <C>null</C>, and the tiles that read
+          it then wait for a value.
         </li>
         <li>
           In edit mode, the text and number boxes of the Edit filters and dashboard settings dialogs
