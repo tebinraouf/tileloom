@@ -636,6 +636,41 @@ come from your schemas only. Saved dashboard JSON can't choose a component. A ke
 field uses is ignored. The four field type names are taken, so don't name a format `text`,
 `number`, `boolean` or `select`.
 
+One component can serve more than one field type. Each component gets `kind`, the field's type,
+the same as `field.kind`. For a format it's the type of the field the format sits on, so a
+`date` component gets `'text'`. Name the types the component takes (`InputProps<'text' |
+'number'>`) and `switch (props.kind)` narrows `value` and `onChange`, with no cast:
+
+```tsx
+function BoxInput(props: InputProps<'text' | 'number'>) {
+  const common = {
+    ...props.controlProps,
+    className: 'my-input',
+    disabled: props.disabled,
+    readOnly: props.readOnly,
+    onBlur: props.onBlur,
+  };
+  switch (props.kind) {
+    case 'text':
+      return (
+        <input {...common} value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+      );
+    case 'number':
+      return (
+        <input
+          {...common}
+          inputMode="decimal"
+          value={props.value ?? ''}
+          onChange={(e) => props.onChange(e.target.value === '' ? null : Number(e.target.value))}
+        />
+      );
+  }
+  return null;
+}
+
+const inputComponents: InputComponents = { text: BoxInput, number: BoxInput };
+```
+
 What a component has to do:
 
 - Spread `controlProps` on the one element that takes focus. It carries the `id` and the ARIA
@@ -646,6 +681,8 @@ What a component has to do:
   while a confirm question is open or the action runs). A change made while read-only is
   dropped.
 - Don't render a label, help text or an error message. Style the invalid state from `invalid`.
+- `kind` isn't an HTML attribute. If you spread the rest of the props onto an element, leave it
+  out.
 - Call `preventDefault()` on an Enter or Escape key press the control uses itself, to pick an
   option or close a popup. Otherwise Enter submits the form and Escape closes the wizard.
 - Render a popup into `element.closest('dialog') ?? document.body`, or use the Popover API. The

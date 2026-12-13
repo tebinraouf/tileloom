@@ -91,14 +91,18 @@ export function Radios({
   );
 }
 
-/** Written for every field type at once, narrowing on `field.kind`. */
+/** Written for every field type at once, narrowing on `kind`. */
 export function AnyInput(props: InputProps) {
-  if (props.field.kind === 'text') return <TextInput {...(props as InputProps<'text'>)} />;
-  return (
-    <output {...props.controlProps} data-host="any">
-      {String(props.value)}
-    </output>
-  );
+  switch (props.kind) {
+    case 'text':
+      return <TextInput {...props} />;
+    default:
+      return (
+        <output {...props.controlProps} data-host="any">
+          {String(props.value)}
+        </output>
+      );
+  }
 }
 
 export const hostInputs: InputComponents = {
