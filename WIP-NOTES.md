@@ -1,6 +1,6 @@
 # WIP: Host input components, follow-ups
 
-Status: engineer round 1 done. Next: review round 1.
+Status: done, merged to main as 559fdc9; delete this branch.
 Review rounds used: 0 of 3.
 
 ## Design spec
