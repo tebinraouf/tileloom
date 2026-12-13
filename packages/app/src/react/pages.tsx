@@ -520,14 +520,20 @@ function RecordForm({
   );
 }
 
+/**
+ * A saved dashboard. Its context is the host's plus the app's shared state, so a tile can follow
+ * a filter picked on another page: `bind('owner')`.
+ */
 export function DashboardPage({
   name,
   editable,
   title,
+  state,
 }: {
   name: string;
   editable?: boolean;
   title: string;
+  state: Readonly<Record<string, unknown>>;
 }) {
   const { dashboards, context } = useApp();
   const client = useQueryClient();
@@ -551,7 +557,7 @@ export function DashboardPage({
         widgetTypes={dashboards.widgetTypes}
         dataSources={dashboards.dataSources}
         actions={dashboards.actions}
-        context={context}
+        context={{ ...context, ...state }}
         canEdit={!!editable && !!save}
         onSave={
           save

@@ -73,6 +73,7 @@ export function AppPage() {
         name={view.dashboard}
         editable={view.editable}
         title={route.title}
+        state={state}
       />
     );
   }

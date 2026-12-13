@@ -123,7 +123,9 @@ this list. It takes in the app-level state list below (decision 180):
 - [x] Actions with entity invalidation and optimistic updates (decision 174)
 - [x] Typed React blocks and pages as the escape hatch (decision 178)
 - [x] Editable pages saved through the storage adapter (decisions 112, 172)
-- [ ] `examples/crm` on TanStack Start with over a million seeded rows and two roles (decision 179)
+- [x] The CRM on TanStack Start with over a million seeded rows and two roles (decision 179),
+      driven in Chromium by CI. It's in `apps/crm` until `@tileloom/app` is on npm, because an
+      example installs from npm
 - [ ] The catalog and its generated prompt (decision 176)
 - [ ] `@tileloom/mcp`: read the catalog, validate a spec, preview pages, run migrations
       (decision 176)

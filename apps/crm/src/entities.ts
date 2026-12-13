@@ -1,105 +1,81 @@
-// The CRM's records: what each one holds and where it lives. This is code, written once; the
-// app spec in app.ts only names it.
-import * as z from 'zod';
+// The CRM's records and the one action on them: written once, named by the app spec in app.ts.
+// Each source calls a server function in records.functions.ts.
 import {
   defineAction,
   defineCatalog,
   defineEntity,
-  runPlan,
   type EntitySource,
+  type HostContext,
 } from '@tileloom/app';
-import { seed } from './seed';
+import { FIELDS, type EntityName, type RowOf } from './fields.ts';
+import {
+  createRecord,
+  getRecord,
+  listRecords,
+  markDealWon,
+  updateRecord,
+} from './records.functions.ts';
 
-const data = seed();
+/** Only managers get the buttons; the server refuses a viewer's write either way. */
+const managers = (_operation: string, context: HostContext) => context.role === 'manager';
 
-// shortcut: every source reads the seeded rows in memory. The next step moves `list` and `get`
-// to server functions so the browser never holds the million deals.
-function memorySource<Row extends { id: string }>(
-  rows: Row[],
-  search: readonly (keyof Row)[],
-): EntitySource<Row> {
+function serverSource<E extends EntityName>(entity: E): EntitySource<RowOf<E>> {
   return {
-    list: async (plan) => runPlan(rows, plan, search),
-    get: async (id) => rows.find((row) => row.id === id) ?? null,
-    update: async (id, patch) => {
-      const row = rows.find((candidate) => candidate.id === id);
-      if (!row) throw new Error(`No record ${id}.`);
-      return Object.assign(row, patch);
-    },
+    allows: managers,
+    // `as never`: the plan's types allow `undefined` in `where`, which JSON drops on the way.
+    list: (plan) =>
+      listRecords({
+        data: { entity, plan: { ...plan, limit: plan.limit ?? 50 } as never },
+      }) as never,
+    get: (id) => getRecord({ data: { entity, id } }) as never,
+    create: (input) => createRecord({ data: { entity, input } }) as never,
+    update: (id, patch) => updateRecord({ data: { entity, id, patch } }) as never,
   };
 }
 
 export const user = defineEntity({
   name: 'User',
   plural: 'Users',
-  fields: z.object({ id: z.string(), name: z.string(), email: z.email() }),
+  fields: FIELDS.user,
   title: 'name',
   search: ['name', 'email'],
-  source: memorySource(data.users, ['name', 'email']),
+  source: { ...serverSource('user'), create: undefined, update: undefined },
 });
 
 export const company = defineEntity({
   name: 'Company',
   plural: 'Companies',
-  fields: z.object({
-    id: z.string(),
-    name: z.string(),
-    domain: z.string(),
-    industry: z.enum(['Software', 'Retail', 'Health', 'Finance', 'Manufacturing']),
-    ownerId: z.string().meta({ ref: 'user' }),
-  }),
+  fields: FIELDS.company,
   title: 'name',
   search: ['name', 'domain'],
-  source: memorySource(data.companies, ['name', 'domain']),
+  source: serverSource('company'),
 });
 
 export const contact = defineEntity({
   name: 'Contact',
   plural: 'Contacts',
-  fields: z.object({
-    id: z.string(),
-    name: z.string(),
-    email: z.email(),
-    title: z.string(),
-    companyId: z.string().meta({ ref: 'company' }),
-    ownerId: z.string().meta({ ref: 'user' }),
-  }),
+  fields: FIELDS.contact,
   title: 'name',
   search: ['name', 'email'],
-  source: memorySource(data.contacts, ['name', 'email']),
+  source: serverSource('contact'),
 });
 
 export const deal = defineEntity({
   name: 'Deal',
   plural: 'Deals',
-  fields: z.object({
-    id: z.string(),
-    name: z.string(),
-    companyId: z.string().meta({ ref: 'company' }),
-    ownerId: z.string().meta({ ref: 'user' }),
-    stage: z.enum(['Lead', 'Qualified', 'Proposal', 'Won', 'Lost']),
-    amount: z.number().meta({ format: 'currency' }),
-    closeDate: z.iso.date(),
-  }),
+  fields: FIELDS.deal,
   title: 'name',
   search: ['name'],
-  source: memorySource(data.deals, ['name']),
+  source: serverSource('deal'),
 });
 
 export const activity = defineEntity({
   name: 'Activity',
   plural: 'Activities',
-  fields: z.object({
-    id: z.string(),
-    kind: z.enum(['Call', 'Email', 'Meeting', 'Note']),
-    summary: z.string(),
-    dealId: z.string().meta({ ref: 'deal' }),
-    ownerId: z.string().meta({ ref: 'user' }),
-    at: z.iso.datetime(),
-  }),
+  fields: FIELDS.activity,
   title: 'summary',
   search: ['summary'],
-  source: memorySource(data.activities, ['summary']),
+  source: serverSource('activity'),
 });
 
 export const markWon = defineAction(deal, {
@@ -107,19 +83,9 @@ export const markWon = defineAction(deal, {
   description: 'Closes an open deal as won today and logs it as an activity.',
   changes: [activity],
   optimistic: () => ({ stage: 'Won' }),
-  allows: (record) => record.stage !== 'Won' && record.stage !== 'Lost',
-  run: async (record, context) => {
-    const today = new Date().toISOString().slice(0, 10);
-    await deal.source.update!(record.id, { stage: 'Won', closeDate: today }, context);
-    data.activities.push({
-      id: `a${data.activities.length}`,
-      kind: 'Note',
-      summary: `Marked ${record.name} as won`,
-      dealId: record.id,
-      ownerId: record.ownerId,
-      at: new Date().toISOString(),
-    });
-  },
+  allows: (record, context) =>
+    context.role === 'manager' && record.stage !== 'Won' && record.stage !== 'Lost',
+  run: (record) => markDealWon({ data: { id: record.id } }),
 });
 
 export const catalog = defineCatalog({
