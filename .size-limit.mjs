@@ -105,7 +105,7 @@ export default [
   {
     name: '@tileloom/react host filter chunk (loaded when a dashboard with filters has inputComponents, unminified)',
     path: 'packages/react/dist/HostFilter-*.js',
-    limit: '2.5 kB',
+    limit: '2.25 kB',
     rolldown: false,
   },
   {

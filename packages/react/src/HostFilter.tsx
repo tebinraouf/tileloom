@@ -1,11 +1,13 @@
 import {
+  cloneElement,
   useEffect,
   useId,
-  useRef,
   useState,
-  type FocusEvent,
   type KeyboardEvent,
+  type HTMLAttributes,
+  type ReactElement,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react';
 import type { DashboardVariable, VariableValue } from '@tileloom/core';
 import type { Draft, EditEvent } from './FilterBar';
@@ -17,7 +19,10 @@ import type HostFieldComponent from './wizard/HostField';
 // this file imports no tileloom code, only types: a module shared with index.js or another lazy
 // file would be split into a `chunk-*` file that every dashboard loads (decision 158). So
 // `isDev` and the value lookup are repeated, class names are plain strings, and HostField
-// arrives through `import()`.
+// arrives through `import()`. The file is measured as built, not minified, so its shape is
+// chosen for bytes: each host field reuses the built-in field's frame, label and error (with
+// `cloneElement`) and reads the value its built-in control shows, one handler serves each pair
+// of composition events, and one element serves text, number and dropdown.
 declare const process: { env: Record<string, string | undefined> };
 const isDev: boolean = (() => {
   try {
@@ -27,6 +32,10 @@ const isDev: boolean = (() => {
   }
 })();
 
+// True during an IME composition, when nothing is applied; its end schedules the change. There
+// is one composition at a time on a page, so one flag serves every filter bar.
+let composing = false;
+
 // Set once the frame has arrived, so a filter bar mounted later starts with it.
 let HostField: typeof HostFieldComponent | undefined;
 
@@ -35,46 +44,20 @@ let HostField: typeof HostFieldComponent | undefined;
 const shown = new WeakMap<object, Set<string>>();
 function warnOnce(map: object, name: string, message: string) {
   const names = shown.get(map) ?? new Set();
-  shown.set(map, names);
-  if (!names.has(name)) console.error(message);
-  names.add(name);
+  if (!names.has(name)) console.error('tileloom: the ' + message);
+  shown.set(map, names.add(name));
 }
 
 /**
  * Runs `then` once focus is outside every filter bar, so no field is replaced while in use. It
  * looks again every quarter second until then, which costs fewer bytes than following focus.
+ * Setting `stop.off` ends the wait without running `then`.
  */
-const whenOutside = (then: () => void): unknown =>
-  document.activeElement?.closest('.tl-filters') ? setTimeout(whenOutside, 250, then) : then();
-
-/**
- * The host's component for a filter, or `undefined` for the built-in field. Own keys only, and a
- * value that is neither a function nor an object counts as absent (decision 154). A date range
- * uses `date` for each end and never `text`. A dropdown whose options can't be told apart by
- * their text keeps the built-in one, since the host's component is given the texts.
- */
-function pick(map: InputComponents | undefined, variable: DashboardVariable) {
-  const key = variable.type === 'dateRange' ? 'date' : variable.type;
-  const as = map && Object.hasOwn(map, key) ? map[key] : undefined;
-  if (typeof as !== 'function' && !(as && typeof as === 'object')) return undefined;
-  if (variable.type === 'select') {
-    const texts = variable.options.map((option) => option.label ?? option.value);
-    const twin = texts.find((text, index) => texts.indexOf(text) !== index);
-    if (twin !== undefined) {
-      if (isDev) {
-        warnOnce(
-          map!,
-          variable.name,
-          `tileloom: the "${variable.name}" filter has two options that show the same text ("${twin}"), so it keeps the built-in dropdown.`,
-        );
-      }
-      return undefined;
-    }
-    // A blank text reads as "nothing chosen" in the host's component.
-    if (texts.some((text) => !text.trim())) return undefined;
-  }
-  return as;
-}
+const whenOutside = (then: () => void, stop: { off?: boolean } = {}): unknown =>
+  stop.off ||
+  (document.activeElement?.closest('.tl-filters')
+    ? setTimeout(whenOutside, 250, then, stop)
+    : then());
 
 /** What the filter bar renders from. Timers and handlers read the newest copy of it. */
 export interface FilterBarState {
@@ -83,7 +66,6 @@ export interface FilterBarState {
   errors: ReadonlyMap<string, string>;
   labels: Labels;
   onCommit: (variable: DashboardVariable, value: VariableValue | undefined) => void;
-  values: Readonly<Record<string, VariableValue>>;
   map: InputComponents | undefined;
 }
 
@@ -96,12 +78,18 @@ interface HostFiltersProps {
 }
 
 /** Reports that the host's component couldn't be rendered. */
-function Failed({ onFail }: { onFail: () => void }) {
-  useEffect(onFail);
+function Failed({ onFail }: { onFail: (focused: boolean) => void }) {
+  // While this renders, the control that threw is still on the page, with focus if it had it.
+  const [had] = useState(() => document.activeElement);
+  useEffect(() => onFail(!had?.isConnected));
   return null;
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** A built-in field: a frame whose children are its label, its control and its error. */
+type Built = ReactElement<
+  HTMLAttributes<HTMLElement> & { children: [Built, Built, Built]; value: string }
+>;
+
 const NOT_TEXT = /^(button|submit|reset|checkbox|radio)$/;
 
 /**
@@ -111,59 +99,75 @@ const NOT_TEXT = /^(button|submit|reset|checkbox|radio)$/;
  * validation and announcements; the component draws the control only.
  */
 export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
-  const { variableDefinitions, labels, values, onCommit } = now;
+  const { variableDefinitions, labels, onCommit } = now;
   const map = now.map!;
   const id = useId();
   const [Frame, setFrame] = useState(() => HostField);
   // The component that threw, by filter. That filter shows its built-in field until another
   // component is passed.
   const [failed, setFailed] = useState<ReadonlyMap<string, unknown>>(new Map());
-  // True during an IME composition, when nothing is applied; its end schedules the change.
-  const composing = useRef(false);
-  // The filter bar and the index of the field that last had focus. When a component throws
-  // while its control has focus, the control is removed and focus falls to <body>; the built-in
-  // field then takes it. Leaving the field isn't tracked: the browser reports a removed control
-  // as a blur too, and the check for <body> keeps focus from being moved from anywhere else.
-  const focus = useRef<[Element, number]>(undefined);
-  const refocus = useRef<[Element, number]>(undefined);
-  const picks = variableDefinitions.map((variable) => pick(map, variable));
+  // The filter bar and the index of a field whose control had focus when its component threw.
+  const [refocus, setRefocus] = useState<[Element | null | undefined, number]>();
+
+  /**
+   * The host's component for a filter, or `undefined` for the built-in field. Own keys only, and
+   * a value that is neither a function nor an object counts as absent (decision 154). A date
+   * range uses `date` for each end and never `text`. A dropdown whose options can't be told
+   * apart by their text, or with a blank text, keeps the built-in one, since the host's
+   * component is given the texts.
+   */
+  const picks = variableDefinitions.map((variable) => {
+    const key = variable.type === 'dateRange' ? 'date' : variable.type;
+    const as = Object.hasOwn(map, key) ? map[key] : undefined;
+    if (Object(as) !== as) return;
+    if (variable.type === 'select') {
+      const texts = variable.options.map((option) => option.label ?? option.value);
+      const twin = texts.find((text, index) => texts.indexOf(text) !== index);
+      if (isDev && twin !== undefined) {
+        warnOnce(
+          map,
+          variable.name,
+          `"${variable.name}" filter has two options that show the same text ("${twin}"), so it keeps the built-in dropdown.`,
+        );
+      }
+      if (twin !== undefined || texts.some((text) => !text.trim())) return;
+    }
+    return as;
+  });
   const wanted = picks.some(Boolean);
 
-  // The frame is only downloaded when some filter has a component.
+  // The frame is only downloaded when some filter has a component. Unmounting stops the wait.
   useEffect(() => {
     if (Frame || !wanted) return;
+    const stop: { off?: boolean } = {};
     void import('./wizard/HostField').then(
-      (module) => {
-        HostField = module.default;
-        whenOutside(() => setFrame(() => module.default));
-      },
+      (module) => whenOutside(() => setFrame(() => (HostField = module.default)), stop),
       () => {},
     );
+    return () => {
+      stop.off = true;
+    };
   }, [Frame, wanted, map]);
 
   useEffect(() => {
-    const [bar, index] = refocus.current ?? [];
-    refocus.current = undefined;
-    if (document.activeElement === document.body) {
-      bar?.children[index!]?.querySelector<HTMLElement>('input, select')?.focus();
-    }
-  }, [failed]);
+    const [bar, index] = refocus ?? [];
+    bar?.children[index!]?.querySelector<HTMLElement>('input, select')?.focus();
+  }, [refocus]);
 
-  const host = (variable: DashboardVariable, index: number, as: InputComponent) => {
+  const host = (variable: DashboardVariable, index: number, as: InputComponent, built: Built) => {
     const Host = Frame!;
-    const { name } = variable;
+    const { name, type } = variable;
     const label = variable.label ?? name;
-    const value = Object.hasOwn(values, name) ? values[name] : undefined;
     const draft = now.drafts.get(name);
     const error = now.errors.get(name);
     // A variable with a default always has a value, so its field can't be left empty.
     const required = variable.default !== undefined;
-    const groupId = `${id}${index}`;
+    const groupId = id + index;
     // Hands `edit` a stand-in for the input event it reads (decision 188).
     const change = (parts: readonly string[]) =>
       edit(variable, parts, {
         currentTarget: { validity: {} },
-        nativeEvent: { isComposing: composing.current },
+        nativeEvent: { isComposing: composing },
       });
     const common = {
       as,
@@ -171,38 +175,35 @@ export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
       error,
       fallback: (
         <Failed
-          onFail={() => {
-            if (focus.current?.[1] === index) refocus.current = focus.current;
+          onFail={(focused) => {
+            if (focused) setRefocus([document.getElementById(groupId)?.parentElement, index]);
             setFailed((current) => new Map(current).set(name, as));
           }}
         />
       ),
     };
+    const compose = (event: SyntheticEvent) => {
+      composing = event.type === 'compositionstart';
+      if (!composing && draft) change(draft.parts);
+    };
     // Enter in a text box applies now, and keeps a form around the dashboard from being
     // submitted. Not on a button (a stepper or a picker's trigger), not in an open popup, and
     // not for a key press React hands over from a portaled popup.
     const listeners = {
-      onFocus: (event: FocusEvent) => {
-        focus.current = [event.currentTarget.parentElement!, index];
-      },
-      onCompositionStart: () => {
-        composing.current = true;
-      },
-      onCompositionEnd: () => {
-        composing.current = false;
-        if (draft) change(draft.parts);
-      },
+      id: groupId,
+      onCompositionStart: compose,
+      onCompositionEnd: compose,
       onKeyDown: (event: KeyboardEvent) => {
         const target = event.target as HTMLInputElement;
         if (
           event.key === 'Enter' &&
-          variable.type !== 'select' &&
+          type !== 'select' &&
           target.tagName === 'INPUT' &&
           !NOT_TEXT.test(target.type) &&
           event.currentTarget.contains(target) &&
           !event.defaultPrevented &&
           !event.nativeEvent.isComposing &&
-          !composing.current &&
+          !composing &&
           target.getAttribute('aria-expanded') !== 'true'
         ) {
           event.preventDefault();
@@ -211,31 +212,34 @@ export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
       },
     };
 
-    if (variable.type === 'dateRange') {
-      const range = typeof value === 'object' ? value : undefined;
-      const parts = draft?.parts ?? [range?.from ?? '', range?.to ?? ''];
+    if (type === 'dateRange') {
+      const [title, row, message] = built.props.children;
+      // What the built-in inputs show: the draft, or else the applied dates.
+      const parts = [0, 2].map((at) => row.props.children[at]!.props.value);
       // Focus moving to the other end hasn't left the range. A popup the component portals
       // elsewhere is not checked here: its own `onBlur` decides when focus has left.
       const end = (end: 0 | 1) => (
         <Host
           {...common}
           field={{
-            key: `${name}.${end ? 'to' : 'from'}`,
+            key: name + (end ? '.to' : '.from'),
             label: (end ? labels.filterDateTo : labels.filterDateFrom)(label),
             kind: 'text',
             format: 'date',
             required,
           }}
-          value={parts[end] ?? ''}
+          value={parts[end]!}
           onChange={(raw) => {
-            if (isDev && raw && !DATE.test(raw)) {
+            if (isDev && raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
               warnOnce(
                 map,
                 name,
-                `tileloom: the date component for "${name}" called onChange with "${raw}", but a date range filter takes dates as YYYY-MM-DD, or '' for none. The filter shows an error until both dates are valid.`,
+                `date component for "${name}" called onChange with "${raw}", but a date range filter takes dates as YYYY-MM-DD, or '' for none. The filter shows an error until both dates are valid.`,
               );
             }
-            change(end ? [parts[0] ?? '', raw] : [raw, parts[1] ?? '']);
+            const next = [...parts];
+            next[end] = raw;
+            change(next);
           }}
           onBlur={() =>
             setTimeout(() =>
@@ -244,88 +248,73 @@ export function HostFilters({ now, fields, edit, flush }: HostFiltersProps) {
           }
         />
       );
-      // Each end's label is for screen readers, and its error is shown once, under the pair.
-      return (
-        <div
-          key={name}
-          {...listeners}
-          id={groupId}
-          role="group"
-          aria-labelledby={`${groupId}l`}
-          className="tl:flex tl:w-80 tl:max-w-full tl:min-w-0 tl:flex-col tl:gap-1.5 tl:text-sm"
-        >
-          <span id={`${groupId}l`} title={label} className="tl:truncate tl:font-medium">
-            {label}
-          </span>
-          <div className="tl:flex tl:flex-wrap tl:items-center tl:gap-1.5 tl:[&>div]:min-w-32 tl:[&>div]:flex-1 tl:[&>div>label]:sr-only tl:[&>div>p]:hidden">
-            {end(0)}
-            <span aria-hidden className="tl:text-muted-foreground">
-              {labels.filterDateSeparator}
-            </span>
-            {end(1)}
-          </div>
-          {error && <p className="tl:text-xs tl:text-destructive">{error}</p>}
-        </div>
+      // The built-in field keeps its label and error; the error is shown once, under the pair.
+      // Each end's own label is for screen readers. The built-in `onBlur` is replaced: the
+      // component's `onBlur` above decides when focus has left the range.
+      return cloneElement(
+        built,
+        { ...listeners, onBlur: undefined },
+        title,
+        cloneElement(
+          row,
+          {
+            className:
+              row.props.className +
+              ' tl:[&>div]:min-w-32 tl:[&>div]:flex-1 tl:[&>div>label]:sr-only tl:[&>div>p]:hidden',
+          },
+          end(0),
+          row.props.children[1],
+          end(1),
+        ),
+        message,
       );
     }
 
-    let control;
-    if (variable.type === 'select') {
-      // The component shows and picks the options' texts; the filter gets the option's value.
-      // `null` clears a filter without a default, and is ignored for one with a default.
-      const { options } = variable;
-      const text = (option: { value: string; label?: string }) => option.label ?? option.value;
-      const chosen = options.find((option) => option.value === value);
-      control = (
-        <Host
-          {...common}
-          field={{ key: name, label, kind: 'select', choices: options.map(text), required }}
-          value={chosen ? text(chosen) : ''}
-          onChange={(raw) => {
-            if (raw || !required) {
-              onCommit(variable, options.find((option) => text(option) === raw)?.value);
-            }
-          }}
-        />
-      );
-    } else {
-      const number = variable.type === 'number';
-      control = (
-        <Host
-          {...common}
-          field={
-            number
-              ? { key: name, label, kind: 'number', integer: false, required }
+    // What the built-in control shows: the draft, or else the applied value; '' for none.
+    const { value } = built.props.children[1].props;
+    // A dropdown's component shows and picks the options' texts; the filter gets the option's
+    // value. `null` clears a filter without a default, and is ignored for one with a default.
+    const options = type === 'select' ? variable.options : [];
+    const texts = options.map((option) => option.label ?? option.value);
+    // The built-in field's frame, with the host's frame in place of its label, control and error.
+    return cloneElement(
+      built,
+      { ...listeners, className: built.props.className + ' tl:[&>div>label]:truncate' },
+      <Host
+        {...common}
+        field={
+          type === 'select'
+            ? { key: name, label, kind: type, choices: texts, required }
+            : type === 'number'
+              ? { key: name, label, kind: type, integer: false, required }
               : { key: name, label, kind: 'text', required: false }
-          }
-          value={draft?.parts[0] ?? value?.toString() ?? ''}
-          onChange={(raw) => change([raw])}
-          onBlur={() => flush(name, true)}
-        />
-      );
-    }
-    return (
-      <div
-        key={name}
-        {...listeners}
-        className="tl:w-48 tl:max-w-full tl:min-w-0 tl:[&>div>label]:truncate"
-      >
-        {control}
-      </div>
+        }
+        value={
+          type === 'select'
+            ? (texts[options.findIndex((option) => option.value === value)] ?? '')
+            : value
+        }
+        onChange={(raw) => {
+          if (type !== 'select') change([raw]);
+          else if (raw || !required) onCommit(variable, options[texts.indexOf(raw)]?.value);
+        }}
+        onBlur={() => flush(name, true)}
+      />,
     );
   };
 
   return variableDefinitions.map((variable, index) => {
     const as = picks[index];
     return Frame && as && failed.get(variable.name) !== as
-      ? host(variable, index, as)
+      ? host(variable, index, as, fields[index] as Built)
       : fields[index];
   });
 }
 
 /**
  * Puts the adapter into the filter bar once focus is outside every filter bar, so a field isn't
- * replaced while someone types in it. Its drafts live in the filter bar, so nothing is lost.
+ * replaced while someone types in it. Its drafts live in the filter bar, so nothing is lost. The
+ * wait ends by itself once the bar is gone, since focus can no longer be inside it.
  */
 export default function load(setHost: (next: () => typeof HostFilters) => void) {
   whenOutside(() => setHost(() => HostFilters));

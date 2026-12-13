@@ -135,7 +135,7 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
 
   // Timers and event handlers read the newest state and props through this. The adapter for the
   // host's inputs renders from it.
-  const now = { variableDefinitions, drafts, errors, labels, onCommit, announce, values, map };
+  const now = { variableDefinitions, drafts, errors, labels, onCommit, announce, map };
   const latest = useRef(now);
   useEffect(() => {
     latest.current = now;
@@ -229,6 +229,9 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
     onReset();
   };
 
+  // The host-input adapter (HostFilter.tsx) reuses these elements: a field's frame with its
+  // label, control and error as the three children, a date range's row with its two inputs
+  // either side of the separator, and the `value` each control shows. Keep that shape.
   const fields = variableDefinitions.map((variable) => {
     const { name } = variable;
     const label = variable.label ?? name;

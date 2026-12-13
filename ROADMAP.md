@@ -198,7 +198,8 @@ skips this list:
       settings dialog, which keep tileloom's own inputs (decision 160). The Edit filters chunk
       has about 40 B of its budget left (decision 188)
 - [ ] Host input components for the rest of Edit filters: the Type and Default dropdowns, the
-      default dates and the Choices box, once its chunk has room (decision 188)
+      default dates and the Choices box, once its chunk has room. It has about 19 B of its
+      4.5 kB budget left (decision 188)
 - [x] The `@tileloom/react initial load` budget counts what a view-only dashboard without a
       form tile downloads: `index.js` and the files it imports statically, worked out from the
       built files, with a 13.25 kB limit. The chunk the wizard, the form tile and Edit filters

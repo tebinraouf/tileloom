@@ -111,16 +111,21 @@ describe('the filter bar with inputComponents', () => {
     expect(field('Span, from')).toHaveAttribute('data-host', 'text');
     expect(field('Span, to')).toHaveAttribute('data-host', 'text');
     expect(screen.getByRole('group', { name: 'Span' })).toBeInTheDocument();
-    // Fields stay direct children of the bar, which its narrow layout needs.
-    expect([...bar().children].map((child) => child.className.split(' ')[0])).toEqual([
+    // Fields stay direct children of the bar, which its narrow layout needs, with the widths of
+    // the built-in fields.
+    const widths = [...bar().children].map((child) => child.className.match(/tl:w-\d+/)?.[0]);
+    expect(widths).toEqual([
       'tl:w-48',
       'tl:w-48',
       'tl:w-48',
       'tl:w-48',
       'tl:w-48',
-      'tl:flex',
-      expect.any(String),
+      'tl:w-80',
+      undefined,
     ]);
+    for (const child of [...bar().children].slice(0, 5)) {
+      expect(child.className).toContain('tl:[&>div>label]:truncate');
+    }
   });
 
   it('passes the field description of the spec to each component', async () => {
@@ -466,6 +471,24 @@ describe('a host component that throws', () => {
     fail = false;
     rerender({ inputComponents: { ...map, text: TextInput } });
     await drawn();
+  });
+
+  it('leaves focus alone when it left the field before the component threw', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail = false;
+    function Flaky(props: InputProps<'text'>) {
+      if (fail) throw new Error('boom');
+      return <TextInput {...props} />;
+    }
+    setup({ inputComponents: { ...map, text: Flaky } });
+    await drawn();
+    act(() => field('Search').focus());
+    act(() => field('Search').blur());
+    fail = true;
+    // A change elsewhere renders the bar again, and the text component throws.
+    type(field('Floor'), '3');
+    await waitFor(() => expect(field('Search')).not.toHaveAttribute('data-host'));
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('falls back for both ends of a range, and leaves focus alone when it was elsewhere', async () => {

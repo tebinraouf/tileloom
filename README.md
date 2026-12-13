@@ -669,9 +669,10 @@ in the bar. In the Edit filters and dashboard settings dialogs, text and number 
 stay built-in.
 
 A dropdown filter's component gets the options' visible texts as `field.choices` ("Europe", not
-`eu`), and tileloom maps the chosen text back to the option's value. A dropdown filter whose
-options show the same text twice keeps the built-in dropdown. A date range's component gets
-dates as `YYYY-MM-DD` strings, `''` for none, and must send them back the same way. The
+`eu`), and tileloom maps the chosen text back to the option's value. A dropdown filter keeps the
+built-in dropdown when two of its options show the same text, or when an option has no text (or
+only spaces). A date range's component gets dates as `YYYY-MM-DD` strings, `''` for none, and
+must send them back the same way. The
 [host input stories](https://tebinraouf.github.io/tileloom/storybook/?path=/story/dashboard-form-tile--host-inputs)
 show a text input, a number input, a switch, a popup select and a date input in a form tile, in
 the wizard, in the filter bar and in Edit filters.

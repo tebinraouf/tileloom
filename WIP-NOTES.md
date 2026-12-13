@@ -9,6 +9,7 @@ Edit filters chunk has about 40 B of its budget left"
 - 2026-12-12 09:40 UTC: design spec written (below). Engineer round 1 not started yet.
 - 2026-12-13 07:xx UTC: engineer round 1 done (origin/main merged first). Deviations: new HostFilter chunk got a new 2.5 kB size entry (measured 2,471 B; spec proposed 2.25 kB, see decision 188); Edit filters chunk 4,481/4,500 B; focus-leave polling every 250 ms; others in the engineer's report.
 - Review round 1 (2026-12-13): CHANGES REQUIRED, 1 blocking + 5 non-blocking (below).
+- Engineer round 2 (2026-12-13): all six findings addressed; HostFilter chunk 2,204 B under a 2.25 kB entry. Remaining known gap: the first focus wait in load() is not cancelled on unmount (closing it costs ~18 B initial load); documented in decision 188.
 - Review rounds used: 1 of 3.
 
 ## Reviewer's open findings

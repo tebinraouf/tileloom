@@ -1773,13 +1773,18 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      element, and the drafts live in `FilterBar`, so nothing typed is lost. `HostFilter.tsx`
      imports only React and types, like `HostField.tsx` (decision 158), and a build test checks
      that. It waits for focus to leave by looking again every quarter second, which cost fewer
-     bytes than listening for `focusout`. If a download fails the fields stay built-in, with no
-     message.
+     bytes than listening for `focusout`. The wait for `HostField` stops when the bar unmounts.
+     The first wait, before the adapter is in the bar, has no unmount to hear without bytes in
+     the initial load (about 18 B). It ends at the next look once focus is outside every filter
+     bar, which is at once when the bar that had focus is gone, and what it then runs does
+     nothing. If a download fails the fields stay built-in, with no message.
      A component that throws costs its filter the host control. The filter shows its whole
      built-in field (both ends, for a range) with its value and draft, and a different
-     component is tried again. If the control had focus, the built-in one takes it. Chromium
-     reports a removed control as a blur, so leaving a field isn't tracked; focus is only moved
-     when it has fallen to `<body>`.
+     component is tried again. If the control had focus, the built-in one takes it. Nothing
+     remembers which field had focus: the stand-in that `HostField` renders for a failed
+     component notes the focused element while it renders, when the control that threw is still
+     on the page, and after the commit checks whether that element is gone. Focus that had left
+     the field before the throw is left alone.
      In the dialogs, the wizard's `Field` moved to `wizard/Field.tsx` with `warm(map)`, which
      starts the `HostField` download. The dashboard keeps the wizard's module in state, calls
      `warm` once it has arrived, and passes `Field` to Edit filters through the internal
@@ -1794,14 +1799,24 @@ Decided on 2026-12-13, as a follow-up to decision 160.
      announcements of keyboard nudging moved into `keyboard-layout.ts` as `nudgeByKey`, in the
      wizard's chunk. The move handle now passes the key and Shift. Keyboard nudging already
      waited for that chunk, so nothing a user sees changed.
-     Measured with brotli: initial load 13,150 B of 13.25 kB (13,132 B before), shared lazy
-     chunks 1,215 B of 1.25 kB, wizard chunk 7,326 B of 8 kB, form tile chunk 3,651 B of 4 kB,
-     host input chunk 1,941 B of 2 kB (the file is unchanged), Edit filters chunk 4,481 B of
-     4.5 kB (4,458 B before), and the new host filter chunk 2,471 B under a new 2.5 kB entry.
-     The design proposed 2.25 kB for that one. It doesn't fit with everything the design asks
-     for: the Enter rules cost about 150 B, the two development messages about 150 B, the
-     dropdown's text mapping about 150 B and giving focus back after a throw about 120 B, and
-     the file is measured unminified. No other budget changed.
+     To fit the design's 2.25 kB for the new chunk, the adapter reuses the built-in field
+     elements that `FilterBar` already made. With `cloneElement` it keeps a field's frame and
+     width (and a range's group, label, error and separator) and swaps in the host's frame. It
+     reads the value each built-in control shows, the draft or else the applied value, instead
+     of working it out again. A comment in `FilterBar` names the shape the adapter relies on,
+     and the adapter's tests render every filter type through it. One handler serves both
+     composition events, and the composition flag lives in the module, since a page has one
+     composition at a time. Text, number and dropdown share one element. The first version
+     measured 2,471 B.
+     Measured with brotli: initial load 13,149 B of 13.25 kB (13,132 B before), shared lazy
+     chunks 1,215 B of 1.25 kB (1,207 B before), wizard chunk 7,326 B of 8 kB, form tile chunk
+     3,651 B of 4 kB, host input chunk 1,941 B of 2 kB (the file is unchanged), Edit filters
+     chunk 4,481 B of 4.5 kB (4,458 B before, so about 19 B are left), and the new host filter
+     chunk 2,204 B under a new 2.25 kB entry, as the design proposed. It stays above 2 kB, so the
+     design's fallback to a 2 kB entry doesn't apply. The shared lazy chunk's code didn't
+     change. Its file imports `inputClass` and `cn` from an initial-load chunk whose content,
+     and so whose hashed name, changed, and its own name changed with it. Those two names
+     account for all 8 B (decision 168). No other budget changed.
      Left out, as in the design: an opt-out prop, a single range-picker component,
      `choiceLabels`, server rendering of host inputs, and a module-level cache for a remounted
      bar.
