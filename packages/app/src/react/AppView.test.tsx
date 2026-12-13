@@ -476,6 +476,25 @@ describe('AppView', () => {
     expect(latest.router!.search.owner).toBe('u1');
   });
 
+  it('shows a dashboard the server loaded without loading it again', async () => {
+    const { app } = setup();
+    const load = vi.fn(async () => createDashboard('Board'));
+    render(
+      <MemoryApp
+        app={app}
+        start={{ path: '/' }}
+        dashboards={{
+          widgetTypes: [],
+          dataSources: [],
+          load,
+          initial: { board: { dashboard: createDashboard('From the server') } },
+        }}
+      />,
+    );
+    expect(await screen.findByText('From the server')).toBeInTheDocument();
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('starts an empty dashboard when storage has none saved', async () => {
     localStorage.clear();
     const { app } = setup();

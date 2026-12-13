@@ -204,3 +204,6 @@ A dashboard view with `filtersInUrl: true` keeps its filter values in the URL, t
 router adapter as the shared state, so a link reopens the dashboard filtered. Values read from
 the URL are checked like `initialVariables`. A variable named like a shared state value stays
 out of the URL.
+
+To render a dashboard page on the server without a loading state, load it there and pass it as
+`dashboards.initial`, by page name: `{ pipeline: { dashboard, revision } }`.

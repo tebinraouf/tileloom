@@ -22,6 +22,11 @@ export type AppDashboards = {
   widgetTypes: readonly ReactWidgetType<any>[];
   dataSources: readonly AnyDataSource[];
   actions?: readonly AnyAction[];
+  /**
+   * Dashboards the server already loaded, by page name, so the first paint has no loading state
+   * (decision 119). Loaded the same way as `load` or `storage.load` would.
+   */
+  initial?: Readonly<Record<string, { dashboard: DashboardJson; revision?: string }>>;
 } & (
   | {
       load(name: string, context: HostContext): Promise<DashboardJson>;

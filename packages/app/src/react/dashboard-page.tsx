@@ -45,6 +45,10 @@ export default function DashboardPage({
         : { dashboard: createDashboard(title) };
     },
     enabled: !!dashboards,
+    initialData: dashboards?.initial?.[name],
+    // A saved dashboard changes rarely and a save here updates the cache, so a server-loaded
+    // one isn't fetched again on mount.
+    staleTime: 30_000,
   });
 
   // Unsaved edits: warn before the tab closes or reloads (decision 115).

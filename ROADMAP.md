@@ -158,7 +158,7 @@ skips this list:
       `httpAdapter`: `@tileloom/app/storage` (decisions 112, 113)
 - [x] Dashboard pages loading and saving through the adapter, with the conflict notice and the
       `beforeunload` guard (decisions 112, 113, 115)
-- [ ] `initialDashboard` for server rendering (decision 119)
+- [x] `initialDashboard` for server rendering (decision 119): `dashboards.initial`
 - [x] `useDashboards()` (decision 116)
 - [x] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
       (decision 114): a dashboard view's option, through the app's router adapters
