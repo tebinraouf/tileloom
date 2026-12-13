@@ -1,5 +1,7 @@
 # WIP: Give `InputProps` a top-level `kind` (ROADMAP, decision 160)
 
+**DONE: merged to main as 2ffce8c. This branch only needs deleting; do not resume it.**
+
 ## Status
 
 - [x] Design spec (below)
