@@ -135,9 +135,12 @@ same day once its example was green. Notes for the guides that follow:
 - Things the Vite guide found that the other guides should check for their starter: whether the
   starter's CSS centers text, how many requests StrictMode shows in development, and the size
   of the first build.
-- Fetching tile data on the server (`dashboardQueries`, on main since 2026-12-11) isn't in a
-  release or in the examples yet. When it is, F1 to F3 show it, and F0's line "the data is
-  fetched in the browser" changes.
+- Fetching tile data on the server (`dashboardQueries` from `@tileloom/core/queries`, 0.10.0)
+  is in `examples/next` and `examples/tanstack-start` since 2026-12-12 (decisions 183 to 187),
+  and F0 says so in "What differs between them". F1 and F2 show it: the example's
+  `server/data-sources.ts`, the page or loader that runs `dashboardQueries`, and the View Source
+  check. Vite and React Router still fetch in the browser; if React Router starts prefetching,
+  update F0's two sentences about it.
 - No StackBlitz links yet. Tried again for `examples/vite` on 2026-12-12 with the same result. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
