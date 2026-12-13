@@ -4,7 +4,11 @@ Roadmap item: "In a new Vite app the dashboard looks broken until the starter st
 removed: the starter's `#root { text-align: center }` centers tile titles, values and the
 wizard's text, and the grid stops short of the Edit button's right edge."
 
-Status: review round 1 CHANGES REQUIRED (2026-12-13). Next: engineer round 2.
+Status: engineer round 2 done (2026-12-13). Next: review round 2.
+
+Engineer round 2: `tl:text-start` moved from `<thead>` to each `<th>` in pages.tsx; AppView test
+and `apps/crm/smoke.mjs` assert it; ROADMAP item text restored with a short summary. Note: the
+CRM smoke viewer step is flaky locally on origin/main too (port 3170 refused).
 
 Engineer round 1 notes: core (with zod/mini) at 11989/12000 B after reusing `rowSpot` in
 `findFreeSpot` to offset the fix; full-row property narrowed to lg tiles at least

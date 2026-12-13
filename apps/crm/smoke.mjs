@@ -82,7 +82,7 @@ await run('manager', async (page, step) => {
   const firstPage = Date.now() - started;
   step(`a million deals, first page in ${firstPage} ms (seeding included)`);
 
-  // A th centres unless its own text-align is set, so a class on thead or tr is not enough.
+  // Browsers center a th whose parent's text-align is `start`, so the th must set it itself.
   await page.addStyleTag({ content: 'body { text-align: center; }' });
   const headers = await page
     .getByRole('columnheader')

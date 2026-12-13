@@ -210,7 +210,7 @@ describe('AppView', () => {
       'aria-sort',
       'ascending',
     );
-    // A th centres unless it sets text-align itself: a class on thead or tr doesn't reach it.
+    // Browsers center a th whose parent's text-align is `start`, so the th must set it itself.
     for (const header of screen.getAllByRole('columnheader')) {
       expect(header).toHaveClass('tl:text-start');
     }
