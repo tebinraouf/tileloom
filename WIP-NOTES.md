@@ -5,6 +5,7 @@ examples fetch tile data on the server, but the Frameworks page said all three s
 examples fetch in the browser.
 
 Done:
+
 - "What differs" table: "Tiles get data from" for Next.js and Start names the first load.
 - "What tested means": the smoke test's scripts-off check.
 - After the viewer step: the View Source check for Next.js and Start.
