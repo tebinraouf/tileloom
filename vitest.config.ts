@@ -39,6 +39,14 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'mcp',
+          root: './packages/mcp',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
         // Reads the built files in packages/*/dist, so `pnpm build` has to run first.
         test: {
           name: 'build',

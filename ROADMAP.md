@@ -129,8 +129,8 @@ this list. It takes in the app-level state list below (decision 180):
       driven in Chromium by CI. It's in `apps/crm` until `@tileloom/app` is on npm, because an
       example installs from npm
 - [x] The catalog and its generated prompt (decision 176): `@tileloom/app/catalog`
-- [ ] `@tileloom/mcp`: read the catalog, validate a spec, preview pages, run migrations
-      (decision 176)
+- [x] `@tileloom/mcp`: read the catalog, validate a spec, preview pages, run migrations
+      (decision 176). Previews are text, page by page
 
 Performance at 10 million rows (decisions 161 to 167). Built in the owner's session; the
 scheduled pipeline skips this list:
