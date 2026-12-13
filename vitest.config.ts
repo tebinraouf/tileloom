@@ -30,6 +30,23 @@ export default defineConfig({
         },
       },
       {
+        test: {
+          name: 'app',
+          root: './packages/app',
+          environment: 'jsdom',
+          include: ['src/**/*.test.{ts,tsx}'],
+          setupFiles: ['./src/test/setup.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'mcp',
+          root: './packages/mcp',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
+        },
+      },
+      {
         // Reads the built files in packages/*/dist, so `pnpm build` has to run first.
         test: {
           name: 'build',

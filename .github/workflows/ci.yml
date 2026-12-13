@@ -54,6 +54,9 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:examples
+      # The CRM built on @tileloom/app, with a million deals, as a manager and as a viewer.
+      - run: pnpm --filter crm build
+      - run: pnpm --filter crm smoke
 
   changeset:
     # A PR that changes a published package must include a changeset, so every release

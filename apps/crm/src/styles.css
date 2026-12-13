@@ -1,0 +1,14 @@
+/* The page's own styling. tileloom has no theme: the app takes its font and colors from here. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+.shell {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+.signed-in {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+}

@@ -111,20 +111,26 @@ Then features:
 The app layer (decisions 169 to 182). Built in the owner's session; the scheduled pipeline skips
 this list. It takes in the app-level state list below (decision 180):
 
-- [ ] Design `defineApp`'s types against a written-out CRM spec: entities, pages, blocks, state
-      scopes, actions and nav (decisions 170, 171, 173)
-- [ ] `@tileloom/app` package with its own size budgets (decision 177)
-- [ ] The entity contract (`list`, `get`, `create`, `update`, `remove`) and the query plan with
-      declared capabilities (decisions 161, 175)
-- [ ] Default list, detail and edit pages from an entity, each replaceable (decision 171)
-- [ ] State scopes (`app`, `page`, URL) and router adapters (decisions 114, 173)
-- [ ] Actions with entity invalidation and optimistic updates (decision 174)
-- [ ] Typed React blocks and pages as the escape hatch (decision 178)
-- [ ] Editable pages saved through the storage adapter (decisions 112, 172)
-- [ ] `examples/crm` on TanStack Start with over a million seeded rows and two roles (decision 179)
-- [ ] The catalog and its generated prompt (decision 176)
-- [ ] `@tileloom/mcp`: read the catalog, validate a spec, preview pages, run migrations
-      (decision 176)
+- [x] Design `defineApp`'s types against a written-out CRM spec (`apps/crm`): entities,
+      resources, pages, state and nav, checked by TypeScript and again at runtime for JSON specs.
+      Blocks and actions join the spec with their items below (decisions 170, 171, 173)
+- [x] `@tileloom/app` package with its own size budgets (decision 177): the spec 2.25 kB, the
+      React runtime 8.5 kB, which loads the dashboard renderer only for a dashboard page
+- [x] The entity contract (`list`, `get`, `create`, `update`, `remove`) and the query plan with
+      declared capabilities: a source names the parts it answers and tileloom runs the rest
+      (decisions 161, 175). The rest runs on the main thread; a worker is left for later
+- [x] Default list, detail and edit pages from an entity, each replaceable (decision 171)
+- [x] State scopes (`app`, `page`, URL) and router adapters (decisions 114, 173): TanStack
+      Router and the browser's history ship; Next.js and React Router are recipes in the README
+- [x] Actions with entity invalidation and optimistic updates (decision 174)
+- [x] Typed React blocks and pages as the escape hatch (decision 178)
+- [x] Editable pages saved through the storage adapter (decisions 112, 172)
+- [x] The CRM on TanStack Start with over a million seeded rows and two roles (decision 179),
+      driven in Chromium by CI. It's in `apps/crm` until `@tileloom/app` is on npm, because an
+      example installs from npm
+- [x] The catalog and its generated prompt (decision 176): `@tileloom/app/catalog`
+- [x] `@tileloom/mcp`: read the catalog, validate a spec, preview pages, run migrations
+      (decision 176). Previews are text, page by page
 
 Performance at 10 million rows (decisions 161 to 167). Built in the owner's session; the
 scheduled pipeline skips this list:
@@ -147,8 +153,10 @@ skips this list:
       filter store in `Dashboard.tsx` (decision 118)
 - [ ] `createTileloom` and its `Provider` (decision 111)
 - [ ] `useDashboard(selector)`, reading a dashboard's store from the provider (decision 117)
-- [ ] Storage adapters, `<tl.Dashboard id>`, revisions and conflicts, `localStorageAdapter` and
-      `httpAdapter`, the `beforeunload` guard and `initialDashboard` (decisions 112, 113, 115, 119)
+- [x] The storage contract, revisions and `DashboardConflictError`, `localStorageAdapter` and
+      `httpAdapter`: `@tileloom/app/storage` (decisions 112, 113)
+- [ ] `<tl.Dashboard id>` loading through the adapter, the `beforeunload` guard and
+      `initialDashboard` (decisions 112, 115, 119)
 - [ ] `useDashboards()` (decision 116)
 - [ ] `filtersInUrl` with Next.js, TanStack Router, React Router and `history` adapters
       (decision 114)

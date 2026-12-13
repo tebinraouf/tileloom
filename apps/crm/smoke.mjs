@@ -1,0 +1,144 @@
+// Drives the built CRM in Chromium, as a manager and then as a viewer, with a million deals.
+// Run `pnpm --filter crm build` first, then `pnpm --filter crm smoke`. It fails on any console
+// error, hydration warning or failed step, and prints how long each step took.
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const PORT = 3170;
+const base = `http://127.0.0.1:${PORT}`;
+const folder = mkdtempSync(path.join(tmpdir(), 'tileloom-crm-'));
+
+async function serve(role) {
+  const server = spawn('pnpm', ['start'], {
+    env: {
+      ...process.env,
+      PORT: String(PORT),
+      DEMO_USER: role,
+      DASHBOARD_FILE: path.join(folder, 'pipeline.json'),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    // Its own process group, so stopping it stops the server pnpm starts too.
+    detached: true,
+  });
+  const log = [];
+  server.stdout.on('data', (chunk) => log.push(String(chunk)));
+  server.stderr.on('data', (chunk) => log.push(String(chunk)));
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(base)).ok) return { server, log };
+    } catch {
+      // Not listening yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`The CRM didn't start:\n${log.join('')}`);
+}
+
+function check(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function run(role, steps) {
+  const { server, log } = await serve(role);
+  const browser = await chromium.launch(
+    process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+  );
+  const page = await browser.newPage();
+  const problems = [];
+  page.on('console', (message) => {
+    if (['error', 'warning'].includes(message.type())) problems.push(message.text());
+  });
+  page.on('pageerror', (error) => problems.push(error.message));
+  const start = Date.now();
+  const step = (text) =>
+    console.log(`${role.padEnd(8)}${String(Date.now() - start).padStart(6)} ms  ${text}`);
+  try {
+    await steps(page, step);
+    check(problems.length === 0, `The browser reported:\n${problems.join('\n')}`);
+    const serverErrors = log.join('').match(/^.*\b(Error|error)\b.*$/gm) ?? [];
+    check(serverErrors.length === 0, `The server logged:\n${serverErrors.join('\n')}`);
+  } finally {
+    await browser.close();
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    process.kill(-server.pid, 'SIGTERM');
+    await exited;
+  }
+}
+
+const total = (page) =>
+  page
+    .getByText(/ of [\d,]+$/)
+    .first()
+    .textContent();
+
+await run('manager', async (page, step) => {
+  const started = Date.now();
+  await page.goto(`${base}/deals`);
+  await page.locator('tbody tr').first().getByRole('link').first().waitFor({ timeout: 30_000 });
+  check((await total(page)) === '1–25 of 1,000,000', `deals: ${await total(page)}`);
+  const firstPage = Date.now() - started;
+  step(`a million deals, first page in ${firstPage} ms (seeding included)`);
+
+  await page.getByRole('combobox', { name: 'Stage' }).selectOption('Won');
+  await page.waitForURL(/stage=Won/);
+  await page.waitForFunction(() => !document.body.innerText.includes('of 1,000,000'));
+  step(`filtered by stage: ${await total(page)}`);
+
+  await page.getByRole('combobox', { name: 'Stage' }).selectOption('');
+  await page.getByLabel('Search').fill('999999');
+  await page.waitForFunction(() => document.querySelectorAll('tbody tr').length === 1);
+  step('searched a million names for one deal');
+  await page.getByLabel('Search').fill('');
+  await page.getByRole('combobox', { name: 'Stage' }).selectOption('Lead');
+  await page.waitForURL(/stage=Lead/);
+  await page.locator('[aria-busy="false"]').waitFor();
+
+  await page.locator('tbody tr').first().getByRole('link').first().click();
+  await page.getByRole('button', { name: 'Mark as won' }).click();
+  await page.getByText(/^Marked .* as won$/).waitFor();
+  check(!(await page.getByRole('button', { name: 'Mark as won' }).count()), 'action still offered');
+  step('marked a deal as won; its activity is listed');
+
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByLabel('Amount').fill('123456');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByText('$123,456').waitFor();
+  await page.reload();
+  await page.getByText('$123,456').waitFor();
+  step('edited a deal; the edit survives a reload');
+
+  await page.getByRole('link', { name: 'Pipeline' }).click();
+  await page.getByText('Open pipeline').waitFor();
+  await page.waitForFunction(() => !document.body.innerText.includes('Waiting for'));
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+  step('pipeline dashboard shows every owner and saves');
+
+  await page.getByRole('link', { name: 'Contacts' }).click();
+  await page.getByRole('combobox', { name: 'Owner' }).selectOption('u3');
+  await page.waitForURL(/owner=u3/);
+  await page.getByRole('link', { name: 'Pipeline' }).click();
+  await page.waitForURL(/\/\?owner=u3$/);
+  step('the owner picked on Contacts carries to the pipeline in the URL');
+});
+
+await run('viewer', async (page, step) => {
+  await page.goto(`${base}/deals/d1`);
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  check(!(await page.getByRole('link', { name: 'Edit' }).count()), 'a viewer sees Edit');
+  check(
+    !(await page.getByRole('button', { name: 'Mark as won' }).count()),
+    'a viewer sees the action',
+  );
+  await page.goto(`${base}/deals`);
+  await page.locator('tbody tr').first().waitFor();
+  check(!(await page.getByRole('link', { name: 'New deal' }).count()), 'a viewer sees New deal');
+  step('a viewer reads deals and gets no buttons to change them');
+});
+
+rmSync(folder, { recursive: true, force: true });
+console.log('The CRM passed.');

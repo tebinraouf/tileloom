@@ -210,4 +210,48 @@ export default [
     limit: '12 kB',
     rolldown: false,
   },
+  // The app layer (decision 177). Its React runtime loads the dashboard renderer only when a
+  // dashboard page opens, so an app without one never downloads it.
+  {
+    name: '@tileloom/app (the spec, zod excluded)',
+    path: 'packages/app/dist/index.js',
+    import: '*',
+    ignore: ['zod'],
+    limit: '2.25 kB',
+  },
+  {
+    name: '@tileloom/app/react (own code, deps excluded)',
+    path: 'packages/app/dist/react.js',
+    import: '*',
+    ignore: [
+      'react',
+      'react-dom',
+      'zod',
+      '@tileloom/react',
+      '@tileloom/core',
+      '@tanstack/react-query',
+      '@tanstack/react-store',
+    ],
+    limit: '8.5 kB',
+  },
+  {
+    name: '@tileloom/app/catalog (the catalog as JSON and the prompt, zod excluded)',
+    path: 'packages/app/dist/catalog.js',
+    import: '*',
+    ignore: ['zod'],
+    limit: '2.25 kB',
+  },
+  {
+    name: '@tileloom/app/storage (localStorage and HTTP adapters)',
+    path: 'packages/app/dist/storage.js',
+    import: '*',
+    limit: '1.25 kB',
+  },
+  {
+    name: '@tileloom/app/tanstack-router (own code, deps excluded)',
+    path: 'packages/app/dist/tanstack-router.js',
+    import: '*',
+    ignore: ['react', '@tanstack/react-router'],
+    limit: '0.5 kB',
+  },
 ];

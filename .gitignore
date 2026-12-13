@@ -11,3 +11,4 @@ examples/*/data
 examples/*/.next
 examples/*/next-env.d.ts
 examples/*/AGENTS.md
+apps/crm/data

@@ -2,14 +2,18 @@
 // points at, so a React Server Component can import the package directly (decisions 88, 99).
 // Run from a package directory after tsup. tsup's `banner` can't do this: with treeshake on,
 // Rollup drops a module-level directive. Shared and lazy chunks are left alone, because they're
-// only reachable through an entry file.
+// only reachable through an entry file. Name entries (`node add-use-client.mjs ./react`) to
+// mark only those, when another entry must stay usable on the server.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const directive = "'use client';\n";
 const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
 
-const files = Object.values(pkg.exports ?? {})
+const only = process.argv.slice(2);
+const files = Object.entries(pkg.exports ?? {})
+  .filter(([key]) => only.length === 0 || only.includes(key))
+  .map(([, entry]) => entry)
   .flatMap((entry) => [entry?.import?.default, entry?.require?.default])
   .filter((path) => typeof path === 'string' && /\.c?js$/.test(path));
 

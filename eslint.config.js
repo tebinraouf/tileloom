@@ -24,7 +24,8 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['**/*.{ts,tsx}', 'examples/*/server.js'],
+    // A smoke test runs in Node and passes functions to the browser.
+    files: ['**/*.{ts,tsx}', 'examples/*/server.js', 'apps/*/smoke.mjs'],
     plugins: { 'react-hooks': reactHooks },
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
