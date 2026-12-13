@@ -1,6 +1,8 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { LayoutItem } from '@tileloom/core';
-import { nudgeLayout } from './keyboard-layout';
+import type { LayoutItem, WidgetInstance } from '@tileloom/core';
+import { nudgeByKey, nudgeLayout } from './keyboard-layout';
+import { defaultLabels } from './labels';
 
 const item = (i: string, x: number, y: number, w: number, h: number): LayoutItem => ({
   i,
@@ -56,5 +58,60 @@ describe('nudgeLayout', () => {
 
   it('ignores an unknown id', () => {
     expect(nudgeLayout(layout, 'zzz', { dx: 1 }, 12)).toBeNull();
+  });
+});
+
+describe('nudgeByKey', () => {
+  const layout = [item('a', 0, 0, 4, 2), item('b', 4, 0, 4, 2)];
+  const widget: WidgetInstance = { id: 'a', type: 'kpi', queries: [] };
+  const kpi = { name: 'KPI', minSize: { w: 2, h: 1 } };
+
+  it('moves with an arrow and says where the tile went', () => {
+    const b = { ...widget, id: 'b' };
+    const [next, message] = nudgeByKey(layout, b, ['ArrowRight', false], 12, kpi, defaultLabels)!;
+    expect(find(next, 'b')).toEqual(item('b', 5, 0, 4, 2));
+    expect(message).toBe('Moved KPI to column 6, row 1');
+  });
+
+  it('resizes with Shift and an arrow, named by the widget title', () => {
+    const titled = { ...widget, title: 'Revenue' };
+    const [next, message] = nudgeByKey(
+      layout,
+      titled,
+      ['ArrowLeft', true],
+      12,
+      kpi,
+      defaultLabels,
+    )!;
+    expect(find(next, 'a')).toEqual(item('a', 0, 0, 3, 2));
+    expect(message).toBe('Resized Revenue to 3 by 2');
+  });
+
+  it('falls back to the type id for an unregistered type, and stops at the edge', () => {
+    expect(nudgeByKey(layout, widget, ['ArrowUp', false], 12, undefined, defaultLabels)).toBeNull();
+    const [, message] = nudgeByKey(
+      layout,
+      widget,
+      ['ArrowRight', false],
+      12,
+      undefined,
+      defaultLabels,
+    )!;
+    expect(message).toBe('Moved kpi to column 2, row 1');
+  });
+
+  // The key comes from a keyboard event: anything that isn't one of the four arrows does nothing.
+  it('does nothing for any key that is not an arrow', () => {
+    const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.string(), fc.constantFrom('constructor', '__proto__', 'toString', 'Arrow')),
+        fc.boolean(),
+        (key, resize) => {
+          fc.pre(!arrows.includes(key));
+          expect(nudgeByKey(layout, widget, [key, resize], 12, kpi, defaultLabels)).toBeNull();
+        },
+      ),
+    );
   });
 });

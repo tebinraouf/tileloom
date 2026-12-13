@@ -418,21 +418,24 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
     expect(named('HostField-')).toHaveLength(1);
   });
 
-  it.each(['FormTile-', 'AddWidgetDialog-'])('is a dynamic import in %s', (prefix) => {
-    const [chunk] = named('HostField-');
-    const [caller] = named(prefix);
-    const source = read(`${dist}/${caller}`);
-    expect(source).toContain(`import('./${chunk}')`);
-    // Nothing else in the file may name it: a static import would load it with the caller.
-    expect(source.split(chunk!)).toHaveLength(2);
-  });
+  it.each(['FormTile-', 'AddWidgetDialog-', 'HostFilter-'])(
+    'is a dynamic import in %s',
+    (prefix) => {
+      const [chunk] = named('HostField-');
+      const [caller] = named(prefix);
+      const source = read(`${dist}/${caller}`);
+      expect(source).toContain(`import('./${chunk}')`);
+      // Nothing else in the file may name it: a static import would load it with the caller.
+      expect(source.split(chunk!)).toHaveLength(2);
+    },
+  );
 
   it('is named by no other file, the one with FieldInput included', () => {
     const [chunk] = named('HostField-');
     const callers = files
       .filter((file) => read(`${dist}/${file}`).includes(chunk!))
       .map((file) => file.replace(/-.*/, ''));
-    expect(callers.sort()).toEqual(['AddWidgetDialog', 'FormTile', 'HostField']);
+    expect(callers.sort()).toEqual(['AddWidgetDialog', 'FormTile', 'HostField', 'HostFilter']);
     const fieldInput = files.filter((file) =>
       read(`${dist}/${file}`).includes('function FieldInput('),
     );
@@ -464,6 +467,30 @@ describe('@tileloom/react keeps the host-input code in its own chunk', () => {
     );
     expect(imports.sort()).toEqual(['react', 'react/jsx-runtime']);
     expect(source).not.toMatch(/import\(|require\(/);
+  });
+
+  // The filter bar's adapter for the host's inputs (decision 188). The same rule applies: a
+  // module it shared with index.js would move into a `chunk-*` file in the initial load.
+  it('builds one HostFilter chunk, imported only by index.js, behind import()', () => {
+    const [chunk] = named('HostFilter-');
+    expect(named('HostFilter-')).toHaveLength(1);
+    const callers = files.filter((file) => read(`${dist}/${file}`).includes(chunk!));
+    expect(callers.sort()).toEqual([chunk, 'index.js']);
+    const index = read(`${dist}/index.js`);
+    expect(index).toContain(`import('./${chunk}')`);
+    expect(index.split(chunk!)).toHaveLength(2);
+  });
+
+  it('keeps the HostFilter chunk free of other tileloom files, except HostField behind import()', () => {
+    const [chunk] = named('HostFilter-');
+    const source = read(`${dist}/${chunk}`);
+    const imports = [...source.matchAll(/^import .* from ['"]([^'"]+)['"];$/gm)].map(
+      (match) => match[1],
+    );
+    expect(imports.sort()).toEqual(['react', 'react/jsx-runtime']);
+    const loaded = [...source.matchAll(/import\(['"]\.\/([^'"]+)['"]\)/g)].map((match) => match[1]);
+    expect(loaded).toEqual(named('HostField-'));
+    expect(source).not.toMatch(/require\(/);
   });
 });
 
@@ -632,8 +659,8 @@ describe('the size budgets of the @tileloom/react ES module build', () => {
     expect(initial).toContain('index.js');
     expect(
       initial.filter((file) =>
-        ['AddWidgetDialog-', 'FormTile-', 'HostField-', 'EditFiltersDialog-'].some((prefix) =>
-          file.startsWith(prefix),
+        ['AddWidgetDialog-', 'FormTile-', 'HostField-', 'HostFilter-', 'EditFiltersDialog-'].some(
+          (prefix) => file.startsWith(prefix),
         ),
       ),
     ).toEqual([]);

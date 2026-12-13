@@ -103,6 +103,12 @@ export default [
     rolldown: false,
   },
   {
+    name: '@tileloom/react host filter chunk (loaded when a dashboard with filters has inputComponents, unminified)',
+    path: 'packages/react/dist/HostFilter-*.js',
+    limit: '2.5 kB',
+    rolldown: false,
+  },
+  {
     name: '@tileloom/react edit filters chunk (loaded when Edit filters is opened, unminified)',
     path: 'packages/react/dist/EditFiltersDialog-*.js',
     limit: '4.5 kB',

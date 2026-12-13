@@ -1,5 +1,6 @@
 import { cloneLayout, moveElement, verticalCompactor } from 'react-grid-layout';
-import type { LayoutItem, WidgetSize } from '@tileloom/core';
+import type { LayoutItem, WidgetInstance, WidgetSize } from '@tileloom/core';
+import type { Labels } from './labels';
 
 export interface Nudge {
   /** Columns and rows to move by. */
@@ -8,6 +9,50 @@ export interface Nudge {
   /** Columns and rows to grow (or shrink, when negative) by. */
   dw?: number;
   dh?: number;
+}
+
+/** An arrow key pressed on a tile's move handle, and whether Shift was held (which resizes). */
+export type NudgeKey = readonly [key: string, resize: boolean];
+
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/**
+ * Moves or resizes a tile for an arrow key, and says what happened. Returns the new layout and
+ * the announcement, or `null` for a key that isn't an arrow or a tile that can't go any further.
+ * It lives here, in the wizard's chunk, so the initial load doesn't carry it (decision 14).
+ */
+export function nudgeByKey(
+  items: readonly LayoutItem[],
+  widget: WidgetInstance,
+  [key, resize]: NudgeKey,
+  cols: number,
+  type: { name: string; minSize?: WidgetSize } | undefined,
+  labels: Pick<Labels, 'widgetMoved' | 'widgetResized'>,
+): [LayoutItem[], string] | null {
+  const arrow = Object.hasOwn(ARROWS, key) ? ARROWS[key] : undefined;
+  if (!arrow) return null;
+  const [x, y] = arrow;
+  const next = nudgeLayout(
+    items,
+    widget.id,
+    resize ? { dw: x, dh: y } : { dx: x, dy: y },
+    cols,
+    type?.minSize,
+  );
+  if (!next) return null;
+  const item = next.find((entry) => entry.i === widget.id)!;
+  const title = widget.title ?? type?.name ?? widget.type;
+  return [
+    next,
+    resize
+      ? labels.widgetResized(title, item.w, item.h)
+      : labels.widgetMoved(title, item.x + 1, item.y + 1),
+  ];
 }
 
 /**

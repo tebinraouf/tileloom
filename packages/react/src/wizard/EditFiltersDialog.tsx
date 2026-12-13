@@ -277,6 +277,10 @@ function FilterCard({
   children: ReactNode;
 }) {
   const { type, readers, fixed } = row;
+  // The host's text and number inputs, once editing has loaded them (decision 188). A card keeps
+  // the kind it first showed, so the wizard's code arriving late doesn't swap an input in use.
+  const { Field: field = FieldInput } = useDashboardContext();
+  const [Input] = useState(() => field);
   const inUse = readers ? text.inUse(readers) : undefined;
   const typeLabel = text[TYPES[type]];
   /** A text or number input for one of the row's strings, or a read-only one showing `shown`. */
@@ -286,7 +290,7 @@ function FilterCard({
     description?: string,
     shown?: string,
   ) => (
-    <FieldInput
+    <Input
       field={
         {
           key,

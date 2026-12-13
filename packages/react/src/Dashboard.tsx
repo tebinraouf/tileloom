@@ -49,7 +49,7 @@ import type { InputComponents } from './input-components';
 import { createDashboardStore, type DashboardMode } from './dashboard-store';
 import { FilterBar } from './FilterBar';
 import { BREAKPOINT_WIDTHS, gridCells, placeLayout } from './grid-cells';
-import type { Nudge, nudgeLayout as nudgeMaths } from './keyboard-layout';
+import type { NudgeKey } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
 import { buttonClass, cn } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
@@ -128,8 +128,9 @@ export interface DashboardProps {
   /**
    * Your own input components for generated forms (the form tile and the add-widget wizard),
    * by field type (`text`, `number`, `boolean`, `select`) or by a format named in the schema.
-   * tileloom still renders each label, help text and error. Pass a stable object, like
-   * `dataSources`. Default: tileloom's own inputs.
+   * They also draw the filter bar (`date` for each end of a date range) and the text and number
+   * boxes of the Edit filters and dashboard settings dialogs. tileloom still renders each label,
+   * help text and error. Pass a stable object, like `dataSources`. Default: tileloom's own inputs.
    */
   inputComponents?: InputComponents;
   /** Height of one grid row in pixels. */
@@ -202,10 +203,10 @@ export function Dashboard({
   // its matches. A new widget's move handle, so it can be placed with the keyboard, or the
   // control that had focus when the grid took over (decision 150).
   const focusTile = useRef<[selector: string, match: number] | null>(null);
-  // The keyboard's move and resize maths, once it has arrived with the wizard (decision 14), and
-  // the keys pressed before that.
-  const [nudgeLayout, setNudgeLayout] = useState<typeof nudgeMaths>();
-  const waiting = useRef<[WidgetInstance, Nudge][]>([]);
+  // The wizard's module once it has arrived (decision 14): the keyboard's move and resize maths,
+  // and the field that draws the host's inputs in the dialogs. Also the keys pressed before that.
+  const [wizard, setWizard] = useState<Awaited<ReturnType<typeof loadWizard>>>();
+  const waiting = useRef<[WidgetInstance, NudgeKey][]>([]);
 
   const draft = useSelector(store, (state) => state.draft);
   const saving = useSelector(store, (state) => state.saving);
@@ -249,6 +250,7 @@ export function Dashboard({
       contextSchema,
       labels: allLabels,
       inputComponents,
+      Field: wizard?.Field,
       refreshInterval,
       editing,
       live: mounted,
@@ -264,6 +266,7 @@ export function Dashboard({
       contextSchema,
       allLabels,
       inputComponents,
+      wizard,
       refreshInterval,
       editing,
       mounted,
@@ -411,39 +414,34 @@ export function Dashboard({
   };
 
   /** Moves or resizes a tile by grid cells. True when that changed the layout. */
-  const applyNudge = (widget: WidgetInstance, change: Nudge) => {
+  const applyNudge = (widget: WidgetInstance, key: NudgeKey) => {
     const breakpoint = currentBreakpoint();
-    const next = nudgeLayout!(
+    const result = wizard!.nudgeByKey(
       layouts[breakpoint] ?? [],
-      widget.id,
-      change,
+      widget,
+      key,
       GRID_COLUMNS[breakpoint],
-      types.get(widget.type)?.minSize,
+      types.get(widget.type),
+      allLabels,
     );
-    if (!next) return false;
-    edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, next));
-    const item = next.find((entry) => entry.i === widget.id)!;
-    const title = widget.title ?? types.get(widget.type)?.name ?? widget.type;
-    setAnnouncement(
-      change.dw || change.dh
-        ? allLabels.widgetResized(title, item.w, item.h)
-        : allLabels.widgetMoved(title, item.x + 1, item.y + 1),
-    );
+    if (!result) return false;
+    edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, result[0]));
+    setAnnouncement(result[1]);
     return true;
   };
 
   // A key pressed before the maths has arrived, or behind one that is still waiting, waits its
   // turn. If the maths can't be loaded the key does nothing.
-  const nudge = (widget: WidgetInstance, change: Nudge) => {
-    if (nudgeLayout && !waiting.current.length) applyNudge(widget, change);
-    else waiting.current.push([widget, change]);
+  const nudge = (widget: WidgetInstance, key: NudgeKey) => {
+    if (wizard && !waiting.current.length) applyNudge(widget, key);
+    else waiting.current.push([widget, key]);
   };
 
   // The keys that waited apply here, one per render, so each starts from where the one before
   // left the tile. Leaving edit mode drops them.
   useEffect(() => {
     if (!editing) waiting.current = [];
-    while (nudgeLayout && waiting.current.length && !applyNudge(...waiting.current.shift()!));
+    while (wizard && waiting.current.length && !applyNudge(...waiting.current.shift()!));
   });
 
   const openWizard = (widget?: WidgetInstance) => {
@@ -507,14 +505,14 @@ export function Dashboard({
 
   // Start loading the wizard as soon as editing starts, so Add widget opens without a wait.
   useEffect(() => {
-    if (editing)
-      loadWizard().then(
-        (module) => setNudgeLayout(() => module.nudgeLayout),
-        () => {},
-      );
+    if (editing) loadWizard().then(setWizard, () => {});
     // Leaving edit mode drops a filter editor that is open, still loading or failed to load.
     return () => setFilterEditor(undefined);
   }, [editing]);
+
+  // The dialogs' fields use the host's inputs, so their frame starts loading with the wizard, before
+  // a dialog can open (decision 188).
+  useEffect(() => wizard?.warm(inputComponents), [wizard, inputComponents]);
 
   // Loaded here and not with `lazy`, so a failed download shows a message instead of throwing.
   const openFilters = () => {
@@ -584,7 +582,7 @@ export function Dashboard({
           editing={editing && mounted}
           onRemove={() => edit((base) => removeWidget(base, widget.id))}
           onEdit={() => openWizard(widget)}
-          onNudge={(change) => nudge(widget, change)}
+          onNudge={(key) => nudge(widget, key)}
           keyboardHintId={keyboardHintId}
         />
       </div>
