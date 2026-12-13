@@ -313,9 +313,9 @@ export default function FrameworksPage() {
       <P>
         Next.js and TanStack Start also fetch the tiles’ data on the server, so Revenue and Top
         products arrive in the first HTML with their numbers, and so does the table of numbers
-        behind Items sold per day. The chart itself is drawn, and the form tile stops showing
-        Loading, when the page’s scripts run. Each has a second set of data sources in{' '}
-        <C>server/data-sources.ts</C> (the{' '}
+        behind Items sold per day, which only screen readers see. The chart itself is drawn, and the
+        form tile stops showing Loading, when the page’s scripts run. Each has a second set of data
+        sources in <C>server/data-sources.ts</C> (the{' '}
         <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>Next.js copy</A> and the{' '}
         <A href={`${REPO}/blob/main/examples/tanstack-start/server/data-sources.ts`}>
           TanStack Start copy
