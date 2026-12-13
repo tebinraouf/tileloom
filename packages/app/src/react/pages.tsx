@@ -1,5 +1,3 @@
-import { Dashboard, type DashboardJson } from '@tileloom/react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useId, useState, type FormEvent, type ReactNode } from 'react';
 import type * as z from 'zod';
 import type { FieldInfo } from '../fields';
@@ -29,7 +27,7 @@ export interface PageProps {
   setState(name: string, value: unknown): void;
 }
 
-function Notice({ children, role }: { children: ReactNode; role?: 'alert' }) {
+export function Notice({ children, role }: { children: ReactNode; role?: 'alert' }) {
   return (
     <p role={role} className="tl:py-6 tl:text-sm tl:text-muted-foreground">
       {children}
@@ -37,7 +35,7 @@ function Notice({ children, role }: { children: ReactNode; role?: 'alert' }) {
   );
 }
 
-function errorText(error: unknown) {
+export function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.';
 }
 
@@ -517,58 +515,6 @@ function RecordForm({
         </button>
       </div>
     </form>
-  );
-}
-
-/**
- * A saved dashboard. Its context is the host's plus the app's shared state, so a tile can follow
- * a filter picked on another page: `bind('owner')`.
- */
-export function DashboardPage({
-  name,
-  editable,
-  title,
-  state,
-}: {
-  name: string;
-  editable?: boolean;
-  title: string;
-  state: Readonly<Record<string, unknown>>;
-}) {
-  const { dashboards, context } = useApp();
-  const client = useQueryClient();
-  const queryKey = ['tileloom-app', '$dashboard', name];
-  const { data, error } = useQuery({
-    queryKey,
-    queryFn: () => dashboards!.load(name, context),
-    enabled: !!dashboards,
-  });
-  if (!dashboards) {
-    return <Notice role="alert">This page is a dashboard; pass dashboards to AppProvider.</Notice>;
-  }
-  if (error) return <Notice role="alert">{errorText(error)}</Notice>;
-  if (!data) return <Notice>Loading…</Notice>;
-  const save = dashboards.save;
-  return (
-    <section className="tl:flex tl:flex-col tl:gap-4">
-      <h1 className="tl:text-xl tl:font-semibold">{title}</h1>
-      <Dashboard
-        dashboard={data}
-        widgetTypes={dashboards.widgetTypes}
-        dataSources={dashboards.dataSources}
-        actions={dashboards.actions}
-        context={{ ...context, ...state }}
-        canEdit={!!editable && !!save}
-        onSave={
-          save
-            ? async (next: DashboardJson) => {
-                await save(name, next, context);
-                client.setQueryData(queryKey, next);
-              }
-            : undefined
-        }
-      />
-    </section>
   );
 }
 

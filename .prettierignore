@@ -7,3 +7,5 @@ examples/*/data
 examples/*/build
 examples/*/.react-router
 examples/*/src/routeTree.gen.ts
+apps/crm/data
+apps/crm/src/routeTree.gen.ts

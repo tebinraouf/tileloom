@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { matchRoute } from '../routes';
 import type { BlockView, DetailView, FormView, ListView } from '../spec';
-import { BlockPage, DashboardPage, DetailPage, FormPage, ListPage } from './pages';
+import { BlockPage, DetailPage, FormPage, ListPage, Notice } from './pages';
 import { useApp, useSetState, useStateValues, type AppRouter, type Location } from './provider';
 import { Link } from './ui';
+
+const DashboardPage = lazy(() => import('./dashboard-page'));
 
 /** The app's navigation, from the spec's `nav`. */
 export function AppNav({ className }: { className?: string }) {
@@ -68,13 +70,15 @@ export function AppPage() {
   }
   if ('dashboard' in view) {
     return (
-      <DashboardPage
-        key={route.name}
-        name={view.dashboard}
-        editable={view.editable}
-        title={route.title}
-        state={state}
-      />
+      <Suspense fallback={<Notice>Loading…</Notice>}>
+        <DashboardPage
+          key={route.name}
+          name={view.dashboard}
+          editable={view.editable}
+          title={route.title}
+          state={state}
+        />
+      </Suspense>
     );
   }
   return <BlockPage key={route.name} view={view as BlockView} {...props} />;

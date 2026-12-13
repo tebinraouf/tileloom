@@ -114,7 +114,8 @@ this list. It takes in the app-level state list below (decision 180):
 - [x] Design `defineApp`'s types against a written-out CRM spec (`apps/crm`): entities,
       resources, pages, state and nav, checked by TypeScript and again at runtime for JSON specs.
       Blocks and actions join the spec with their items below (decisions 170, 171, 173)
-- [ ] `@tileloom/app` package with its own size budgets (decision 177)
+- [x] `@tileloom/app` package with its own size budgets (decision 177): the spec 2.25 kB, the
+      React runtime 8.5 kB, which loads the dashboard renderer only for a dashboard page
 - [x] The entity contract (`list`, `get`, `create`, `update`, `remove`) and the query plan with
       declared capabilities: a source names the parts it answers and tileloom runs the rest
       (decisions 161, 175). The rest runs on the main thread; a worker is left for later

@@ -370,7 +370,7 @@ describe('AppView', () => {
     expect(screen.getByText('Hello, you')).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole('link', { name: 'Board' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('pass dashboards to AppProvider');
+    expect(await screen.findByRole('alert')).toHaveTextContent('pass dashboards to AppProvider');
     latest.router!.navigate({ path: '/nowhere' });
     expect(await screen.findByText("There's no page at /nowhere.")).toBeInTheDocument();
     latest.router!.navigate({ path: '/deals/none' });
