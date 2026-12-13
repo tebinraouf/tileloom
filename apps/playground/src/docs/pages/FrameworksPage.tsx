@@ -199,9 +199,9 @@ export default function FrameworksPage() {
         Each command block copies one example into a new <C>my-dashboard</C> folder, installs it
         from npm and starts it. Nothing else is needed: there is no database and no sign-in to set
         up. The Next.js, TanStack Start and React Router examples all use port 3000, so stop one
-        before you start another. To try a second example, run its block from outside the first{' '}
-        <C>my-dashboard</C> folder and change <C>my-dashboard</C> to another name in the first two
-        lines.
+        before you start another, or start one on another port as its README says. To try a second
+        example, run its block from outside the first <C>my-dashboard</C> folder and change{' '}
+        <C>my-dashboard</C> to another name in the first two lines.
       </P>
       {FRAMEWORKS.map((framework) => {
         const details = DETAILS[framework.id];
@@ -292,14 +292,15 @@ export default function FrameworksPage() {
           are registered. The server checks each of those again on every request.
         </li>
       </ul>
-      <H3 id="first-load">Data in the first response</H3>
+      <H2 id="first-load">Data in the first response</H2>
       <P>
         Vite renders in the browser only. The other three render the page on the server first. With
         React Router the tiles show Loading in that first HTML and fetch their data in the browser.
       </P>
       <P>
-        Next.js and TanStack Start also fetch the tiles’ data on the server, so the first HTML has
-        the numbers. Each has a second set of data sources,{' '}
+        Next.js and TanStack Start also fetch the tiles’ data on the server, so Revenue, Items sold
+        per day and Top products arrive in the first HTML with their numbers. The form tile still
+        shows Loading until the page’s scripts run. Each has a second set of data sources,{' '}
         <A href={`${REPO}/blob/main/examples/next/server/data-sources.ts`}>
           <C>server/data-sources.ts</C>
         </A>

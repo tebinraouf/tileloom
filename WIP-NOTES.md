@@ -13,3 +13,8 @@ Done:
 - site-plan.md note about dashboardQueries updated.
 
 Review rounds: 0 so far.
+
+Round 1 (reviewer followed Next.js and Start examples; claims held). Fixed: the section is now
+an H2 so it is in "On this page"; it names the three data tiles and says the form tile still
+shows Loading; "Run an example" points to each README for another port. Not fixed here: deep
+links answer 404 (the shell improvement already in site-plan.md).
