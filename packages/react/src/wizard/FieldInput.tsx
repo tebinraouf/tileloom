@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { FormField } from '@tileloom/core/forms';
-import { cn, inputBase, inputClass } from '../lib/utils';
+import { inputBase, inputClass } from '../lib/utils';
 
 interface FieldInputProps {
   field: FormField;
@@ -67,7 +67,7 @@ export function FieldInput({ field, value, error, onChange, onBlur, readOnly }: 
         value={value}
         readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(inputBase, readOnly ? 'tl:bg-muted' : 'tl:bg-transparent')}
+        className={readOnly ? `${inputBase} tl:bg-muted` : inputClass}
       />
     );
   }

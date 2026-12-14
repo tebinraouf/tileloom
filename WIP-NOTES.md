@@ -1,6 +1,6 @@
 # WIP: Replace tailwind-merge (31 kB) in tileloom's `cn`
 
-Status: engineer pass 1 done (run 2026-12-14). Blocker: `pnpm size` initial load 13,341 B > 13.25 kB limit (origin/main 13,239). Raising the limit is not allowed. Next: engineer fixes the budget, then review round 1. Review rounds so far: 0.
+Status: engineer pass 2 done; initial load 13,093 B (fits 13.25 kB) by moving the lazy FormTile into dashboard-context.ts. pnpm verify passes. Next: review round 1. Review rounds so far: 0.
 
 Design baselines (screenshots, computed-styles.json) were in the session scratchpad and may be gone; a later run can rebuild Storybook from origin/main to compare.
 

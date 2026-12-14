@@ -2378,8 +2378,9 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
        - Read-only inputs: the bound inputs of a form tile and Choices set in code in Edit
          filters. The merge dropped `tl:bg-transparent` for `tl:bg-muted`. Without it,
          `bg-transparent` wins in styles.css and the grey fill of a read-only input goes, a
-         visible change. The input now gets `inputBase` and one of `tl:bg-muted` or
-         `tl:bg-transparent`. Not the `read-only:` variant: Chromium matches it on selects too.
+         visible change. A read-only input now gets `inputBase` (`inputClass` without its
+         background) and `tl:bg-muted`, and any other gets `inputClass`. Not the `read-only:`
+         variant: Chromium matches it on selects too.
        - Primary buttons (Save, Next, Add, a settings Save, an Edit filters Save and a form
          tile's submit): six copies of `cn(buttonClass, …)` whose own hover replaced the accent
          one. They now share `primaryButtonClass`, built from `buttonBase`, which is
@@ -2413,19 +2414,25 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
        list it, and `tests/host-bundle.test.ts` that neither test app bundles it.
        `.size-limit.mjs` no longer leaves it out of the own-code entry, so bringing it back
        would count its 30 kB against that 30 kB limit.
+     - Room in the initial load. Leaving the merge out saved 52 B there, but `buttonBase`,
+       `buttonHover`, `primaryButtonClass` and `inputBase` sit in the same shared chunk, so the
+       initial load went from 13,239 B to 13,341 B, over its 13.25 kB limit. Over 100 random
+       sets of chunk names it measured 13,301 B to 13,368 B, so no name change would have
+       fitted. Main itself measures 13,227 B to 13,306 B over 300 such sets, over the limit for
+       most of them. The fix is a file fewer: `form-widget.tsx` had a chunk
+       of its own in the initial load (858 B before Brotli), only because the wizard imported
+       `formWidget` to recognize the form tile by its component. That lazy component now lives
+       in `dashboard-context.ts`, which the wizard imports anyway, and the wizard compares
+       with it. `form-widget.tsx` is reached from `index.js` alone and is built into it. A
+       renamed or respread form tile is still recognized, as before. `FieldInput` picks its
+       class string without `cn`, so the shared lazy chunk doesn't import it.
      - Sizes, Vite 8.4.2, as built: a KPI-only app's first file went from 468,666 B (144 kB
-       gzipped) to 438,362 B (135 kB gzipped); with a line chart, from 477,612 B to 447,291 B
-       (138 kB gzipped). Brotli, files as built: own code 26,747 B to 26,748 B; shared lazy
-       chunks 1,200 B to 1,232 B; wizard 7,371 B to 7,338 B; form tile 3,734 B to 3,705 B;
-       edit filters 4,478 B to 4,483 B; styles.css unchanged at 4,180 B.
-     - Open, for the owner: the initial load went from 13,239 B to 13,341 B, over its 13.25 kB
-       limit, which is not raised here. Leaving the merge out saved 52 B in the shared chunk,
-       but `buttonBase`, `buttonHover`, `primaryButtonClass` and `inputBase` live in that chunk
-       too, and the chunk names changed. With every chunk named alike, the load is 13,169 B
-       before and 13,223 B after. Over 300 random sets of chunk names it is 13,297 B to
-       13,375 B (before: 13,227 B to 13,306 B), so no set of names fits. `inputBase` in
-       `FieldInput.tsx` saves 12 B but puts the shared lazy chunks over their limit. The
-       options are a higher limit, or about 100 B cut elsewhere in the initial load.
+       gzipped) to 438,084 B (135 kB gzipped); with a line chart, from 477,612 B to 447,028 B
+       (138 kB gzipped). Brotli, files as built: initial load 13,239 B to 13,093 B, and 13,091 B
+       to 13,151 B over 100 random sets of chunk names; shared lazy chunks 1,200 B to 1,210 B
+       (1,203 B to 1,228 B over the same sets); own code 26,747 B to 26,748 B; wizard 7,371 B
+       to 7,316 B; form tile 3,734 B to 3,705 B; edit filters 4,478 B to 4,484 B; styles.css
+       unchanged at 4,180 B. No limit changed.
      - The old `utils.test.ts` was the only place that named `tl:hover:bg-muted`, and Tailwind
        reads test files, so styles.css had that rule because of it. The new test still names it
        and styles.css is unchanged. Dropping the rule is left for later.

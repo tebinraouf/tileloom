@@ -1,7 +1,7 @@
-import { lazy } from 'react';
 import * as z from 'zod/mini';
 import { paramsSchema, type Params } from '@tileloom/core';
 import { PencilLine } from 'lucide-react';
+import { FormTile } from './dashboard-context';
 import { defineWidgetType } from './widget-type';
 
 /** A form tile's saved `options`. */
@@ -34,5 +34,5 @@ export const formWidget = defineWidgetType({
   optionsSchema,
   defaultSize: { w: 4, h: 6 },
   minSize: { w: 2, h: 3 },
-  component: lazy(() => import('./form/FormTile')),
+  component: FormTile,
 });

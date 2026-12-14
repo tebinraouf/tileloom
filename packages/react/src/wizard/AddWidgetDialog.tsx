@@ -21,8 +21,7 @@ import {
   type FormField,
 } from '@tileloom/core/forms';
 import type { ActionRegistry } from '@tileloom/core/actions';
-import { useDashboardContext } from '../dashboard-context';
-import { formWidget } from '../form-widget';
+import { FormTile, useDashboardContext } from '../dashboard-context';
 import { buttonClass, cn, inputClass, primaryButtonClass } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
 import { Field, warm } from './Field';
@@ -87,8 +86,7 @@ const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
   describeFields(source?.paramsSchema).fields;
 
 /** True for the form tile, even when the host renamed it or gave it another `type`. */
-const isFormType = (type: ReactWidgetType | undefined): boolean =>
-  type?.component === formWidget.component;
+const isFormType = (type: ReactWidgetType | undefined): boolean => type?.component === FormTile;
 
 /**
  * A saved form tile's action id and inputs. The options come from dashboard JSON, so anything

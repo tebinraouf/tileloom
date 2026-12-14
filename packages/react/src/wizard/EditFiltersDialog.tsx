@@ -370,7 +370,7 @@ function FilterCard({
                 value={row.choices}
                 readOnly={Boolean(fixed)}
                 onChange={(event) => onChange({ choices: event.target.value })}
-                className={cn(inputBase, fixed ? 'tl:bg-muted' : 'tl:bg-transparent')}
+                className={fixed ? `${inputBase} tl:bg-muted` : inputClass}
               />
             )}
           </Field>
