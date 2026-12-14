@@ -141,6 +141,13 @@ same day once its example was green. Notes for the guides that follow:
   `server/data-sources.ts`, the page or loader that runs `dashboardQueries`, and the View Source
   check. Vite and React Router still fetch in the browser; if React Router starts prefetching,
   update F0's two sentences about it.
+- Host text alignment (c4d484d, 0.11.0): Try it, Filters and variables, Forms and actions and
+  the Vite guide say the starter's styles narrow the page, center the reader's own text and make
+  the dashboard title 24px, and that 0.10.0 also centers the tiles. The Vite guide's
+  troubleshooting has "Every title and number is centered" (with the `.tl-root` rule for 0.10.0),
+  "A row of tiles stops a column short" (0.10.0 only) and "The dashboard title is large". Once
+  0.11.0 is on npm, drop the 0.10.0 sentences and the short-row entry. When the ROADMAP item
+  about host element rules (`h2 {}`) ships, update the big-title entry and the step sentences.
 - No StackBlitz links yet. Tried again for `examples/vite` on 2026-12-12 with the same result. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
@@ -268,3 +275,7 @@ Do one of these in a run when it matters more than the next page.
 - 2026-12-13: Forms and actions matches 0.11.0's form tile and input components: the first
   demo's steps click Create order after the field message clears as the value is fixed, and a
   sixth demo draws text and number fields with one component that switches on `kind`.
+- 2026-12-14: Docs match 0.11.0's host text alignment: the four pages that replace the Vite
+  starter's `src/index.css` give the reasons that still hold, and the Vite guide's
+  troubleshooting covers centered tiles on 0.10.0, the short `md` row and the starter's `h2`
+  rule.

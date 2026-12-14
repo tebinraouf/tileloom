@@ -114,7 +114,8 @@ export default function TryItPage() {
         </li>
         <li>
           Replace everything in <C>src/index.css</C> with the line below. The Vite starter’s styles
-          center all text and narrow the page, and the dashboard would inherit that.
+          narrow the page, center your own text and make the dashboard’s title 24px. With tileloom
+          0.10.0, the version on npm today, they also center the text in every tile.
           <div className="mt-3">
             <Code code={STARTER_CSS} label="src/index.css" />
           </div>
