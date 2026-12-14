@@ -126,8 +126,10 @@ export default function TryItPage() {
       </Steps>
       <P>
         You should see the same dashboard as on this page, with a plain store picker above it and
-        the JSON panel below. tileloom has no theme of its own: the dashboard takes its font and
-        colors from the page around it, so it changes as you style your app.
+        the JSON panel below. With tileloom 0.10.0 and a window about 1060 to 1260 pixels wide, a
+        row of tiles can end a column before the Edit button; 0.11.0 fixes that. tileloom has no
+        theme of its own: the dashboard takes its font and colors from the page around it, so it
+        changes as you style your app.
       </P>
 
       <Next>

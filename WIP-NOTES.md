@@ -13,3 +13,11 @@ Done: step sentences in TryIt, Variables, Actions, Vite; Vite troubleshooting: r
 `centered`, added `short-row` and `big-title`. site-plan.md note + Done entry.
 
 Review rounds: round 1 started (built site checked at 1280 light and 360 dark, deep link loads).
+
+Round 1 (completed both pages, Vite steps 1-3 and Try it, all snippets built; XSS escaped; no
+secrets). Fixed: title is level with Edit, not above it (heading reworded); short row comes from
+the dashboard's width, not `#root`, and still happens after step 1 (reworded with window widths,
+heading says "right edge" since step 2 has no Edit); Try it notes the gap; "centered" heading
+narrowed to tile titles and numbers; dropped the `dir="rtl"` claim. ROADMAP: RTL KPI change line
+garbled and chart axis overlap. Left: deep links answer 404 (shell item in site-plan.md);
+ECharts message is console.log not warn (minor, not ours).
