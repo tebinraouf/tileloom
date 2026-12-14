@@ -28,6 +28,13 @@ double quotes - now "the line that imports ./globals.css"; added the [ECharts] d
 troubleshooting. Left: the demo's user select is cut at 360px (shared ExampleDashboard, same on
 Vite and Frameworks); Storybook 404 only because the local copy has no storybook.
 
-Todo: reviewer round 2, squash to main.
+Round 2 (completed the page end to end; dev and prod request counts, all four troubleshooting
+errors reproduced, links 200, 360px, XSS escaped, no secrets). Fixed: a new create-next-app
+opened at 127.0.0.1 leaves tiles on Loading (Next blocks dev resources) - step 2 names
+localhost:3000 and a troubleshooting entry explains it (checked in scratch); step 1 says
+npm run dev still shows Next's start page; "Create app/api/sales/route.ts"; step 3 says to
+leave the bar chart's settings. No round 3: round 2 found no errors that stopped it.
+
+Todo: squash to main.
 
 Review rounds: 0 so far.

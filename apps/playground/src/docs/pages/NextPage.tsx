@@ -161,14 +161,16 @@ export default function NextPage() {
       <Code code={STYLESHEET} label="app/layout.tsx" />
       <P>
         You don’t need to change <C>app/globals.css</C>. The dashboard takes the page’s text color,
-        background and dark mode from it, and Tailwind’s reset doesn’t reach inside it.
+        background and dark mode from it, and Tailwind’s reset doesn’t reach inside it.{' '}
+        <C>npm run dev</C>
+        still shows Next.js’s own start page at this point.
       </P>
 
       <H3 id="show-data">2. Show data from a route handler</H3>
       <P>
         tileloom never fetches anything itself. You write a data source, a function that gets the
         data however your app does, and tileloom calls it for each tile. Here a route handler stands
-        in for your API. Create the folders <C>app/api/sales/</C> and this file in them:
+        in for your API. Create <C>app/api/sales/route.ts</C>:
       </P>
       <Code code={routeSource} label="app/api/sales/route.ts" />
       <P>
@@ -190,12 +192,12 @@ export default function NextPage() {
       </P>
       <Code code={step1Page} label="app/page.tsx" />
       <P>
-        Run <C>npm run dev</C> and open the address it prints. You should see a Sales dashboard with
-        two tiles: Revenue, $18,240.00, up 7.4% on $16,990.00, and a line chart of items sold per
-        day from 24 to 30 November. In the Network tab, <C>npm run dev</C> shows four requests to{' '}
-        <C>/api/sales</C>, two of them cancelled: React’s <C>StrictMode</C> mounts everything twice
-        in development to find bugs, and tileloom aborts the first round. A production build asks
-        once per tile.
+        Run <C>npm run dev</C> and open the address it prints, <C>http://localhost:3000</C>. You
+        should see a Sales dashboard with two tiles: Revenue, $18,240.00, up 7.4% on $16,990.00, and
+        a line chart of items sold per day from 24 to 30 November. In the Network tab,{' '}
+        <C>npm run dev</C> shows four requests to <C>/api/sales</C>, two of them cancelled: React’s{' '}
+        <C>StrictMode</C> mounts everything twice in development to find bugs, and tileloom aborts
+        the first round. A production build asks once per tile.
       </P>
 
       <H3 id="save">3. Let people edit, and save on the server</H3>
@@ -232,7 +234,8 @@ export default function NextPage() {
       <Steps>
         <li>
           Press <strong>Edit</strong>, then <strong>Add widget</strong>. Pick Bar chart and press
-          Next. Items sold per day is already chosen as its data. Press Next, then Add.
+          Next. Items sold per day is already chosen as its data. Press Next, leave the settings as
+          they are, and press Add.
         </li>
         <li>
           Press <strong>Save</strong>. The terminal running <C>npm run dev</C> logs a <C>POST /</C>{' '}
@@ -404,6 +407,13 @@ export default function NextPage() {
         browser; the terminal running the app has it. To show the user a reason, return a status
         from the action and throw your own error in <C>onSave</C>, as the{' '}
         <A href="#file-client">example’s client component</A> does.
+      </P>
+      <H3 id="loading">In development the tiles stay on Loading and nothing is requested</H3>
+      <P>
+        You opened the new app at <C>http://127.0.0.1:3000</C>. Next.js serves its development files
+        only to the address it printed, <C>localhost</C>, and the terminal warns “Blocked
+        cross-origin request to Next.js dev resource”. Open <C>http://localhost:3000</C>. The
+        example is the other way round: its scripts listen on <C>127.0.0.1</C> and print that.
       </P>
       <H3 id="echarts-warning">The console prints an [ECharts] warning in development</H3>
       <P>
