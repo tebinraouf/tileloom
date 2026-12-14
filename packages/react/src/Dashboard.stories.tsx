@@ -10,6 +10,7 @@ import {
   type ShapedResult,
 } from '@tileloom/core';
 import { dashboardQueries } from '@tileloom/core/queries';
+import viteStarterCss from '../../../scripts/examples/vite-starter.css?raw';
 import preview from '../../../.storybook/preview';
 import { Dashboard } from './Dashboard';
 import { defineWidgetType, type WidgetProps } from './widget-type';
@@ -564,6 +565,76 @@ export const MediumWidth = meta.story({
   decorators: [
     (Story) => (
       <div style={{ width: 1126 }}>
+        <Story />
+      </div>
+    ),
+  ],
+});
+
+// The Vite starter's element rules (src/index.css of `npm create vite`), outside any layer as
+// they are there: the same file the smoke tests add to a page. The host's button in the Host
+// widget tile also gets a color here, so it's easy to tell apart.
+const VITE_STARTER_RULES = `${viteStarterCss}
+.host-btn { background-color: #c62828; color: white; border-radius: 0; }
+`;
+
+const hostWidgetType = defineWidgetType({
+  type: 'host',
+  name: 'Host widget',
+  inputs: {},
+  component: () => (
+    <div>
+      <h2>The host's heading</h2>
+      <button type="button" className="host-btn rtl:text-right">
+        The host's button
+      </button>
+    </div>
+  ),
+});
+
+const withHostStyles = {
+  args: {
+    dashboard: {
+      ...dashboard,
+      layout: { lg: [...dashboard.layout.lg, { i: 'host', x: 4, y: 3, w: 4, h: 3 }] },
+      widgets: [
+        ...dashboard.widgets,
+        { id: 'host', type: 'host', title: 'Host widget', queries: [] },
+      ],
+    },
+    widgetTypes: [numberType, rowsType, hostWidgetType],
+    defaultMode: 'edit' as const,
+    onSave: fn(),
+  },
+};
+
+/**
+ * The page has the Vite starter's own rules for `h2`, `button`, `button:hover` and
+ * `button:focus`, outside any cascade layer. tileloom's title, toolbar, tiles and wizard look as
+ * they do without them: an 18px title level with the buttons, the usual button sizes and one
+ * focus ring.
+ * The Host widget tile is the host's own markup, so its heading and its `.host-btn` button keep
+ * the page's styles. Press Add widget to see the wizard.
+ */
+export const HostElementStyles = meta.story({
+  ...withHostStyles,
+  decorators: [
+    (Story) => (
+      <>
+        <style>{VITE_STARTER_RULES}</style>
+        <Story />
+      </>
+    ),
+  ],
+});
+
+/** The same in a right-to-left page. */
+export const HostElementStylesRtl = meta.story({
+  ...withHostStyles,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <style>{VITE_STARTER_RULES}</style>
         <Story />
       </div>
     ),

@@ -99,6 +99,12 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
     }
     expect(root.querySelectorAll('article')).toHaveLength(tiles.length);
     expect(root.querySelector('.react-grid-layout')).toBeNull();
+    // The grid and its tile frames carry a tl: class, so the page's element CSS (a host's
+    // `div {}`) doesn't reach them before the width is measured either (decision 194).
+    const frames = [...root.querySelectorAll('.tl-grid, .tl-grid > [data-tl-widget]')];
+    const unmarked = frames.filter((node) => !node.matches("[class^='tl:'], [class*=' tl:']"));
+    expect(unmarked.map((node) => node.outerHTML.slice(0, 60))).toEqual([]);
+    expect(frames).toHaveLength(tiles.length && tiles.length + 1);
 
     // Nothing to press inside a tile until the dashboard is live, in edit mode too.
     expect(root.querySelectorAll(`.tl-grid :is(${FOCUSABLE})`)).toHaveLength(0);

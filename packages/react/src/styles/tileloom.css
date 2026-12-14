@@ -295,3 +295,20 @@
     }
   }
 }
+
+/*
+ * Outside any layer, on purpose. The page's own unlayered element rules (h2 {}, button:hover {})
+ * would otherwise beat every layered rule above, whatever their specificity. On tileloom's own
+ * elements, the ones with a tl: class, this rolls each of those declarations back to tileloom's
+ * layers, or to the browser's default where no layer sets one. Its specificity is 0,2,0, so a
+ * host restyles tileloom's elements with `!important` or a selector such as `:root .tl-root h2`.
+ * A tl: class is one at the start of the class attribute or after a space, so a host class
+ * that only contains "tl:", like Tailwind's `rtl:text-right`, doesn't count. Custom widgets and
+ * input components have no tl: class and keep the page's styles. Left out: a nested .tl-root,
+ * which takes the page's .tl-root rules like any other, and text links (.tl-link), which keep
+ * the page's link styles. Custom properties are outside `all`, so --tl-* still applies
+ * (decision 194).
+ */
+.tl-root :is([class^='tl:'], [class*=' tl:']):where(:not(.tl-root, .tl-link)) {
+  all: revert-layer;
+}

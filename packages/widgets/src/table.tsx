@@ -130,7 +130,7 @@ function TableView({
             the app sets one, so it's painted over the always-opaque popover color. */}
         <thead className="tl:sticky tl:top-0 tl:bg-popover tl:bg-linear-to-b tl:from-card tl:to-card">
           {table.getHeaderGroups().map((group) => (
-            <tr key={group.id} aria-rowindex={virtual ? 1 : undefined}>
+            <tr key={group.id} aria-rowindex={virtual ? 1 : undefined} className="tl:border-0">
               {group.headers.map((header, index) => {
                 const label = String(header.column.columnDef.header);
                 const sorted = header.column.getIsSorted();
@@ -171,10 +171,10 @@ function TableView({
             </tr>
           ))}
         </thead>
-        <tbody>
+        <tbody className="tl:border-0">
           {padTop > 0 && (
-            <tr aria-hidden style={{ height: padTop }}>
-              <td colSpan={width} />
+            <tr aria-hidden className="tl:border-0" style={{ height: padTop }}>
+              <td colSpan={width} className="tl:p-0" />
             </tr>
           )}
           {indexes.map((index) => {
@@ -202,8 +202,8 @@ function TableView({
             );
           })}
           {padBottom > 0 && (
-            <tr aria-hidden style={{ height: padBottom }}>
-              <td colSpan={width} />
+            <tr aria-hidden className="tl:border-0" style={{ height: padBottom }}>
+              <td colSpan={width} className="tl:p-0" />
             </tr>
           )}
         </tbody>

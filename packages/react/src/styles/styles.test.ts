@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import postcss, { type Rule } from 'postcss';
+import postcss, { type AtRule, type Node, type Rule } from 'postcss';
+import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GRID_COLUMNS } from '@tileloom/core';
 import { BREAKPOINT_WIDTHS } from '../grid-cells';
@@ -90,9 +91,11 @@ describe('styles.css', () => {
     const picked = rules()
       .filter((rule) => rule.selectors.some((s) => s.includes('.tl-root')))
       .flatMap((rule) => rule.nodes.flatMap((node) => (node.type === 'decl' ? [node] : [])))
-      .filter((decl) => /^(color|background|font)/.test(decl.prop))
+      .filter((decl) => /^(color|background|font|all$)/.test(decl.prop))
       // Resetting a form control to inherit from the page is fine; choosing a value is not.
+      // `all: revert-layer` hands every property back to the layers and the browser (decision 194).
       .filter((decl) => !/^(inherit|transparent)$/.test(decl.value))
+      .filter((decl) => !(decl.prop === 'all' && decl.value === 'revert-layer'))
       .map((decl) => `${decl.prop}: ${decl.value}`);
     expect(picked).toEqual([]);
   });
@@ -205,6 +208,65 @@ describe('styles.css', () => {
 
     it('generates tl:text-start for the table headers', () => {
       expect(css).toMatch(/\.tl\\:text-start\s*\{\s*text-align:\s*start/);
+    });
+  });
+
+  // The page's own unlayered rules (`h2 {}`, `button:hover {}`) beat every layered rule, so one
+  // rule outside the layers rolls them back on tileloom's elements (decision 194).
+  describe("the page's element CSS", () => {
+    // Keyframe steps are skipped by rules(), and @property holds no rule.
+    const unlayered = () =>
+      rules().filter((rule) => {
+        for (let parent: Node | undefined = rule.parent; parent; parent = parent.parent) {
+          if (parent.type === 'atrule' && (parent as AtRule).name === 'layer') return false;
+        }
+        return true;
+      });
+
+    it('has one rule outside a layer: all: revert-layer on elements with a tl: class', () => {
+      const outside = unlayered();
+      expect(outside.map((rule) => rule.selector)).toEqual([
+        ".tl-root :is([class^='tl:'], [class*=' tl:']):where(:not(.tl-root, .tl-link))",
+      ]);
+      const declarations = outside[0]!.nodes.map((node) => node.toString());
+      expect(declarations).toEqual(['all: revert-layer']);
+    });
+
+    it("comes after tileloom's own layer blocks", () => {
+      const root = postcss.parse(css);
+      // Tailwind's `properties` layer, with fallbacks for its own variables, is written last.
+      const layers = root.nodes.filter(
+        (node) =>
+          node.type === 'atrule' &&
+          node.name === 'layer' &&
+          node.nodes &&
+          ['theme', 'base', 'components', 'utilities'].includes(node.params),
+      );
+      // The only rule outside a layer, as the test above checks.
+      const rule = root.nodes.find((node) => node.type === 'rule')!;
+      expect(rule).toBeDefined();
+      expect(root.index(rule)).toBeGreaterThan(root.index(layers.at(-1)!));
+    });
+
+    // A class that merely contains "tl:" is the host's: Tailwind's `rtl:text-right` once took
+    // all of a host element's padding and background away (decision 194).
+    it('reaches only elements with a class that starts with tl:', () => {
+      const [{ selector }] = unlayered() as [Rule];
+      const { document } = new JSDOM(`
+        <div class="tl-root">
+          <div id="first" class="tl:flex"></div>
+          <div id="later" class="react-grid-item tl:min-w-0 cssTransforms"></div>
+          <div id="variant" class="tl:hover:bg-accent"></div>
+          <div id="rtl" class="p-5 bg-red rtl:text-right"></div>
+          <div id="rtl-first" class="rtl:text-right p-5"></div>
+          <div id="ltr" class="ltr:ml-2"></div>
+          <div id="host" class="host-btn"></div>
+          <a id="link" class="tl-link tl:underline"></a>
+          <div id="nested" class="tl-root tl:flex"></div>
+        </div>
+        <div id="outside" class="tl:flex"></div>`).window;
+      const reached = [...document.querySelectorAll(selector)].map((node) => node.id);
+      expect(reached).toEqual(['first', 'later', 'variant']);
     });
   });
 
