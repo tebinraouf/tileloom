@@ -3,7 +3,7 @@
 ## Status
 
 - 2026-12-14 09:xx UTC: design spec written (below). Engineer round 1 done (pnpm verify passes; examples smoke passes with CHROMIUM=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell). Deviations: no pending spinner (line own code 3,989/4,000 B); grid-cells.ts keeps plain react-grid-layout import; grid request in its own effect; smoke Edit step has no Cancel. Found: first-Edit remount also loses unsent form-tile input and refetches stale tiles (decision 197).
-- Review rounds used: 2 of 3 (rounds 1 and 2 CHANGES REQUIRED; round 3 is the last).
+- Review rounds used: 3 of 3. FAILED; not merged. Start again from origin/main.
 
 ## Coordinator decisions on the spec
 
@@ -275,3 +275,23 @@ Round-2 findings 1-5 and 7 fixed; 6 (host map cleanup) left documented in decisi
 (initial load 13,242 / 13,250 B; edit grid chunk 735 / 750 B). Scroll and focus restore live in
 EditGrid's container ref (RGL innerRef). Resize handle look moved from utility classes to one CSS rule.
 pnpm verify passes; examples smoke passes for all four.
+
+## Review round 3 (2026-12-14): CHANGES REQUIRED. Item FAILED after 3 of 3 rounds.
+
+Not merged to main. Per the pipeline rules this branch should be deleted and the item started again from
+origin/main by a later run; the code here can be read as a reference (everything else passed review).
+Do not continue this branch as WIP.
+
+1. BLOCKING. RTL regression in view mode: `.tl-grid` sets `direction: ltr` and only
+   `.tl-grid:dir(rtl) > *` restores RTL (`packages/react/src/styles/tileloom.css` ~l.225-240). A host's
+   Vite 8 production build (Lightning CSS) rewrites `:dir(rtl)` into `:lang(ar), :lang(he), ...`, so with
+   `<html dir="rtl" lang="en">`, no lang, or `dir` on a wrapper, tiles are LTR in view mode. On main this
+   only lasted until the measurement (RGL took over); now view mode stays on the CSS grid. Fix: an
+   attribute rule Lightning CSS leaves alone (e.g. `:where([dir='rtl']) .tl-grid > * { direction: rtl }`
+   plus a nested `[dir='ltr']` reset), or set `dir` on each host from the container's computed
+   direction after measurement. Add a Vite-built smoke step with `dir="rtl" lang="en"` checking tile
+   computed `direction` in view mode.
+2. Non-blocking. Host map cleanup can stay documented.
+3. Non-blocking. `eslint.config.js:27` comment: "The apps that tests/host-bundle.test.ts builds with Vite."
+
+Security: no issues. pnpm verify PASS, pnpm audit clean, all four examples smoke PASS.
