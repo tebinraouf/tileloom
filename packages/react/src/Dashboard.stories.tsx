@@ -569,3 +569,82 @@ export const MediumWidth = meta.story({
     ),
   ],
 });
+
+// The Vite starter's element rules (src/index.css of `npm create vite`), outside any layer as
+// they are there, and a class of the host's own for its button in the Host widget tile.
+const VITE_STARTER_RULES = `
+  h1 { font-size: 3.2em; line-height: 1.1; }
+  h2 { font-size: 24px; margin: 0 0 8px; }
+  a { font-weight: 500; color: #646cff; text-decoration: inherit; }
+  button {
+    border-radius: 8px; border: 1px solid transparent; padding: 0.6em 1.2em; font-size: 1em;
+    font-weight: 500; font-family: inherit; background-color: #1a1a1a; cursor: pointer;
+    transition: border-color 0.25s;
+  }
+  button:hover { border-color: #646cff; }
+  button:focus, button:focus-visible { outline: 4px auto -webkit-focus-ring-color; }
+  .host-btn { padding: 2px 30px; background-color: #c62828; color: white; border-radius: 0; }
+`;
+
+const hostWidgetType = defineWidgetType({
+  type: 'host',
+  name: 'Host widget',
+  inputs: {},
+  component: () => (
+    <div>
+      <h2>The host's heading</h2>
+      <button type="button" className="host-btn">
+        The host's button
+      </button>
+    </div>
+  ),
+});
+
+const withHostStyles = {
+  args: {
+    dashboard: {
+      ...dashboard,
+      layout: { lg: [...dashboard.layout.lg, { i: 'host', x: 4, y: 3, w: 4, h: 3 }] },
+      widgets: [
+        ...dashboard.widgets,
+        { id: 'host', type: 'host', title: 'Host widget', queries: [] },
+      ],
+    },
+    widgetTypes: [numberType, rowsType, hostWidgetType],
+    defaultMode: 'edit' as const,
+    onSave: fn(),
+  },
+};
+
+/**
+ * The page has the Vite starter's own rules for `h2`, `button`, `button:hover` and
+ * `button:focus`, outside any cascade layer. tileloom's title, toolbar, tiles and wizard look as
+ * they do without them: an 18px title level with the buttons, the usual button sizes and one
+ * focus ring.
+ * The Host widget tile is the host's own markup, so its heading and its `.host-btn` button keep
+ * the page's styles. Press Add widget to see the wizard.
+ */
+export const HostElementStyles = meta.story({
+  ...withHostStyles,
+  decorators: [
+    (Story) => (
+      <>
+        <style>{VITE_STARTER_RULES}</style>
+        <Story />
+      </>
+    ),
+  ],
+});
+
+/** The same in a right-to-left page. */
+export const HostElementStylesRtl = meta.story({
+  ...withHostStyles,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <style>{VITE_STARTER_RULES}</style>
+        <Story />
+      </div>
+    ),
+  ],
+});

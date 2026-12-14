@@ -12,13 +12,13 @@ export function AppNav({ className }: { className?: string }) {
   const { app, router } = useApp();
   const current = matchRoute(app.routes, router.path)?.route.path;
   return (
-    <nav aria-label={app.title} className={className}>
+    <nav aria-label={app.title} className={className ?? 'tl:block'}>
       <ul className="tl:flex tl:flex-col tl:gap-1">
         {app.nav.map((item) => {
           const active =
             current === item.path || (item.path !== '/' && current?.startsWith(`${item.path}/`));
           return (
-            <li key={item.name}>
+            <li key={item.name} className="tl:list-none">
               <Link
                 to={item.path}
                 current={!!active}

@@ -43,7 +43,8 @@ export function Link({
     <a
       href={hrefOf(router, location)}
       aria-current={current ? 'page' : undefined}
-      className={className ?? 'tl:underline-offset-2 tl:hover:underline'}
+      // A text link has `tl-link`, so the page's own link styles still reach it (decision 194).
+      className={className ?? 'tl-link tl:underline-offset-2 tl:hover:underline'}
       onClick={(event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();

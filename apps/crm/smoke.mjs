@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { computed, middle, unmarked, VITE_STARTER_CSS } from '../../scripts/examples/host-css.mjs';
 
 const PORT = 3170;
 const base = `http://127.0.0.1:${PORT}`;
@@ -68,6 +69,43 @@ async function run(role, steps) {
   }
 }
 
+/**
+ * Adds the Vite starter's element rules (`h1 {}`, `button {}`, `a {}`) to the page and checks
+ * that tileloom's own elements look as they did without them (decision 194). `parts` are
+ * [name, locator] pairs, and `button` is hovered and focused with the keyboard. Every element
+ * without a tl: class must be one the helper allows. `more` runs while the rules are on the
+ * page; they are taken out again at the end.
+ */
+async function hostElementCss(page, parts, button, more = async () => {}) {
+  const props = ['font-size', 'margin', 'height', 'padding', 'border-radius', 'background-color'];
+  const look = async () => {
+    // Away from the buttons, so none is hovered while it's read.
+    await page.mouse.move(0, 0);
+    const found = {};
+    for (const [name, locator] of parts) found[name] = await computed(locator, [...props, 'color']);
+    await button.hover();
+    found.hover = await computed(button, ['border-color', 'background-color']);
+    await page.mouse.move(0, 0);
+    await button.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    found.focus = await computed(button, ['outline-style', 'box-shadow']);
+    return found;
+  };
+  const before = await look();
+  const style = await page.addStyleTag({ path: VITE_STARTER_CSS });
+  const after = await look();
+  for (const name of Object.keys(before)) {
+    const [a, b] = [JSON.stringify(after[name]), JSON.stringify(before[name])];
+    check(a === b, `the page's CSS changed the ${name}: ${a}, was ${b}`);
+  }
+  check(after.focus['outline-style'] === 'none', 'a focused button shows two rings');
+  const found = await unmarked(page);
+  check(found.length === 0, `the page's CSS still reaches: ${found.join(', ')}`);
+  await more();
+  await style.evaluate((node) => node.remove());
+}
+
 const total = (page) =>
   page
     .getByText(/ of [\d,]+$/)
@@ -92,6 +130,24 @@ await run('manager', async (page, step) => {
     `column headers are aligned ${headers.join(', ')} on a page that centers its text`,
   );
   step('column headers start-align on a page that centers its text');
+
+  const link = page.locator('tbody tr').first().getByRole('link').first();
+  // tileloom's elements ignore the page's element rules; a deal's text link takes them.
+  await hostElementCss(
+    page,
+    [
+      ['page heading', page.getByRole('heading', { level: 1 })],
+      ['sort button', page.getByRole('columnheader').first().getByRole('button')],
+      ['New deal link', page.getByRole('link', { name: 'New deal' })],
+      ['navigation link', page.getByRole('link', { name: 'Pipeline' })],
+    ],
+    page.getByRole('button', { name: 'Next', exact: true }),
+    async () => {
+      const color = await link.evaluate((node) => getComputedStyle(node).color);
+      check(color === 'rgb(100, 108, 255)', `a deal's link is ${color}, not the page's color`);
+    },
+  );
+  step("the page's element CSS doesn't reach the deals page; links keep the page's color");
 
   await page.getByRole('combobox', { name: 'Stage' }).selectOption('Won');
   await page.waitForURL(/stage=Won/);
@@ -128,6 +184,22 @@ await run('manager', async (page, step) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
   step('pipeline dashboard shows every owner and saves');
+
+  const title = page.getByRole('heading', { level: 2 });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  await hostElementCss(
+    page,
+    [
+      ['dashboard title', title],
+      ['Edit button', edit],
+    ],
+    edit,
+    async () => {
+      const offset = (await middle(title)) - (await middle(edit));
+      check(Math.abs(offset) <= 1, `the title's centre is ${offset}px off the Edit button's`);
+    },
+  );
+  step("the page's element CSS doesn't reach the pipeline dashboard");
 
   // A second tab saves a change first; this tab's save is refused and keeps its edits.
   const other = await page.context().newPage();

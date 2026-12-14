@@ -240,12 +240,15 @@ skips this list:
       following the docs' Try it now page in a fresh `npm create vite` project). `.tl-root` now
       sets `text-align: start`, which follows `dir="rtl"`. Grids of 6 or more columns round both
       edges of a tile, so the `md` grid fills the row (decisions 21 and 29)
-- [ ] A host's own element rules outside a cascade layer beat tileloom's layered utilities: the
+- [x] A host's own element rules outside a cascade layer beat tileloom's layered utilities: the
       Vite starter's `h2 { font-size: 24px; margin: 0 0 8px }` makes the dashboard title and
       dialog headings 24px and lifts the title above the toolbar buttons, and an older starter's
       `button { padding: … }` restyles tileloom's buttons. Decide how tileloom keeps its own
       layout without raising specificity everywhere (found while fixing the host `text-align`
-      item, 2026-12-13)
+      item, 2026-12-13). One unlayered `all: revert-layer` rule at 0,2,0 hands every element
+      with a `tl:` class back to tileloom's layers; custom widgets, input components and text
+      links keep the page's styles, and the smoke tests add the starter's rules and compare
+      (decision 194)
 - [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs

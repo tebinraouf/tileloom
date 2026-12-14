@@ -4,16 +4,23 @@ Roadmap item (ROADMAP.md, "## Next"): "A host's own element rules outside a casc
 tileloom's layered utilities ... Decide how tileloom keeps its own layout without raising
 specificity everywhere."
 
-Status: design spec done (2026-12-14). Next: engineer round 1. Review rounds used: 0 of 3.
+Status: engineer round 1 done (2026-12-14). Next: review round 1. Review rounds used: 0 of 3.
+
+Engineer round 1 deviations: selector is `.tl-root [class*='tl:']:where(:not(.tl-root, .tl-link))`
+(plain text links get an internal `tl-link` class in app ui.tsx; button-styled links get tileloom's
+styles; nested `.tl-root` excluded so `.tl-root {}` overrides keep working); more unclassed app
+elements fixed; Dashboard.tsx invalid-notice div/code left as is; smoke fixture omits :root/body/#root;
+examples smoke script gained a CHROMIUM env override; placement test checks after the four named
+layers (Tailwind emits `@layer properties` last). CSS 4,101 B brotli.
 
 ## Design spec
-
 
 # Spec: tileloom keeps its own layout when the host page has unlayered element CSS
 
 I changed nothing in the repo (`git status` is clean). I built the packages, ran a scratch Vite harness, measured in Playwright Chromium at deviceScaleFactor 1, and stopped the server afterwards.
 
 Scratch files are in `/tmp/claude-0/-home-user-tileloom/b2422664-9d62-5984-bb82-b619d4dcd36f/scratchpad/`:
+
 - `vite-starter.css`
 - `measure.cjs`, `probe.cjs`, `probe2.cjs`, `unclassed.cjs`
 - `fix2.css`, `fix2b.css`, `fix3.css`, `fix4.css`, `tw3.css`
@@ -23,17 +30,17 @@ Scratch files are in `/tmp/claude-0/-home-user-tileloom/b2422664-9d62-5984-bb82-
 
 All of tileloom's CSS is in layers. Any unlayered host rule beats it, even one with lower specificity.
 
-| What | Without host CSS | With Vite starter CSS |
-|---|---|---|
-| Dashboard title (`h2`) | 18px, margin 0, 28px tall | 24px, `margin-bottom` 8px, 37px tall. Its centre sits 4.5px above the buttons' centre (185.5 vs 190) |
-| Toolbar buttons | 34px tall, padding 6/12, radius 6, 14px text, transparent | 44px tall, padding 9.6/19.2, radius 8, 16px text, `#1a1a1a` background |
-| Primary buttons (Save, Next, "Log a sale") | readable | `#1a1a1a` background with `Canvas` text (dark on dark): the label can't be seen |
-| Tile action icon buttons | normal | dark pills |
-| Table sort buttons | 22px | 39px dark pills |
-| Wizard heading (`h2`) | 16px | 24px plus 8px margin |
-| Hover | tileloom's tint | purple `#646cff` border |
-| Keyboard focus | tileloom's 2px ring | `outline: 4px auto` on top of the ring, so two rings |
-| 375px wide, `dir="rtl"` | edit toolbar wraps to 3 rows of 34px | 4 rows of 44px |
+| What                                       | Without host CSS                                          | With Vite starter CSS                                                                                |
+| ------------------------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Dashboard title (`h2`)                     | 18px, margin 0, 28px tall                                 | 24px, `margin-bottom` 8px, 37px tall. Its centre sits 4.5px above the buttons' centre (185.5 vs 190) |
+| Toolbar buttons                            | 34px tall, padding 6/12, radius 6, 14px text, transparent | 44px tall, padding 9.6/19.2, radius 8, 16px text, `#1a1a1a` background                               |
+| Primary buttons (Save, Next, "Log a sale") | readable                                                  | `#1a1a1a` background with `Canvas` text (dark on dark): the label can't be seen                      |
+| Tile action icon buttons                   | normal                                                    | dark pills                                                                                           |
+| Table sort buttons                         | 22px                                                      | 39px dark pills                                                                                      |
+| Wizard heading (`h2`)                      | 16px                                                      | 24px plus 8px margin                                                                                 |
+| Hover                                      | tileloom's tint                                           | purple `#646cff` border                                                                              |
+| Keyboard focus                             | tileloom's 2px ring                                       | `outline: 4px auto` on top of the ring, so two rings                                                 |
+| 375px wide, `dir="rtl"`                    | edit toolbar wraps to 3 rows of 34px                      | 4 rows of 44px                                                                                       |
 
 - **Filter inputs and selects:** unchanged, because the Vite starter has no `input` rule. Any host that does have one hits the same problem.
 - **Tailwind v3 hosts (unlayered preflight):** every toolbar button loses its 1px border, and Save loses its primary background.
@@ -47,15 +54,19 @@ Add one unlayered rule at the end of `packages/react/src/styles/tileloom.css`, a
    them, every unlayered declaration is rolled back to tileloom's layers. Only elements with a
    tl: class are tileloom's, so your widgets and input components keep your styles. Not links:
    they keep your link colour. */
-.tl-root [class*='tl:']:where(:not(a)) { all: revert-layer; }
+.tl-root [class*='tl:']:where(:not(a)) {
+  all: revert-layer;
+}
 ```
 
 How it works:
+
 - `revert-layer` in unlayered CSS throws away every unlayered declaration for that element, including the host's. The element then gets its value from the layers: tileloom's `base`, `components` and `utilities`, including state variants like `tl:hover:` and `tl:focus-visible:`. Where no layer sets a value, the browser's default applies.
 - tileloom's own utilities still win, and no specificity is raised anywhere else.
 - The specificity is 0,2,0. That beats `h2`, `article h3`, `button:hover`, `button:focus-visible`, `input[type=text]`, `.card h2`, `[type=button]` and `input:invalid`.
 
 What I measured with this rule (the measured rule was the same without `:where(:not(a))`):
+
 - **Matches the page without host CSS:** with the Vite starter it gives exactly the values from section 1's left column: title 18px, centre level with the buttons (197 and 197), buttons 34px, hover tint, ring only. Primary buttons are readable.
 - **No change for pages without host CSS:** with no host CSS, every value is identical to today.
 - **Load order doesn't matter:** same result whether the host CSS loads before or after tileloom's.
@@ -64,6 +75,7 @@ What I measured with this rule (the measured rule was the same without `:where(:
 - **Host content keeps its styles:** in a custom widget, `.host-btn`, a plain `<button>` and an `h4` keep the host's rules. A host input component (`.host-input`) keeps its 3px green border.
 
 Size:
+
 - CSS goes from 4,054 B to about 4,085 B brotli, against the 12 kB budget. Tailwind's minifier kept it as `.tl-root [class*=tl\:]{all:revert-layer}` at the top level, outside any layer.
 - JavaScript: 0 B.
 
@@ -93,6 +105,7 @@ Size:
 ## 3. What is protected and what still comes from the host
 
 **Protected:** every CSS property except custom properties, `direction` and `unicode-bidi`, on every element inside `.tl-root` that has a `tl:` class, except `<a>`. This covers:
+
 - the toolbar
 - tile `article`, `header` and `h3`
 - the dialogs and wizard (`h2`, `h3`, `fieldset`, `legend`, radios)
@@ -103,6 +116,7 @@ Size:
 - `@tileloom/app` pages
 
 **Still from the host:**
+
 - Anything set on `.tl-root` or its ancestors is inherited as before: `color`, `font-*`, `line-height`, `letter-spacing`, `color-scheme`, `accent-color`, `text-align` (decision 29's `.tl-root { text-align }` override, measured working) and `dir`.
 - `--tl-*` tokens, set anywhere, even on a tileloom element, because `all` doesn't touch custom properties.
 - Rules for `.tl-root` itself. It is the host's placement handle; `section { padding }` still applies to it.
@@ -111,6 +125,7 @@ Size:
 - Everything rendered by host code: custom widget bodies and `inputComponents`.
 
 **Gaps to close while implementing:** `unclassed.cjs` found tileloom elements with no `tl:` class:
+
 - table widget: header `<tr>`, `<tbody>` and the virtual spacer `<tr>`s (`packages/widgets/src/table.tsx` 133/174/176/205)
 - `packages/app/src/react/pages.tsx` `tr`, `tbody` and `div` (93/123/512)
 - `Dashboard.tsx:552` `div` and `code`
@@ -163,6 +178,7 @@ Theming stays `--tl-*` and presets.
 > The dashboard takes your page's text colour, font, alignment and light or dark mode from the element you put it in, and your `--tl-*` variables. Your rules for element types, like `h2 {}`, `button {}` or `button:hover {}`, apply to your elements only: tileloom's own headings, buttons, inputs and tables keep their sizes, spacing and look. Your widgets and input components keep your styles, and links keep your link colour. To change tileloom's own elements on purpose, use `!important` or a selector that starts with `:root .tl-root`, for example `:root .tl-root h2 { font-size: 1.25rem }`.
 
 **docs/decisions.md:**
+
 - Append to decision 29's text-align paragraph: "(See decision 194.)"
 - Add a new section, e.g. "## The page's element CSS", with decision 194:
 

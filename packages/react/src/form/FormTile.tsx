@@ -351,7 +351,9 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
           />
           <div className="tl:flex tl:flex-col tl:items-start tl:gap-1.5">
             {result.messages.map((message) => (
-              <p key={message}>{message}</p>
+              <p key={message} className="tl:m-0">
+                {message}
+              </p>
             ))}
             {result.retry && (
               <button type="button" onClick={runFromButton} className={OUTLINED}>
