@@ -30,3 +30,7 @@ links at 360px.
 
 Round 3 (completed every check). Logged: playground head and /docs#hash + slash shape
 (site-plan), month label on date axis (ROADMAP). Todo: squash to main.
+
+**DONE.** Squashed onto main as e002bde on 2026-12-14. The branch could not be deleted from the
+scheduled run (the delete was refused). Nothing here is left to do: delete this branch, and do
+not continue it.
