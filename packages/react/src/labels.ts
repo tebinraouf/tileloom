@@ -164,6 +164,11 @@ export interface Labels {
   /** Shown in the toolbar when the filter editor's code couldn't be downloaded. */
   editFiltersFailed: string;
   /**
+   * Shown in the toolbar when the code for moving and resizing tiles couldn't be downloaded,
+   * next to a Try again button (`retry`).
+   */
+  editLayoutFailed: string;
+  /**
    * The strings inside the Edit filters dialog. Override any of them. The English defaults load
    * with the dialog, so `defaultLabels` doesn't have this key.
    */
@@ -330,4 +335,5 @@ export const defaultLabels: Labels = {
   formEditing: "Forms don't run while you're editing.",
   editFilters: 'Edit filters',
   editFiltersFailed: "Couldn't open the filter editor. Check your connection and try again.",
+  editLayoutFailed: "Couldn't load moving and resizing. Check your connection and try again.",
 };

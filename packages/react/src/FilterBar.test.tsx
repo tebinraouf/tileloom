@@ -1049,7 +1049,7 @@ describe('the filter bar in edit mode', () => {
     await userEvent.selectOptions(field('Region'), 'south');
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(field('Region')).toHaveValue('south');
-    await userEvent.click(screen.getByRole('button', { name: 'Remove By region' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove By region' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(field('Region')).toHaveValue('south');
     expect(field('team')).toHaveValue('b');
@@ -1058,7 +1058,7 @@ describe('the filter bar in edit mode', () => {
   it('leaves Ctrl+Z in a filter field to the browser', async () => {
     const onChange = vi.fn();
     setup({ onChange, defaultMode: 'edit' });
-    await userEvent.click(screen.getByRole('button', { name: 'Remove By region' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove By region' }));
     onChange.mockClear();
     field('Search').focus();
     await userEvent.keyboard('{Control>}z{/Control}');
@@ -1068,7 +1068,7 @@ describe('the filter bar in edit mode', () => {
 
   it('does not repeat an edit announcement after leaving edit mode', async () => {
     const { live } = setup({ defaultMode: 'edit' });
-    await userEvent.click(screen.getByRole('button', { name: 'Remove By region' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove By region' }));
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(live()).toHaveTextContent('Change undone');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));

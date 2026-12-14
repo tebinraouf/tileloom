@@ -544,6 +544,34 @@ export const HostCentersTextRtl = meta.story({
 });
 
 /**
+ * View mode in a right-to-left page whose direction comes from a wrapper's `dir`, with no `lang`.
+ * Each tile reads right to left from the first paint, and the tiles sit where they do in a
+ * left-to-right page, as react-grid-layout places them in edit mode (decision 197).
+ */
+export const RightToLeft = meta.story({
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
+});
+
+/** A left-to-right part of an Arabic page: the tiles read left to right. */
+export const RightToLeftLtrIsland = meta.story({
+  decorators: [
+    (Story) => (
+      <div dir="rtl" lang="ar">
+        <div dir="ltr">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
+});
+
+/**
  * 1126px wide, as in the Vite starter, which puts the grid at its `md` size of 10 columns. The
  * layout is saved for 12 columns only, with two tiles of 4 and 8. Scaled down they take 3 and 7
  * columns, so the second tile ends level with the Edit button.

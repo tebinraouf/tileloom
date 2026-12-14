@@ -92,17 +92,25 @@ came with its data:
 
 - The controls are in the server's HTML. A viewer can reach them with Tab before your code has
   loaded, and they do nothing until it has, like any server-rendered button.
-- Your component is mounted twice. `<Dashboard>` first draws the tiles in a plain CSS grid, and
-  mounts them again when it has measured its width and the real grid takes over. That happens
-  right after hydration, and also on the first render of an app that only renders in the
-  browser. Effects run, clean up and run again, and state from the first mount is gone.
+- Your component is mounted twice. `<Dashboard>` mounts the tiles again once it has measured
+  its width. That happens right after hydration, and also on the first render of an app that
+  only renders in the browser. Effects run, clean up and run again, and state from the first
+  mount is gone.
 - Focus is carried over. If one of your controls has focus at that moment, `<Dashboard>`
   focuses the element at the same place in the new tile: the same position among the elements
   your component renders. Render the same elements in the same order for the same data and the
   viewer stays on the same control. If the element isn't there after ten frames, focus is left
   where it is.
 - tileloom's own tile buttons (refresh, and move, edit and remove while editing) are not in the
-  server's HTML. They appear when the real grid takes over.
+  server's HTML. Refresh appears after the measurement. Move, edit and remove appear when the
+  code for moving and resizing tiles has arrived, the first time someone presses Edit.
+
+That code takes over the tiles without mounting them again: your component keeps its state,
+what was typed in it, its scroll positions and focus. Its element does leave the page for a
+moment, though, so an `<iframe>` in it loads again, playing audio or video pauses, and CSS
+animations start over. This happens at the first Edit, once per page. It also still happens at
+the measurement, where the tile is mounted again anyway, so an `<iframe>` loads twice on a page
+where someone edits. Before 0.11.0 it happened only at the measurement.
 
 ## A widget that needs a large library
 

@@ -31,7 +31,9 @@ async function setup(chunk: () => Promise<unknown>) {
     />,
   );
   const live = () => view.container.querySelector('[aria-live="polite"]')!;
-  return { onChange, live, handle: screen.getByRole('button', { name: 'Move Alpha' }), spy };
+  // The handle comes with react-grid-layout's grid, a moment after the first render (decision 197).
+  const handle = await screen.findByRole('button', { name: 'Move Alpha' });
+  return { onChange, live, handle, spy };
 }
 
 /** A wizard chunk that stays on its way until `arrive` is called. */

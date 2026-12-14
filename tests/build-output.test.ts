@@ -661,9 +661,14 @@ describe('the size budgets of the @tileloom/react ES module build', () => {
     expect(initial).toContain('index.js');
     expect(
       initial.filter((file) =>
-        ['AddWidgetDialog-', 'FormTile-', 'HostField-', 'HostFilter-', 'EditFiltersDialog-'].some(
-          (prefix) => file.startsWith(prefix),
-        ),
+        [
+          'AddWidgetDialog-',
+          'FormTile-',
+          'HostField-',
+          'HostFilter-',
+          'EditFiltersDialog-',
+          'EditGrid-',
+        ].some((prefix) => file.startsWith(prefix)),
       ),
     ).toEqual([]);
     // toContain, so a second shared lazy chunk doesn't fail this.
@@ -734,5 +739,65 @@ describe('@tileloom/widgets keeps ECharts behind import()', () => {
       .filter((file) => read(file).includes(chunk!))
       .map((file) => basename(file));
     expect(callers.sort()).toEqual([chunk, entry].sort());
+  });
+});
+
+/** The bare module names a built file imports statically, `require` included. */
+function packagesImported(source: string): string[] {
+  return [
+    ...source.matchAll(/(?<![\w$.])(?:from|import|require\()\s*['"]([^'"./][^'"]*)['"]/g),
+  ].map((match) => match[1]!);
+}
+
+// View mode never downloads react-grid-layout's drag-and-resize grid (decision 197).
+describe('@tileloom/react loads the drag-and-resize grid on the first Edit', () => {
+  const dist = 'packages/react/dist';
+  const files = builtFiles('react')
+    .filter((file) => dirname(file) === dist && file.endsWith('.js'))
+    .map((file) => basename(file));
+
+  it('imports only the measuring and packing helpers of react-grid-layout at first', () => {
+    read(`${dist}/index.js`);
+    const { initial } = reactLoadFiles(fileURLToPath(new URL(dist, root)));
+    const named = initial.flatMap((file) =>
+      [
+        ...read(`${dist}/${file}`).matchAll(
+          /import\s*\{([^}]*)\}\s*from\s*['"]react-grid-layout(?:\/[^'"]*)?['"]/g,
+        ),
+      ].flatMap((match) => match[1]!.split(',').map((name) => name.trim())),
+    );
+    expect(named.sort()).toEqual([
+      'getBreakpointFromWidth',
+      'useContainerWidth',
+      'verticalCompactor',
+    ]);
+    const all = initial.flatMap((file) => packagesImported(read(`${dist}/${file}`)));
+    expect(new Set(all.filter((name) => name.startsWith('react-grid-layout')))).toEqual(
+      new Set(['react-grid-layout']),
+    );
+  });
+
+  it('builds one EditGrid chunk, named only by index.js, behind import()', () => {
+    const chunks = files.filter((file) => file.startsWith('EditGrid-'));
+    expect(chunks).toHaveLength(1);
+    const [chunk] = chunks;
+    const callers = files.filter(
+      (file) => file !== chunk && read(`${dist}/${file}`).includes(chunk!),
+    );
+    expect(callers).toEqual(['index.js']);
+    const index = read(`${dist}/index.js`);
+    expect(index).toContain(`import('./${chunk}')`);
+    expect(index.split(chunk!)).toHaveLength(2);
+  });
+
+  it('keeps the EditGrid chunk free of other tileloom files', () => {
+    const [chunk] = files.filter((file) => file.startsWith('EditGrid-'));
+    const source = read(`${dist}/${chunk}`);
+    expect(packagesImported(source).sort()).toEqual([
+      'react',
+      'react-grid-layout',
+      'react/jsx-runtime',
+    ]);
+    expect(source).not.toMatch(/from\s*['"]\.|import\(/);
   });
 });

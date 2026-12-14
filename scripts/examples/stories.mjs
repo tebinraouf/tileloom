@@ -1,7 +1,7 @@
-// Measures the widgets' Right to left stories in Chromium (decision 195): where each sign,
-// unit, label and arrow is drawn, not just the text. jsdom lays nothing out, so this is the only
-// test that can see `vs $55,210` drawn as `$55,210 vs`. test.mjs runs it after the examples, on
-// a Storybook build:
+// Measures the widgets' and the dashboard's Right to left stories in Chromium (decisions 195 and
+// 197): where each sign, unit, label, arrow and tile is drawn, not just the text. jsdom lays
+// nothing out, so this is the only test that can see `vs $55,210` drawn as `$55,210 vs`.
+// test.mjs runs it after the examples, on a Storybook build:
 //
 //   node scripts/examples/test.mjs stories
 //
@@ -363,8 +363,71 @@ async function charts(browser, dir, log) {
   await page.close();
 }
 
+/** Each tile's direction, and its rectangle measured from the dashboard's top left corner. */
+const TILES = () => {
+  const root = document.querySelector('.tl-root').getBoundingClientRect();
+  return [...document.querySelectorAll('[data-tl-widget]')].map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return {
+      id: node.dataset.tlWidget,
+      dir: getComputedStyle(node).direction,
+      x: x - root.x,
+      y: y - root.y,
+      width,
+      height,
+      sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+};
+
+// The dashboard's own grid in view mode sets no direction, so the tiles take the page's,
+// wherever it is set, and keep react-grid-layout's places (decision 197).
+async function dashboard(browser, dir, log) {
+  const tiles = async (id) => {
+    const { page, problems } = await open(browser, dir, id, '[data-tl-widget] article');
+    const found = {};
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(300);
+      found[width] = await page.evaluate(TILES);
+    }
+    assert.deepEqual(problems, []);
+    await page.close();
+    return found;
+  };
+  log('Dashboard › Default');
+  const ltr = await tiles('dashboard-view-mode--default');
+  for (const [id, expected] of [
+    ['dashboard-view-mode--right-to-left', 'rtl'],
+    ['dashboard-view-mode--right-to-left-ltr-island', 'ltr'],
+  ]) {
+    log(id);
+    const found = await tiles(id);
+    for (const [width, drawn] of Object.entries(found)) {
+      const where = `${id} at ${width}px`;
+      assert.deepEqual(
+        drawn.map((tile) => tile.dir),
+        drawn.map(() => expected),
+        `${where}: directions`,
+      );
+      assert.ok(!drawn.some((tile) => tile.sideways), `${where}: the page scrolls sideways`);
+      for (const [index, tile] of drawn.entries()) {
+        const before = ltr[width][index];
+        assert.equal(tile.id, before.id);
+        for (const key of ['x', 'y', 'width', 'height']) {
+          assert.ok(
+            Math.abs(tile[key] - before[key]) <= 1,
+            `${where}: ${tile.id} ${key} is ${tile[key]}, ${before[key]} left to right`,
+          );
+        }
+      }
+    }
+  }
+}
+
 /** Runs every check against the static Storybook build in `dir`. */
 export async function rightToLeftStories({ browser, dir, log }) {
   await kpi(browser, path.resolve(dir), log);
   await charts(browser, path.resolve(dir), log);
+  await dashboard(browser, path.resolve(dir), log);
 }

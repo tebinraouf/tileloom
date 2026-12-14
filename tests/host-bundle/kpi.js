@@ -1,5 +1,6 @@
 // A Vite app with one KPI tile and nothing else, for tests/host-bundle.test.ts.
 import { createElement } from 'react';
+import '@tileloom/react/styles.css';
 import { createRoot } from 'react-dom/client';
 import { Dashboard, defineDataSource } from '@tileloom/react';
 import { kpi } from '@tileloom/widgets/kpi';

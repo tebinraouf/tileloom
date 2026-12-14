@@ -269,20 +269,23 @@ skips this list:
       download ECharts when the first one draws, so a KPI and line chart app's first file went
       from 1,063 kB to about 545 kB (decision 196). A KPI-only app still warns; see the next
       items
-- [ ] A view-only dashboard still downloads react-grid-layout's drag and resize code (about 68
+- [x] A view-only dashboard still downloads react-grid-layout's drag and resize code (about 68
       of its 90 kB). Moving view mode off it brings a KPI-only Vite app to about 468 kB, under
       the warning. Tried in December 2026: the first Edit must keep each tile's state (unsent
       form input, scroll position, focus), and the grid's right-to-left rule must survive
-      Lightning CSS (decision 196)
+      Lightning CSS (decision 196). Decision 197: the drag and resize code loads at the first
+      Edit, the tiles stay mounted through it, and a KPI-only Vite app's first file is 469 kB
 - [ ] The built-in widgets' option schemas use zod's classic API (92 kB). zod/mini would bring a
       KPI-only app to about 444 kB, but it changes the exported types of `kpiOptionsSchema` and
       the others: owner decision. Apps that import `zod` themselves already share it
 - [ ] Replace tailwind-merge (31 kB) in tileloom's `cn`
-- [ ] In a right-to-left page built with Vite 8, tiles read left to right until the dashboard
+- [x] In a right-to-left page built with Vite 8, tiles read left to right until the dashboard
       has measured its width (in a server-rendered page, until hydration). Lightning CSS
       rewrites `.tl-grid:dir(rtl)` into `:lang(ar, he, …)` selectors, which
       `<html dir="rtl" lang="en">`, a page without `lang`, and `dir` on a wrapper don't match
-      (found designing decision 196, 2026-12-14)
+      (found designing decision 196, 2026-12-14). The grid sets no direction now and places
+      tiles with a left margin, so they read in the page's direction from the first byte
+      (decision 197)
 - [ ] `examples/vite` under `vite preview` says "This dashboard couldn't be loaded. version: A
       dashboard must be a JSON object." where it should say its server isn't running.
       `src/api.ts` takes the HTML that `vite preview` answers `/api/dashboard` with as a
@@ -405,6 +408,12 @@ skips this list:
       `٦١٬٩٣٠٫٠٠ US$` in `ar-EG` is 217px wide in a 193px tile body. The card could drop its
       label, or shrink its value, when the tile is that small. Found in review of the
       right-to-left KPI fix (decision 195), whose Storybook story uses 2×3 tiles for now
+- [ ] Loose ends from the review of view mode without react-grid-layout (decision 197): the
+      toolbar's Try again button for the edit grid stays enabled while the dashboard saves,
+      unlike every other toolbar button; `EditGrid.tsx` reads `document.activeElement` without
+      a null check; the README's "What your app downloads" section still says CSS places the
+      tiles only until the dashboard has measured itself; and decision 197 says `Dashboard.tsx`
+      imports `verticalCompactor`, which `grid-cells.ts` does
 
 ## Later
 

@@ -1,6 +1,8 @@
 // The browser smoke test every example has to pass. All examples are the same dashboard, so
 // there is one test, kept here and not in the examples: a copy of an example carries no test
 // tooling. test.mjs calls it with a way to start the built example.
+// The functions passed to `page.evaluate` and `addInitScript` run in the page.
+/* global document, window, getComputedStyle, requestAnimationFrame */
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
@@ -108,6 +110,45 @@ async function dataShown(page) {
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
     return widths.some((width) => width > 100);
   }, 'a chart drawing wider than 100px');
+}
+
+/**
+ * Each tile's direction and rectangle, measured from the dashboard's top left corner, and
+ * whether the page scrolls sideways.
+ */
+const tilesDrawn = (page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('.tl-root').getBoundingClientRect();
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return {
+      sideways: scrollWidth > clientWidth,
+      tiles: [...document.querySelectorAll('[data-tl-widget]')].map((node) => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return {
+          id: node.dataset.tlWidget,
+          dir: getComputedStyle(node).direction,
+          x: x - root.x,
+          y: y - root.y,
+          width,
+          height,
+        };
+      }),
+    };
+  });
+
+/** Fails when a tile of `drawn` is more than 1px away from where `before` has it. */
+function samePlaces(drawn, before, where, keys = ['x', 'y', 'width', 'height']) {
+  assert.deepEqual(
+    drawn.map((tile) => tile.id),
+    before.map((tile) => tile.id),
+    `${where}: the tiles`,
+  );
+  for (const [index, tile] of drawn.entries()) {
+    for (const key of keys) {
+      const moved = tile[key] - before[index][key];
+      assert.ok(Math.abs(moved) <= 1, `${where}: ${tile.id} is ${moved}px off in ${key}`);
+    }
+  }
 }
 
 /** Whether a request is for data: `/api/` is the one address every example serves it from. */
@@ -567,6 +608,185 @@ async function hostElementCss(page) {
   await style.evaluate((node) => node.remove());
 }
 
+/**
+ * The first Edit downloads react-grid-layout's drag-and-resize grid, which takes over from the
+ * CSS grid of view mode, and every tile keeps what it holds: something typed and not sent, where
+ * a list is scrolled to, its data (decision 197). Starts and ends in view mode.
+ */
+async function firstEdit({ page, requests, responses, open }) {
+  const drag = /react-draggable/;
+  const scripts = async (list) => {
+    const found = [];
+    for (const response of list) {
+      if (response.request().resourceType() !== 'script') continue;
+      if (drag.test(await response.text())) found.push(response.url());
+    }
+    return found;
+  };
+  await quiet(open, 'the first Edit');
+  assert.deepEqual(await scripts(responses), [], 'view mode downloaded the drag code');
+
+  const quantity = tile(page, 'Log a sale').getByLabel(/^Quantity/);
+  await quantity.fill('7');
+  // The list is short. Made lower than its rows, it scrolls like a long one.
+  const style = await page.addStyleTag({
+    content:
+      '[data-tl-widget="products"] [aria-busy] .tl\\:overflow-auto { height: 90px !important }',
+  });
+  const list = tile(page, 'Top products').locator('[aria-busy] .tl\\:overflow-auto');
+  const scrolledTo = await list.evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+    return node.scrollTop;
+  });
+  assert.ok(scrolledTo > 0, "the Top products list doesn't scroll");
+  const viewed = await tilesDrawn(page);
+  const fromRequest = requests.length;
+  const fromResponse = responses.length;
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Move Revenue', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+  assert.ok(
+    await page.evaluate(() => document.activeElement.textContent === 'Cancel'),
+    'Edit left focus elsewhere than on Cancel',
+  );
+  await quiet(open, 'counting what the first Edit asked for');
+  const grid = await scripts(responses.slice(fromResponse));
+  assert.equal(grid.length, 1, `the first Edit downloaded the drag code ${grid.length} times`);
+  const asked = requests.slice(fromRequest).filter(forData).map(sent);
+  assert.deepEqual(asked, [], `the first Edit fetched data again: ${asked.join(', ')}`);
+  assert.equal(await quantity.inputValue(), '7', 'the first Edit lost what was typed');
+  const scrolled = await list.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const rows = [...node.querySelectorAll('[role="listitem"], li')].filter((row) => {
+      const { top, bottom } = row.getBoundingClientRect();
+      return bottom > box.top && top < box.bottom;
+    });
+    return { top: node.scrollTop, rows: rows.length };
+  });
+  assert.ok(Math.abs(scrolled.top - scrolledTo) <= 1, `the list scrolled to ${scrolled.top}`);
+  assert.ok(scrolled.rows > 0, 'the scrolled list shows no rows');
+  // Only the toolbar's height may move the tiles down.
+  const edited = await tilesDrawn(page);
+  samePlaces(edited.tiles, viewed.tiles, 'at the first Edit', ['x', 'width', 'height']);
+  const shift = edited.tiles[0].y - viewed.tiles[0].y;
+  for (const [index, after] of edited.tiles.entries()) {
+    const moved = after.y - viewed.tiles[index].y - shift;
+    assert.ok(Math.abs(moved) <= 1, `at the first Edit: ${after.id} moved ${moved}px down`);
+  }
+
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  await edit.waitFor();
+  assert.ok(
+    await edit.evaluate((node) => node === node.ownerDocument.activeElement),
+    'Cancel left focus elsewhere than on Edit',
+  );
+  assert.equal(await quantity.inputValue(), '7', 'Cancel lost what was typed');
+  await quantity.fill('');
+  await style.evaluate((node) => node.remove());
+}
+
+// The ways a page can be right to left, and what the tiles have to read as. `html` and `body`
+// are the attributes those elements get; `body` stands for any element around the dashboard.
+const DIRECTIONS = [
+  ['<html lang="en" dir="rtl">', { html: { lang: 'en', dir: 'rtl' } }, 'rtl'],
+  ['<html dir="rtl"> without lang', { html: { dir: 'rtl' } }, 'rtl'],
+  ['dir="rtl" on an element around it', { html: { lang: 'en' }, body: { dir: 'rtl' } }, 'rtl'],
+  [
+    'a left-to-right part of an Arabic page',
+    { html: { lang: 'ar', dir: 'rtl' }, body: { dir: 'ltr' } },
+    'ltr',
+  ],
+];
+
+/** The page's HTML with `attributes` on its `<html>` and `<body>` instead of their own lang and dir. */
+function withDirection(html, attributes) {
+  let result = html;
+  for (const [element, set] of Object.entries(attributes)) {
+    result = result.replace(new RegExp(`<${element}\\b([^>]*)>`), (_, own) => {
+      const kept = own.replace(/\s(?:lang|dir)="[^"]*"/g, '');
+      const added = Object.entries(set).map(([name, value]) => ` ${name}="${value}"`);
+      return `<${element}${kept}${added.join('')}>`;
+    });
+  }
+  return result;
+}
+
+/**
+ * The tiles of view mode read in the page's direction from the first paint, however the page
+ * sets it, and sit where they do in a left-to-right page, with no sideways scroll. Each page
+ * is a new one at 360px and 1280px wide; with scripts off too when the server sends the tiles.
+ * Fixed for Vite 8, whose Lightning CSS turns `:dir(rtl)` into a list of languages (decision
+ * 197).
+ */
+async function rightToLeft({ page, url, prefetches }) {
+  const browser = page.context().browser();
+  const draw = async (width, attributes, scripts) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      javaScriptEnabled: scripts,
+    });
+    const problems = [];
+    try {
+      const shown = await context.newPage();
+      shown.on('pageerror', (error) => problems.push(error.message));
+      shown.on('console', (message) => {
+        if (['error', 'warning'].includes(message.type())) problems.push(message.text());
+      });
+      await shown.route('**/*', async (route) => {
+        if (!attributes || route.request().resourceType() !== 'document') return route.continue();
+        const response = await route.fetch();
+        return route.fulfill({ response, body: withDirection(await response.text(), attributes) });
+      });
+      // The tiles' directions in the first frame that has them, before it is painted.
+      await shown.addInitScript(() => {
+        const look = () => {
+          const tiles = document.querySelectorAll('[data-tl-widget]');
+          if (tiles.length === 0) return requestAnimationFrame(look);
+          window.firstPaint = [...tiles].map((node) => getComputedStyle(node).direction);
+        };
+        requestAnimationFrame(look);
+      });
+      await shown.goto(url);
+      if (scripts) await dataShown(shown);
+      else await tile(shown, 'Revenue').waitFor();
+      const drawn = await tilesDrawn(shown);
+      const firstPaint = scripts ? await shown.evaluate(() => window.firstPaint) : undefined;
+      // Let the requests of the page finish before it goes.
+      await shown.waitForLoadState('networkidle');
+      return { ...drawn, firstPaint, problems };
+    } finally {
+      await context.close();
+    }
+  };
+  for (const scripts of prefetches ? [true, false] : [true]) {
+    for (const width of [360, 1280]) {
+      const ltr = await draw(width, undefined, scripts);
+      for (const [name, attributes, expected] of DIRECTIONS) {
+        const where = `${name}, ${width}px wide${scripts ? '' : ', scripts off'}`;
+        const drawn = await draw(width, attributes, scripts);
+        assert.deepEqual(drawn.problems, [], `${where}: the page reported problems`);
+        const directions = drawn.tiles.map((found) => found.dir);
+        assert.deepEqual(
+          directions,
+          directions.map(() => expected),
+          `${where}: tiles' direction`,
+        );
+        if (scripts) {
+          assert.deepEqual(
+            drawn.firstPaint,
+            directions.map(() => expected),
+            `${where}: tiles' direction at the first paint`,
+          );
+        }
+        assert.equal(drawn.sideways, false, `${where}: the page scrolls sideways`);
+        samePlaces(drawn.tiles, ltr.tiles, where);
+      }
+    }
+  }
+}
+
 async function manager({
   page,
   url,
@@ -630,6 +850,9 @@ async function manager({
   ]);
   await until(async () => (await revenue()) !== all, 'revenue to include the sale');
   const withSale = await revenue();
+
+  step("the first Edit keeps each tile's state");
+  await firstEdit({ page, requests, responses, open });
 
   step("the page's element CSS doesn't reach the dashboard");
   await hostElementCss(page);
@@ -806,6 +1029,9 @@ async function viewer({ page, url, step, requests, open, dashboardFile, recorded
     'a viewer was offered an Edit button',
   );
   await tile(page, 'Log a sale').getByText("Your account can't use this form.").waitFor();
+
+  step('tiles follow a right-to-left page');
+  await rightToLeft({ page, url, prefetches });
 
   step('the server refuses a viewer who asks by hand');
   const before = await readFile(dashboardFile, 'utf8');

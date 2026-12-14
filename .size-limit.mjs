@@ -91,6 +91,12 @@ export default [
     rolldown: false,
   },
   {
+    name: '@tileloom/react edit grid chunk (loaded the first time someone presses Edit, unminified)',
+    path: 'packages/react/dist/EditGrid-*.js',
+    limit: '1 kB',
+    rolldown: false,
+  },
+  {
     name: '@tileloom/react form tile chunk (loaded when a dashboard has a form tile, unminified)',
     path: 'packages/react/dist/FormTile-*.js',
     limit: '4 kB',

@@ -762,7 +762,8 @@ Decided on 2026-12-10, while building the first step of decision 89.
      and then slide into place.
 
 - Each tile wrapper carries its cell for all five breakpoints as custom properties (`--lg` to
-  `--xxs`, each a `grid-area`), and container queries on `.tl-root` pick one. The widths,
+  `--xxs`, each a `grid-area`; since decision 197 a row span plus `--lg-x` and `--lg-w` and so
+  on), and container queries on `.tl-root` pick one. The widths,
   column counts and 12px gap repeat react-grid-layout's. Measured in Chromium at eleven widths
   from 390px to 1600px, on both sides of every breakpoint, left-to-right and right-to-left: no
   tile moves by more than 1px at the hand-over, and the page never scrolls sideways.
@@ -801,10 +802,10 @@ Decided on 2026-12-10, while building the first step of decision 89.
   measurement, and tile content keeps the page's direction. `left: 0` on `.react-grid-item`
   fixes a bug that was there without server rendering: in a right-to-left page the measured
   tiles started from the right edge and were pushed off screen. Mirroring the grid is left for
-  later. The pre-measure rule uses `:dir(rtl)`, which Chrome has from version 120. On Chrome
-  111 to 119 tile text in a right-to-left page reads left to right until the measurement. An
-  attribute selector would cover those versions but gets a left-to-right island inside a
-  right-to-left page wrong in every browser, so it was not used.
+  later. (Amended by decision 197: the CSS grid no longer sets a direction or uses `:dir()`.
+  It places each tile with a physical left margin in one column, so the tiles take the
+  page's direction in every browser and after any build tool, and view mode keeps that grid
+  after the measurement.)
 - Tests. In `packages/react/src`, a file that runs without a DOM renders every state with
   `renderToString` and `renderToPipeableStream` and fails on any `console.error`,
   `console.warn`, Suspense marker or data source call; another hydrates the same HTML in jsdom
@@ -1344,8 +1345,8 @@ Decided on 2026-12-11, for the second step of decision 89.
      sort button in each column header, and a host widget can have any control, so the
      pre-measure grid can hold things that take focus. (The first version of this decision
      said it couldn't. The review found the table widget's buttons.) The tiles are mounted
-     again when react-grid-layout takes over, so a control that had focus would leave it on
-     `<body>`. `<Dashboard>` puts it back:
+     again at the measurement, where react-grid-layout took over until decision 197, so a
+     control that had focus would leave it on `<body>`. `<Dashboard>` puts it back:
 
 - The grid drawn before the measurement has a ref. React calls it with `null` while the old
   tiles are still in the document, and that is when `<Dashboard>` notes which tile has focus
@@ -1363,10 +1364,13 @@ Decided on 2026-12-11, for the second step of decision 89.
 - Only a tile of this dashboard counts, so two dashboards on a page with the same widget ids
   don't take each other's focus.
 - Rejected: `inert` on the pre-measure tiles, which would also hide the data from screen
-  readers, the point of sending it. Keeping the tiles mounted across the hand-over, which
-  needs the two grids to share a tree and so undoes decision 100. A ref on every tile that
-  restores focus inside the commit, which was more exact by a frame and cost about 160 B when
-  the initial-load budget had 130 B left; reusing the effect cost about 125 B.
+  readers, the point of sending it. Keeping the tiles mounted across the hand-over at the
+  measurement, which needs the two grids to share a tree and so undoes decision 100. (Since
+  decision 197 view mode stays on the CSS grid after the measurement, and the tiles stay
+  mounted at the later hand-over to react-grid-layout, at the first Edit, through portals.
+  The measurement still mounts them again, and this mechanism still covers it.) A ref on
+  every tile that restores focus inside the commit, which was more exact by a frame and cost
+  about 160 B when the initial-load budget had 130 B left; reusing the effect cost about 125 B.
 - This rests on React calling a ref with `null` before it removes the element. React 18 and 19
   do. The hydration tests and `tests/ssr-smoke.mjs`, which runs on both, fail if a later
   version stops.
@@ -2216,8 +2220,8 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
          app to about 468 kB. The earlier attempt failed review three times on it: tiles
          remounted at the first Edit and lost form input and data, a scrolled list went blank,
          focus dropped to `<body>`, and view mode lost right to left once Lightning CSS
-         rewrote `:dir()`. Its fixes left two budgets within 15 B of their limits. It is on the
-         roadmap.
+         rewrote `:dir()`. Its fixes left two budgets within 15 B of their limits. Done later
+         the same day in decision 197.
        - zod/mini for the widgets' option schemas (about 92 kB, but it changes exported types:
          the owner's decision) and replacing tailwind-merge (31 kB). Both are on the roadmap.
        - A spinner, preloading ECharts before the chart's data arrives (new API, or a download
@@ -2225,4 +2229,136 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
          500 kB, raising `chunkSizeWarningLimit`, and recommending Rolldown chunk settings,
          which change between versions.
        - The pre-measure grid's `:dir(rtl)` rule, which Lightning CSS rewrites into `:lang()`
-         selectors. It was there before this change and is on the roadmap.
+         selectors. It was there before this change. Decision 197 removed it: the grid sets no
+         direction at all now.
+
+197. View mode never downloads react-grid-layout's drag and resize code. Decided on 2026-12-14,
+     from the roadmap item about a view-only dashboard and the one about right-to-left tiles in
+     a Vite 8 build, after an earlier attempt failed review three times (decision 196).
+     - View mode always uses tileloom's own CSS grid, before and after the measurement.
+       `src/EditGrid.tsx` holds react-grid-layout's `<Responsive>`, its drag and resize
+       settings, the resize handle and the check that a drag or resize changed something. It
+       is loaded with `import()` in the same effect as the wizard, the first time someone
+       presses Edit. Like `HostField.tsx` (decision 158) it imports only `react`,
+       `react/jsx-runtime` and `react-grid-layout`, so nothing of tileloom's moves into a
+       `chunk-*` file of the initial load; a build test keeps it so. `Dashboard.tsx` keeps
+       `useContainerWidth`, `getBreakpointFromWidth` and `verticalCompactor`, which tree-shake
+       to about 23 kB in a host's bundle. react-draggable and react-resizable are gone from it.
+     - The grid takes over only in edit mode, once its code is there. Code that arrives after
+       Cancel is kept, and nothing moves until the next Edit, which then needs no download.
+       After the first hand-over the grid stays for the page's life, in view mode too, with
+       dragging off and no resize handles, as before. Handing back to the CSS grid after
+       Cancel was left out.
+     - The tiles are not mounted again at that hand-over. From the measurement on, each tile is
+       drawn with `createPortal` into an element of its own (`div.tl:h-full`), made once per
+       widget id. The CSS grid's cell takes it in through a ref, and react-grid-layout's cell
+       through a layout effect in `EditGrid.tsx`, because react-grid-layout gives the cell a
+       ref of its own. The portals sit after the grid in the dashboard's tree, so the grid
+       around them can change without React seeing a new parent. The elements are inside the
+       cells, so the tab order and what a screen reader reads follow the cells, in widget
+       order. Server render and hydration are unchanged: before the measurement the tiles are
+       drawn inside their cells, and the only remount is at the measurement, as before
+       (decision 150).
+       - react-grid-layout starts a drag from a React `mousedown` handler on the cell. A
+         portal's events go to where the portal is rendered, so the cell listens to the
+         browser's own `mousedown`, which bubbles up from the tile. react-draggable already
+         listens to `touchstart` itself.
+       - Moving an element out of a cell takes it out of the page for a moment. That takes
+         focus away and sets every scroll position in it to 0 without a `scroll` event, so a
+         virtualized list would keep its rows for the old position and show none. When
+         `EditGrid` first renders, the CSS grid's cells still hold the elements, so it notes
+         each scroll position and the focused element. Its container's ref, which React calls
+         after the cells' layout effects (React 18 and 19), puts the positions back, which
+         fires `scroll`, and focuses the same element with `preventScroll`. The positions are
+         set as properties, not with `scrollTo`, which jsdom lacks, so a host's own tests that
+         press Edit keep working.
+       - What survives the first Edit, Cancel and Save: typed and unsent form input, host input
+         components included (disabled while editing, values kept); a form run in progress,
+         whose `invalidates` still runs; a widget's own state, such as a table's sort; TanStack
+         Query observers, so nothing is fetched again even with a `staleTime` of 0; the
+         ECharts instance; scroll positions; the focused element and its selection.
+       - Known limits, in the widget-types guide and the changeset: an `<iframe>` in a custom
+         widget loads again at the first hand-over, playing media pauses and CSS animations
+         start over. They still happen at the measurement too, where the tile is mounted
+         again, so on a page where someone edits they happen twice; before this decision only
+         at the measurement. `moveBefore()`, which keeps them, can't be used after React has
+         unmounted the old cell.
+       - The element of a widget that was removed stays, empty, until the dashboard unmounts.
+         An undo puts the widget back into it.
+     - Right to left: the grid sets no direction. It has one column, and each tile is placed in
+       it with a physical left margin, as react-grid-layout places it with a left offset:
+       `margin-left: calc((100% + 12px) * var(--lg-x) / 12)` and
+       `width: calc((100% + 12px) * var(--lg-w) / 12 - 12px)`, with `margin-right: auto`, and
+       the same for each breakpoint's column count. The rows are `grid-row: var(--lg)`.
+       `gridCells` writes `--lg: <y + 1>/span <h>`, `--lg-x: <x>` and `--lg-w: <w>` per
+       breakpoint, from whole numbers that `loadDashboard` has checked; a fast-check property
+       checks that only numbers go in and that x + w fits the columns. No `--tl-*` names
+       (decision 29). Tiles inherit the page's direction, wherever it is set, and no build
+       tool rewrites a `margin-left`. The earlier attempt kept `direction: ltr` on the grid
+       and `:dir(rtl)` on the tiles; Lightning CSS, which Vite 8 minifies CSS with, turns
+       `:dir(rtl)` into `:is(:lang(ae), :lang(ar), …)`, so `<html dir="rtl" lang="en">`, a
+       page without `lang` and `dir` on a wrapper got left-to-right tiles. Checked in Chromium
+       after Lightning CSS: right to left for those three, left to right for a left-to-right
+       island in an Arabic page; positions match react-grid-layout's within 1px; no sideways
+       scroll at 360, 700 and 1280px. This also covers Chrome 111 to 119, which have no
+       `:dir()`. Mirroring the grid in a right-to-left page is still left out.
+     - Focus in the toolbar: Edit and Cancel take each other's place, so pressing one left
+       focus on `<body>`, and so did a Save that worked. Focus now goes to the button that
+       took the pressed one's place, but only when it would otherwise be on `<body>`: never on
+       mount, and never when the host moved focus elsewhere, for example with a mode switch
+       of its own. It is done in the effect that already runs when the mode changes, which
+       runs after the new button is in, with `preventScroll` so the host page doesn't scroll.
+       Not on mount (in StrictMode too): the effect moves focus only when `mounted` is true in
+       its render, and its first run, and StrictMode's second, have the first render's values,
+       from before the measurement. The first version did it in the effect's cleanup, which
+       React 18's StrictMode runs on mount, so Edit or Cancel took focus there. A ref holding
+       the last mode would also have worked, but cost 20 B the initial load doesn't have.
+     - While the code downloads the toolbar works and the tiles have no controls and no
+       refresh button. There is no spinner and no `aria-busy` on the grid: the earlier attempt
+       had one, and the designer took it out. If the download fails, the toolbar's message
+       slot shows `editLayoutFailed` ("Couldn't load moving and resizing. Check your
+       connection and try again.") as a `role="alert"`, and a Try again button (`retry`)
+       described by it. The slot shows `saveFailed` first, then this, then
+       `editFiltersFailed`, then Unsaved changes. Try again is hidden while `saveFailed`
+       shows.
+       - While Try again asks, the message goes and the button stays, `aria-disabled`, without
+         `aria-describedby`, and pressing it does nothing, so focus stays on it. If it works
+         and the button had focus, focus goes to the first tile's move handle. `EditGrid`
+         sees the focused element was the button by its `aria-disabled`.
+       - Leaving edit mode forgets a failure, and one that arrives after Cancel is ignored, so
+         the next Edit asks again. Chromium fetches a failed `import()` again; Firefox and
+         WebKit were not checked.
+       - A widget added before the code arrives gets focus on its move handle once it does:
+         the effect that focuses an added widget's handle waits while editing without the
+         grid, instead of giving up after ten frames.
+     - Sizes, Brotli, files as built: the initial load is 13,239 B of 13.25 kB (13.14 kB on
+       main, 13,242 B on the earlier branch). To make room for the hand-over guard, the
+       toolbar focus and the added widget's focus, the check that a drag changed something
+       moved into the edit grid chunk. The new edit grid chunk budget is 1 kB, measured at
+       908 B. No other budget changed. Vite 8.4.2 builds of the test apps: one KPI tile
+       468,656 B (144 kB gzipped), no warning, with a grid file of 69,189 B (19 kB gzipped)
+       that loads at the first Edit; a KPI tile and a line chart 477,606 B (147 kB gzipped).
+     - Tested in jsdom: view mode never asks for the grid and has no `.react-grid-layout`; the
+       same `<article>` elements, mounts and data requests before and after the hand-over;
+       form input and a run in progress through Edit and Cancel; scroll positions put back
+       with a `scroll` event; focus back on the same element; Try again; code that arrives
+       after Cancel; the second Edit asks for nothing; no refresh button while editing; the
+       toolbar focus rules, nothing focused on mount; the added widget's move handle; server
+       rendering and hydration with `defaultMode="edit"`. Built files: the initial load names
+       only the three helpers of react-grid-layout, and only `index.js` names `EditGrid-*.js`,
+       inside `import()`. A Vite build of the KPI app: no react-draggable or react-resizable in
+       its first load, each file under 500,000 B, and its CSS has no `:lang(` or `:dir(`. The
+       examples' smoke test, Vite 8 production build included: tiles follow a right-to-left
+       page set four ways, at the first paint and after the data, with scripts off too for the
+       examples that send data with the page, in the places of the left-to-right page, and the
+       page doesn't scroll sideways at 360px and 1280px; the first Edit downloads the drag
+       code once, fetches no data, keeps typed text and a scrolled list's position and rows,
+       moves no tile by more than 1px but for the toolbar, and Cancel leaves focus on Edit.
+       Storybook has Right to left and Right to left, LTR island stories for the dashboard,
+       measured the same way. `tests/ssr-smoke.mjs`, on React 18 and 19, checks that view mode
+       keeps the CSS grid, that the first Edit keeps the focused button's element, and that
+       nothing takes focus on mount in StrictMode, in view and edit mode.
+     - The smoke test sets "`dir` on an element around it" on `<body>`, not on the parent of
+       `.tl-root`: most examples render in the browser only, so that parent isn't in the HTML
+       the test rewrites, and setting it from a script would come after the first paint the
+       test checks. `<body>` is still an element around the dashboard that isn't `<html>`.

@@ -194,10 +194,35 @@
   }
 
   /*
-   * The grid until the dashboard has measured its width, which is also the grid a server sends.
-   * It needs no JavaScript: each tile carries its cell for every breakpoint in --lg to --xxs,
-   * and a container query on the dashboard picks one. The widths, column counts and 12px gap
-   * are react-grid-layout's, so the tiles are already where it will put them.
+   * The resize handle in edit mode, drawn by EditGrid.tsx: two sides of a square in the tile's
+   * bottom corner. Its tl:absolute class keeps decision 194's rule on it. The rest is here
+   * rather than in utility classes, whose names the edit grid chunk would carry (decision 197).
+   */
+  :where(.tl-root) .react-resizable-handle {
+    right: var(--tl-spacing);
+    bottom: var(--tl-spacing);
+    width: calc(var(--tl-spacing) * 4);
+    height: calc(var(--tl-spacing) * 4);
+    cursor: se-resize;
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+    border-bottom-right-radius: var(--tl-radius, 0.75rem);
+    border-color: color-mix(
+      in oklab,
+      var(--tl-foreground, var(--tl-preset-foreground, currentColor)) 40%,
+      transparent
+    );
+  }
+
+  /*
+   * The grid of view mode, and of edit mode until react-grid-layout's code has arrived. It is
+   * also the grid a server sends, and needs no JavaScript: each tile carries its row, column and
+   * width for every breakpoint in --lg to --xxs, --lg-x to --xxs-x and --lg-w to --xxs-w, and a
+   * container query on the dashboard picks one. The widths, column counts and 12px gap are
+   * react-grid-layout's, so the tiles are already where it will put them. There is one column,
+   * and a tile's place in it is a physical left margin, as react-grid-layout's is a left
+   * offset. So no rule sets a direction: the tiles take the page's, whatever sets it, and no
+   * build tool rewrites a margin-left (decision 197).
    */
   :where(.tl-root) {
     container-type: inline-size;
@@ -205,58 +230,48 @@
 
   :where(.tl-root) .tl-grid {
     display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    /* Columns run left to right in a right-to-left page too, as the measured grid's do. */
-    direction: ltr;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
   }
 
   :where(.tl-root) .tl-grid > * {
-    grid-area: var(--xxs);
+    grid-column: 1;
+    grid-row: var(--xxs);
     min-width: 0;
-  }
-
-  :where(.tl-root) .tl-grid:dir(rtl) > * {
-    direction: rtl;
+    margin-right: auto;
+    margin-left: calc((100% + 12px) * var(--xxs-x) / 2);
+    width: calc((100% + 12px) * var(--xxs-w) / 2 - 12px);
   }
 
   @container (width > 480px) {
-    :where(.tl-root) .tl-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
     :where(.tl-root) .tl-grid > * {
-      grid-area: var(--xs);
+      grid-row: var(--xs);
+      margin-left: calc((100% + 12px) * var(--xs-x) / 4);
+      width: calc((100% + 12px) * var(--xs-w) / 4 - 12px);
     }
   }
 
   @container (width > 768px) {
-    :where(.tl-root) .tl-grid {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-
     :where(.tl-root) .tl-grid > * {
-      grid-area: var(--sm);
+      grid-row: var(--sm);
+      margin-left: calc((100% + 12px) * var(--sm-x) / 6);
+      width: calc((100% + 12px) * var(--sm-w) / 6 - 12px);
     }
   }
 
   @container (width > 996px) {
-    :where(.tl-root) .tl-grid {
-      grid-template-columns: repeat(10, minmax(0, 1fr));
-    }
-
     :where(.tl-root) .tl-grid > * {
-      grid-area: var(--md);
+      grid-row: var(--md);
+      margin-left: calc((100% + 12px) * var(--md-x) / 10);
+      width: calc((100% + 12px) * var(--md-w) / 10 - 12px);
     }
   }
 
   @container (width > 1200px) {
-    :where(.tl-root) .tl-grid {
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-    }
-
     :where(.tl-root) .tl-grid > * {
-      grid-area: var(--lg);
+      grid-row: var(--lg);
+      margin-left: calc((100% + 12px) * var(--lg-x) / 12);
+      width: calc((100% + 12px) * var(--lg-w) / 12 - 12px);
     }
   }
 

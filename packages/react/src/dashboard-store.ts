@@ -39,8 +39,9 @@ export function createDashboardStore(mode: DashboardMode, filters: Record<string
         future: [],
       }));
     },
-    // Returns the draft it moved to (`null`: the saved one), or `undefined` if there was none.
     step(direction: 'undo' | 'redo'): DashboardJson | null | undefined {
+      // Returns the draft it moved to (`null`: the saved one), or `undefined` if there was none.
+      // Said inside the body, where the build drops comments, not above the method.
       const { past, future, draft: shown } = get();
       const from = direction === 'undo' ? past : future;
       if (from.length === 0) return undefined;

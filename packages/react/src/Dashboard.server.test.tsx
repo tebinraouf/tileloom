@@ -129,11 +129,11 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
     const style = (id: string) =>
       page.querySelector(`[data-tl-widget="${id}"]`)!.getAttribute('style');
     expect(style('revenue')).toBe(
-      '--lg:1/1/span 3/span 4;--md:1/1/span 3/span 3;--sm:1/1/span 3/span 2;--xs:1/1/span 3/span 2;--xxs:1/1/span 3/span 2',
+      '--lg:1/span 3;--lg-x:0;--lg-w:4;--md:1/span 3;--md-x:0;--md-w:3;--sm:1/span 3;--sm-x:0;--sm-w:2;--xs:1/span 3;--xs-x:0;--xs-w:2;--xxs:1/span 3;--xxs-x:0;--xxs-w:2',
     );
     // Saved two rows down in `lg`, with nothing above it: it's drawn in the first row.
     expect(style('orders')).toBe(
-      '--lg:1/5/span 3/span 4;--md:1/4/span 3/span 4;--sm:1/3/span 3/span 2;--xs:1/3/span 3/span 2;--xxs:4/1/span 3/span 2',
+      '--lg:1/span 3;--lg-x:4;--lg-w:4;--md:1/span 3;--md-x:3;--md-w:4;--sm:1/span 3;--sm-x:2;--sm-w:2;--xs:1/span 3;--xs-x:2;--xs-w:2;--xxs:4/span 3;--xxs-x:0;--xxs-w:2',
     );
   });
 
@@ -154,7 +154,7 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
       );
     // react-grid-layout packs only the tiles it draws, so the server must not leave a gap either.
     expect(styles(html)).toEqual(styles(plain));
-    expect(styles(html)[0]).toContain('--lg:1/1/');
+    expect(styles(html)[0]).toContain('--lg:1/span 3;--lg-x:0;');
   });
 
   it('shows "Loading" in a tile, marked busy and announced as a status', async () => {
@@ -239,6 +239,8 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
         for (const text of state.loaded!) expect(root.textContent).toContain(text);
         expect(root.textContent).not.toContain('Loading');
         expect(root.querySelector('[role="status"]')).toBeNull();
+        // Nothing is busy, the grid included while react-grid-layout's code is on its way in edit
+        // mode (decision 197).
         expect(root.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
         expect(root.querySelectorAll('.tl-grid [aria-busy="false"]')).toHaveLength(
           state.tiles!.length,

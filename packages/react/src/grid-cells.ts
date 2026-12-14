@@ -24,17 +24,22 @@ export function placeLayout(items: readonly LayoutItem[], cols: number): LayoutI
 }
 
 /**
- * A tile's cell at each breakpoint, as the custom properties `.tl-grid` reads: `--lg` and so
- * on, each a `grid-area` of `row / column / span rows / span columns`. Only numbers go in.
+ * A tile's cell at each breakpoint, as the custom properties `.tl-grid` reads: `--lg` is its
+ * rows as `row / span rows`, `--lg-x` its first column counted from 0 and `--lg-w` how many
+ * columns it spans, and so on for each breakpoint. Only numbers go in.
  */
 export function gridCells(
   layouts: Readonly<Record<string, readonly LayoutItem[]>>,
   id: string,
 ): CSSProperties {
-  const cells: Record<string, string> = {};
+  const cells: Record<string, string | number> = {};
   for (const bp of BREAKPOINTS) {
     const item = layouts[bp]?.find((entry) => entry.i === id);
-    if (item) cells[`--${bp}`] = `${item.y + 1}/${item.x + 1}/span ${item.h}/span ${item.w}`;
+    if (item) {
+      cells[`--${bp}`] = `${item.y + 1}/span ${item.h}`;
+      cells[`--${bp}-x`] = item.x;
+      cells[`--${bp}-w`] = item.w;
+    }
   }
   return cells;
 }

@@ -510,12 +510,14 @@ describe('the form tile', () => {
 
   it('says so when the action is not registered', async () => {
     const { user } = setup(null, bound, { defaultMode: 'edit' });
+    // The tile can still be opened in the wizard, once react-grid-layout's grid brings the tile
+    // controls (decision 197).
+    const edit = await screen.findByRole('button', { name: 'Edit New order' });
     expect(
       await screen.findByText('The action "create-order" isn\'t registered.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create order' })).not.toBeInTheDocument();
-    // The tile can still be opened in the wizard.
-    await user.click(screen.getByRole('button', { name: 'Edit New order' }));
+    await user.click(edit);
     expect(await screen.findByRole('dialog', { name: 'Edit widget' })).toBeInTheDocument();
   });
 
@@ -677,6 +679,53 @@ describe('the form tile', () => {
 
     rerender({ mode: 'view' });
     expect(screen.queryByText('Done')).not.toBeInTheDocument();
+  });
+
+  // The first Edit downloads react-grid-layout's grid, which takes over from the CSS grid. The
+  // tiles stay mounted through that (decision 197).
+  it('keeps what was typed, and fetches nothing again, when the first Edit brings the grid', async () => {
+    const run = vi.fn<Run>(async () => null);
+    const { user, rerender, query } = setup(orderAction(run), bound, { mode: 'view' });
+    const group = await form();
+    await screen.findByText('count 1');
+    const product = () => within(group).getByRole('textbox', { name: 'Product' });
+    await user.type(product(), 'Tea');
+
+    rerender({ mode: 'edit' });
+    await screen.findByRole('button', { name: 'Move New order' });
+    expect(document.querySelector('.react-grid-layout')).not.toBeNull();
+    expect(group.isConnected).toBe(true);
+    expect(product()).toHaveValue('Tea');
+    // Long enough for a request to have gone out, had the tiles been mounted again.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(query).toHaveBeenCalledTimes(1);
+
+    rerender({ mode: 'view' });
+    expect(await form()).toBe(group);
+    expect(product()).toHaveValue('Tea');
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a run finish, and refetches once, when the first Edit brings the grid mid-run', async () => {
+    let finish: () => void = () => {};
+    const run = vi.fn<Run>(() => new Promise((resolve) => (finish = () => resolve(null))));
+    const { user, rerender, query } = setup(orderAction(run), bound, { mode: 'view' });
+    const group = await form();
+    await screen.findByText('count 1');
+    await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
+    await user.click(within(group).getByRole('button', { name: 'Create order' }));
+    await waitFor(() => expect(run).toHaveBeenCalled());
+
+    rerender({ mode: 'edit' });
+    await screen.findByRole('button', { name: 'Move New order' });
+    expect(run.mock.calls[0]![1].signal.aborted).toBe(false);
+    expect(query).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    // The run's invalidation is the only new request.
+    expect(await screen.findByText('count 2')).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[0]![1].signal.aborted).toBe(false);
   });
 
   it('empties the live region when editing starts mid-run, and resets after a write', async () => {

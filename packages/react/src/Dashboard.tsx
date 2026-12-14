@@ -1,24 +1,9 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type Ref,
-} from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as z4 from 'zod/v4/core';
 import { useSelector } from '@tanstack/react-store';
-import {
-  getBreakpointFromWidth,
-  Responsive,
-  useContainerWidth,
-  type Layout,
-  type ResizeHandleAxis,
-} from 'react-grid-layout';
+import { getBreakpointFromWidth, useContainerWidth, type Layout } from 'react-grid-layout';
 import {
   addToLayout,
   addWidget,
@@ -68,11 +53,8 @@ const DashboardSettingsDialog = lazy(() =>
   loadWizard().then((module) => ({ default: module.DashboardSettingsDialog })),
 );
 
-const STATIC = { enabled: false } as const;
-// No handles at all: react-grid-layout would draw an unstyled one per tile, out of tileloom's
-// styles and in reach of the page's CSS (decision 194).
-const NO_RESIZE = { enabled: false, handles: [] } as const;
-const DRAG = { enabled: true, handle: '.tl-drag-handle' } as const;
+// react-grid-layout's grid, with dragging and resizing, loads with the wizard (decision 197).
+const loadGrid = () => import('./EditGrid');
 
 export type { DashboardMode };
 
@@ -150,16 +132,6 @@ function typingElsewhere(target: EventTarget): boolean {
 const EMPTY_CONTEXT = Object.freeze({});
 const NO_ACTIONS: readonly AnyAction[] = [];
 
-function resizeHandle(axis: ResizeHandleAxis, ref: Ref<HTMLElement>) {
-  return (
-    <span
-      ref={ref as Ref<HTMLSpanElement>}
-      aria-hidden
-      className={`react-resizable-handle react-resizable-handle-${axis} tl:absolute tl:right-1 tl:bottom-1 tl:size-4 tl:cursor-se-resize tl:rounded-br-[var(--tl-radius,0.75rem)] tl:border-r-2 tl:border-b-2 tl:border-foreground/40`}
-    />
-  );
-}
-
 export function Dashboard({
   dashboard,
   widgetTypes,
@@ -204,12 +176,40 @@ export function Dashboard({
   const [FilterEditor, setFilterEditor] = useState<typeof EditFiltersDialog | 0 | false>();
   // What to focus in a tile once it has rendered: a selector inside the dashboard and which of
   // its matches. A new widget's move handle, so it can be placed with the keyboard, or the
-  // control that had focus when the grid took over (decision 150).
+  // control that had focus when the tiles were drawn again or moved (decisions 150 and 197).
   const focusTile = useRef<[selector: string, match: number] | null>(null);
   // The wizard's module once it has arrived (decision 14): the keyboard's move and resize maths,
   // and the field that draws the host's inputs in the dialogs. Also the keys pressed before that.
   const [wizard, setWizard] = useState<Awaited<ReturnType<typeof loadWizard>>>();
   const waiting = useRef<[WidgetInstance, NudgeKey][]>([]);
+  // The drag-and-resize grid's code once it has arrived (decision 197). Undefined until then,
+  // false when the download failed and 0 while Try again asks again.
+  const [EditGrid, setEditGrid] = useState<
+    Awaited<ReturnType<typeof loadGrid>>['default'] | false | 0
+  >();
+  // The grid the tiles are in. It takes over only in edit mode, so code that lands after Cancel
+  // waits for the next Edit, and stays for the page's life, in view mode too.
+  const [Grid, setGrid] = useState<Awaited<ReturnType<typeof loadGrid>>['default']>();
+  if (mounted && editing && EditGrid && !Grid) setGrid(() => EditGrid);
+  // Asked for when editing starts, and again by Try again after a failed download.
+  const asking = editing && !EditGrid && EditGrid !== false;
+  // The failure message's, for Try again's description.
+  const layoutErrorId = keyboardHintId + 'e';
+  // One element per tile, made once in the browser, that the tile's contents are drawn into
+  // through a portal. The CSS grid's cell and then react-grid-layout's take it in when they
+  // mount (`adopt`), so the contents stay mounted when the grid takes over (decision 197).
+  const [[host, adopt]] = useState(() => {
+    const hosts = new Map<string, HTMLElement>();
+    const made = (id: string) =>
+      hosts.get(id) ??
+      hosts
+        .set(id, Object.assign(document.createElement('div'), { className: 'tl:h-full' }))
+        .get(id)!;
+    return [
+      made,
+      (cell: HTMLElement | null) => cell?.append(made(cell.dataset.tlWidget!)),
+    ] as const;
+  });
 
   const draft = useSelector(store, (state) => state.draft);
   const saving = useSelector(store, (state) => state.saving);
@@ -289,14 +289,15 @@ export function Dashboard({
     return result;
   }, [current, types]);
 
+  // react-grid-layout packs only the tiles it draws, so an entry whose widget is gone is left
+  // out here too. Said here rather than inside the call, where the build keeps comments and the
+  // initial load counts them.
   const layouts = useMemo(
     () =>
       layout
         ? Object.fromEntries(
             BREAKPOINTS.map((bp) => [
               bp,
-              // react-grid-layout packs only the tiles it draws, so an entry whose widget is gone
-              // is left out here too.
               placeLayout(
                 layoutForBreakpoint(layout, bp).filter((item) =>
                   current!.widgets.some((widget) => widget.id === item.i),
@@ -402,18 +403,7 @@ export function Dashboard({
 
   const onLayoutEdited = (items: Layout) => {
     const breakpoint = currentBreakpoint();
-    const shown = layouts[breakpoint] ?? [];
-    const changed = items.some((item) => {
-      const before = shown.find((old) => old.i === item.i);
-      return (
-        !before ||
-        before.x !== item.x ||
-        before.y !== item.y ||
-        before.w !== item.w ||
-        before.h !== item.h
-      );
-    });
-    if (changed) edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, items));
+    edit((base) => updateLayout({ ...base, layout: layout! }, breakpoint, items));
   };
 
   /** Moves or resizes a tile by grid cells. True when that changed the layout. */
@@ -488,7 +478,8 @@ export function Dashboard({
   // react-grid-layout renders a new tile a frame or two after the dashboard does, so look for
   // it over a few frames.
   useEffect(() => {
-    if (!focusTile.current) return;
+    // A new widget's move handle comes with the grid, so wait for it.
+    if (!focusTile.current || (editing && !Grid)) return;
     const [selector, match] = focusTile.current;
     let frame = 0;
     let tries = 0;
@@ -506,12 +497,42 @@ export function Dashboard({
     return () => cancelAnimationFrame(frame);
   });
 
+  // Edit or Cancel, whichever shows. Each takes the other's place, so pressing one would leave
+  // focus on `<body>`.
+  const modeButton = useRef<HTMLButtonElement>(null);
+
   // Start loading the wizard as soon as editing starts, so Add widget opens without a wait.
   useEffect(() => {
     if (editing) loadWizard().then(setWizard, () => {});
-    // Leaving edit mode drops a filter editor that is open, still loading or failed to load.
-    return () => setFilterEditor(undefined);
+    // When the mode changes, focus left on `<body>` goes to the button that now shows. Not on
+    // mount, nor when StrictMode runs the effect again: the effect runs with the first render's
+    // values then, from before the measurement (decision 197). So `mounted` is left out of the
+    // dependencies on purpose.
+    if (mounted && document.activeElement === document.body)
+      modeButton.current?.focus({ preventScroll: true });
+    // Leaving edit mode drops a filter editor that is open, still loading or failed to load, and
+    // a failed grid download, so the next Edit asks again.
+    return () => {
+      setFilterEditor(undefined);
+      setEditGrid((grid: typeof EditGrid) => grid || undefined);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
+
+  // A failure that lands after editing stopped is forgotten, so the next Edit asks again. The
+  // grid itself is kept whenever it lands.
+  useEffect(() => {
+    if (asking) {
+      let asked = true;
+      loadGrid().then(
+        (module) => setEditGrid(() => module.default),
+        () => asked && setEditGrid(false),
+      );
+      return () => {
+        asked = false;
+      };
+    }
+  }, [asking]);
 
   // The dialogs' fields use the host's inputs, so their frame starts loading with the wizard, before
   // a dialog can open (decision 191).
@@ -529,11 +550,12 @@ export function Dashboard({
       .then((next) => setFilterEditor((now: typeof FilterEditor) => (now === 0 ? next : now)));
   };
 
-  // The ref of the grid drawn before the measurement. react-grid-layout mounts every tile again
-  // when it takes over, so a control of a widget's own that has focus, such as a sort button in a
-  // table that came with its data, would leave it on `<body>`. React calls this with `null`
+  // The ref of the CSS grid drawn before the measurement. At the measurement the tiles' contents
+  // move into their portals and are mounted again, so a control of a widget's own that has focus,
+  // such as a sort button in a table, would leave it on `<body>`. React calls this with `null`
   // while the old tiles are still in the document, which is the moment to note where focus is:
-  // in which tile, and at which place among the elements of its body (decision 150).
+  // in which tile, and at which place among the elements of its body (decision 150). The grid's
+  // own hand-over keeps the contents, and EditGrid puts focus back itself (decision 197).
   const keepFocus = (grid: HTMLElement | null) => {
     const active = document.activeElement;
     const id = active?.closest<HTMLElement>('[data-tl-widget]')?.dataset.tlWidget;
@@ -545,6 +567,7 @@ export function Dashboard({
   };
 
   let content;
+  let portals;
   if (!loaded.ok) {
     content = (
       <div
@@ -571,45 +594,58 @@ export function Dashboard({
       </p>
     );
   } else {
-    // The same tiles before and after the width is known. Before, and so in the HTML a server
-    // sends, they sit in a CSS grid without tileloom's own buttons; then react-grid-layout takes
-    // over in the same places (decision 100). Their marker classes repeat what .tl-grid already
-    // sets, so the page's element CSS doesn't reach them before or after (decision 194).
+    // The same places before and after the width is known. The tiles sit in a CSS grid, in the
+    // HTML a server sends too, without tileloom's own buttons until the measurement (decision
+    // 100). From the measurement on, each tile is drawn through a portal into its own element,
+    // which its cell takes in. react-grid-layout takes over in the same places once its code
+    // has arrived, the first time someone edits, and the tiles stay mounted (decision 197). The
+    // cells' marker classes repeat what .tl-grid already sets, so the page's element CSS
+    // doesn't reach them before or after (decision 194).
+    const tile = (widget: WidgetInstance) => (
+      <WidgetTile
+        widget={widget}
+        gridReady={!!Grid}
+        onRemove={() => edit((base) => removeWidget(base, widget.id))}
+        onEdit={() => openWizard(widget)}
+        onNudge={(key) => nudge(widget, key)}
+        keyboardHintId={keyboardHintId}
+      />
+    );
+    portals =
+      mounted &&
+      current!.widgets.map((widget) => createPortal(tile(widget), host(widget.id), widget.id));
     const tiles = current!.widgets.map((widget) => (
       <div
         key={widget.id}
         data-tl-widget={widget.id}
         className="tl:min-w-0"
-        style={mounted ? undefined : gridCells(layouts, widget.id)}
+        style={Grid ? undefined : gridCells(layouts, widget.id)}
+        ref={mounted ? adopt : undefined}
       >
-        <WidgetTile
-          widget={widget}
-          editing={editing && mounted}
-          onRemove={() => edit((base) => removeWidget(base, widget.id))}
-          onEdit={() => openWizard(widget)}
-          onNudge={(key) => nudge(widget, key)}
-          keyboardHintId={keyboardHintId}
-        />
+        {!mounted && tile(widget)}
       </div>
     ));
-    content = mounted ? (
-      <Responsive
+    content = Grid ? (
+      <Grid
+        editing={editing}
         width={width}
         layouts={layouts}
         breakpoints={BREAKPOINT_WIDTHS}
         cols={GRID_COLUMNS}
         rowHeight={rowHeight}
-        margin={[12, 12]}
-        containerPadding={[0, 0]}
-        dragConfig={editing ? DRAG : STATIC}
-        resizeConfig={editing ? { enabled: true, handleComponent: resizeHandle } : NO_RESIZE}
-        onDragStop={onLayoutEdited}
-        onResizeStop={onLayoutEdited}
+        onEdited={onLayoutEdited}
+        host={host}
       >
         {tiles}
-      </Responsive>
+      </Grid>
     ) : (
-      <div className="tl-grid tl:grid" style={{ gridAutoRows: rowHeight }} ref={keepFocus}>
+      <div
+        // Drawn again at the measurement, so keepFocus sees the tiles drawn before it go.
+        key={+mounted}
+        className="tl-grid tl:grid"
+        style={{ gridAutoRows: rowHeight }}
+        ref={mounted ? undefined : keepFocus}
+      >
         {tiles}
       </div>
     );
@@ -639,9 +675,13 @@ export function Dashboard({
               </h2>
               {editing ? (
                 <>
-                  {saveError || FilterEditor === false ? (
-                    <p role="alert" className="tl:text-sm tl:text-destructive">
-                      {saveError ? allLabels.saveFailed : allLabels.editFiltersFailed}
+                  {saveError || EditGrid === false || FilterEditor === false ? (
+                    <p role="alert" id={layoutErrorId} className="tl:text-sm tl:text-destructive">
+                      {saveError
+                        ? allLabels.saveFailed
+                        : EditGrid === false
+                          ? allLabels.editLayoutFailed
+                          : allLabels.editFiltersFailed}
                     </p>
                   ) : (
                     draft && (
@@ -649,6 +689,23 @@ export function Dashboard({
                         {allLabels.unsavedChanges}
                       </p>
                     )
+                  )}
+                  {/* After a failed download (false) and while it asks again (0): it stays then,
+                      so focus stays on it, and is described by the message only while that
+                      shows (decision 197). */}
+                  {EditGrid !== undefined && !EditGrid && !saveError && (
+                    <button
+                      type="button"
+                      onClick={() => setEditGrid(0)}
+                      aria-disabled={EditGrid === 0 || undefined}
+                      aria-describedby={EditGrid === 0 ? undefined : layoutErrorId}
+                      className={cn(
+                        buttonClass,
+                        'tl:border tl:border-border tl:px-3 tl:py-1.5 tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50',
+                      )}
+                    >
+                      {allLabels.retry}
+                    </button>
                   )}
                   <button
                     type="button"
@@ -705,6 +762,7 @@ export function Dashboard({
                   </button>
                   <button
                     type="button"
+                    ref={modeButton}
                     onClick={stopEditing}
                     disabled={saving}
                     className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
@@ -727,6 +785,7 @@ export function Dashboard({
                 canEdit && (
                   <button
                     type="button"
+                    ref={modeButton}
                     onClick={() => setMode('edit')}
                     className={cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5')}
                   >
@@ -744,6 +803,7 @@ export function Dashboard({
             />
           )}
           {content}
+          {portals}
           {editing && (
             <p id={keyboardHintId} hidden>
               {allLabels.keyboardHint}

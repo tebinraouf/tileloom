@@ -59,7 +59,7 @@ describe('placeLayout', () => {
 });
 
 describe('gridCells', () => {
-  it("gives a tile's cell at each breakpoint as row / column / span rows / span columns", () => {
+  it("gives a tile's rows, first column and width in columns at each breakpoint", () => {
     expect(
       gridCells(
         {
@@ -71,7 +71,14 @@ describe('gridCells', () => {
         },
         'b',
       ),
-    ).toEqual({ '--lg': '3/5/span 3/span 8', '--xxs': '7/1/span 3/span 2' });
+    ).toEqual({
+      '--lg': '3/span 3',
+      '--lg-x': 4,
+      '--lg-w': 8,
+      '--xxs': '7/span 3',
+      '--xxs-x': 0,
+      '--xxs-w': 2,
+    });
   });
 
   it('leaves out a breakpoint that has no spot for the tile', () => {
@@ -139,10 +146,11 @@ describe('properties', () => {
       fc.property(items, hugeItems, (lg, xs) => {
         const layouts = { lg: placeLayout(lg, 12), xs };
         for (const item of [...lg, ...xs]) {
-          const cells = gridCells(layouts, item.i) as Record<string, string>;
+          const cells = gridCells(layouts, item.i) as Record<string, string | number>;
           for (const [name, value] of Object.entries(cells)) {
-            expect(['--lg', '--xs']).toContain(name);
-            expect(value).toMatch(/^[1-9]\d*\/[1-9]\d*\/span [1-9]\d*\/span [1-9]\d*$/);
+            expect(['--lg', '--lg-x', '--lg-w', '--xs', '--xs-x', '--xs-w']).toContain(name);
+            if (typeof value === 'string') expect(value).toMatch(/^[1-9]\d*\/span [1-9]\d*$/);
+            else expect(Number.isSafeInteger(value) && value >= 0).toBe(true);
           }
         }
       }),
@@ -161,10 +169,9 @@ describe('properties', () => {
         if (!loaded.ok) return;
         const placed = placeLayout(loaded.dashboard.layout.lg, 12);
         for (const item of placed) {
-          const [, column, , span] = (gridCells({ lg: placed }, item.i) as Record<string, string>)
-            ['--lg']!.match(/\d+/g)!
-            .map(Number);
-          expect(column! + span! - 1).toBeLessThanOrEqual(12);
+          const cells = gridCells({ lg: placed }, item.i) as Record<string, number>;
+          expect(cells['--lg-w']).toBeGreaterThanOrEqual(1);
+          expect(cells['--lg-x']! + cells['--lg-w']!).toBeLessThanOrEqual(12);
         }
       }),
     );

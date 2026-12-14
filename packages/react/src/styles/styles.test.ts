@@ -138,14 +138,21 @@ describe('styles.css', () => {
       return found;
     }
 
-    it('makes the dashboard a size container and starts with the two-column grid', () => {
+    /** A tile's place at a breakpoint: react-grid-layout's left offset and width, as margins. */
+    const cell = (bp: keyof typeof GRID_COLUMNS) =>
+      `grid-row:var(--${bp});` +
+      `margin-left:calc((100% + 12px) * var(--${bp}-x) / ${GRID_COLUMNS[bp]});` +
+      `width:calc((100% + 12px) * var(--${bp}-w) / ${GRID_COLUMNS[bp]} - 12px);`;
+
+    it('makes the dashboard a size container and starts with the two-column places', () => {
       const base = declarations();
       expect(base[':where(.tl-root)']).toContain('container-type:inline-size;');
       expect(base[':where(.tl-root) .tl-grid']).toBe(
-        'display:grid;gap:12px;grid-template-columns:repeat(2, minmax(0, 1fr));direction:ltr;',
+        'display:grid;grid-template-columns:minmax(0, 1fr);row-gap:12px;',
       );
-      expect(base[':where(.tl-root) .tl-grid > *']).toBe('grid-area:var(--xxs);min-width:0;');
-      expect(base[':where(.tl-root) .tl-grid:dir(rtl) > *']).toBe('direction:rtl;');
+      expect(base[':where(.tl-root) .tl-grid > *']).toBe(
+        `grid-column:1;${cell('xxs').replace(';', ';min-width:0;margin-right:auto;')}`,
+      );
     });
 
     // Same widths and column counts as the measured grid (BREAKPOINT_WIDTHS in Dashboard.tsx).
@@ -154,11 +161,22 @@ describe('styles.css', () => {
       ['sm', BREAKPOINT_WIDTHS.sm],
       ['md', BREAKPOINT_WIDTHS.md],
       ['lg', BREAKPOINT_WIDTHS.lg],
-    ] as const)('switches to the %s columns and cells above %dpx', (bp, width) => {
+    ] as const)('switches to the %s columns above %dpx', (bp, width) => {
       expect(declarations(`(width > ${width}px)`)).toEqual({
-        ':where(.tl-root) .tl-grid': `grid-template-columns:repeat(${GRID_COLUMNS[bp]}, minmax(0, 1fr));`,
-        ':where(.tl-root) .tl-grid > *': `grid-area:var(--${bp});`,
+        ':where(.tl-root) .tl-grid > *': cell(bp),
       });
+    });
+
+    // A build tool may rewrite :dir() into a list of languages (Lightning CSS does), which
+    // misses a page whose direction comes from `dir` alone. So the grid sets no direction, and
+    // the tiles take the page's (decision 197).
+    it("sets no direction, so the tiles read in the page's", () => {
+      expect(css).not.toContain(':dir(');
+      const directions: string[] = [];
+      postcss.parse(css).walkDecls('direction', (decl) => {
+        directions.push(`${(decl.parent as { selector?: string }).selector}`);
+      });
+      expect(directions).toEqual([]);
     });
 
     it('stacks the filter bar into one column below the xs breakpoint', () => {
