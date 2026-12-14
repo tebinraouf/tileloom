@@ -4,7 +4,7 @@ Roadmap item (ROADMAP.md, "## Next"): "A host's own element rules outside a casc
 tileloom's layered utilities ... Decide how tileloom keeps its own layout without raising
 specificity everywhere."
 
-Status: engineer round 1 done (2026-12-14). Next: review round 1. Review rounds used: 0 of 3.
+Status: review round 1 CHANGES REQUIRED (2026-12-14). Next: engineer round 2. Review rounds used: 1 of 3.
 
 Engineer round 1 deviations: selector is `.tl-root [class*='tl:']:where(:not(.tl-root, .tl-link))`
 (plain text links get an internal `tl-link` class in app ui.tsx; button-styled links get tileloom's
@@ -12,6 +12,18 @@ styles; nested `.tl-root` excluded so `.tl-root {}` overrides keep working); mor
 elements fixed; Dashboard.tsx invalid-notice div/code left as is; smoke fixture omits :root/body/#root;
 examples smoke script gained a CHROMIUM env override; placement test checks after the four named
 layers (Tailwind emits `@layer properties` last). CSS 4,101 B brotli.
+
+## Review round 1 (2026-12-14): CHANGES REQUIRED
+
+Security review: clean. pnpm verify and pnpm audit pass.
+
+1. BLOCKING. packages/react/src/styles/tileloom.css:310: `[class*='tl:']` is a substring match, so a host class such as Tailwind's `rtl:text-right` matches, and host elements in custom widgets / input components lose all unlayered host styles (reproduced: `<div class="p-5 bg-red rtl:text-right">` lost its padding and background). Fix: `.tl-root :is([class^='tl:'], [class*=' tl:']):where(:not(.tl-root, .tl-link)) { all: revert-layer }` (still 0,2,0). Update styles.test.ts:225 expected selector, `unmarked()` in scripts/examples/host-css.mjs:38 (same substring bug), the CSS comment, decision 194 (docs/decisions.md ~1971), and give the smoke step's injected host button a class like `host-btn rtl:text-right` so the case stays guarded.
+2. Non-blocking. Dashboard.tsx:575 and :607: before the grid is measured (SSR / pre-hydration) the `.tl-grid` div and each `data-tl-widget` wrapper have no `tl:` class. Add a marker class that doesn't change layout, or list them under "Left out" in decision 194.
+3. Non-blocking. .changeset/host-element-css.md: say directly that existing `.tl-root …` rules (0,2,0 or less) are now ignored and should start with `:root .tl-root`. (Coordinator: keep it a patch; it is a fix.)
+4. Non-blocking. Dashboard.stories.tsx:575 duplicates scripts/examples/vite-starter.css; import with `?raw` if Storybook's build allows, else add a keep-in-sync comment.
+5. Non-blocking. docs/decisions.md:327-328: decision 29 still says "that is left for later. (See decision 194.)"; reword to "Decision 194 handles this."
+6. Non-blocking. packages/app/src/react/pages.tsx:512: footer marker `tl:flex` changes layout; use `tl:block`.
+7. Non-blocking. scripts/examples/smoke.mjs:865: CHROMIUM comment should say to point at a headless shell (full Chrome requests /favicon.ico and the react-router example fails).
 
 ## Design spec
 
