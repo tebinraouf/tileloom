@@ -3,7 +3,7 @@
 ## Status
 
 - 2026-12-14 09:xx UTC: design spec written (below). Engineer round 1 done (pnpm verify passes; examples smoke passes with CHROMIUM=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell). Deviations: no pending spinner (line own code 3,989/4,000 B); grid-cells.ts keeps plain react-grid-layout import; grid request in its own effect; smoke Edit step has no Cancel. Found: first-Edit remount also loses unsent form-tile input and refetches stale tiles (decision 197).
-- Review rounds used: 1 of 3 (round 1 CHANGES REQUIRED).
+- Review rounds used: 2 of 3 (rounds 1 and 2 CHANGES REQUIRED; round 3 is the last).
 
 ## Coordinator decisions on the spec
 
@@ -244,3 +244,27 @@ Deviations: header-button focus not restored if the grid arrives after Cancel (b
 comments moved (88 B) to fit initial load (13,240 / 13,250 B); EditGrid now imports `react`.
 Known limits: scroll inside a tile resets at the hand-over; removed widgets keep an empty host until
 unmount. pnpm verify passed (WIP-NOTES formatting aside, now fixed); examples smoke passed for all four.
+
+## Review round 2 (2026-12-14): CHANGES REQUIRED
+
+Round-1 findings 1-5 confirmed fixed (finding 6 partly: line wrap and 355 kB left).
+
+1. BLOCKING. A scrolled list or table tile (TanStack Virtual) goes blank at the first Edit hand-over:
+   detaching the host resets scrollTop without a `scroll` event, the virtualizer keeps drawing rows for
+   the old offset. Reproduced: 300-row "Top products", scrollTop 3000, Edit -> scrollTop 0, no rows.
+   Same after Cancel-during-download. Where: `Dashboard.tsx` `adopt` ~l.198, `EditGrid.tsx` Cell
+   `useLayoutEffect` ~l.46. Fix: record scrollTop/scrollLeft of scrolled elements in each host before
+   the hand-over and restore them after the Cell adopts the host (restoring fires `scroll`, the
+   virtualizer resyncs); at least dispatch `scroll` after adoption. Test (jsdom or Chromium) with a
+   scrolled list. Correct `docs/storybook/widget-types.mdx:107` and `docs/decisions.md:2262`.
+2. Non-blocking a11y. After a successful Try again focus drops to body (`Dashboard.tsx:694-709`): set
+   `focusTile.current` to the first tile's `.tl-drag-handle` when Try again had focus as the grid arrives.
+3. Non-blocking. While retry is pending, Try again's `aria-describedby` (`Dashboard.tsx:701`) points at
+   an element not rendered; set it only when `EditGrid === false`.
+4. Non-blocking. Stale comment `packages/react/src/form/FormTile.inputs.test.tsx:379`.
+5. Non-blocking. `docs/decisions.md:1378` 107-char line; rewrap to 100.
+6. Non-blocking. Host map keeps removed widget ids until unmount (`Dashboard.tsx:198`): clear when the
+   dashboard identity changes, or accept as documented.
+7. Non-blocking. tanstack-start "about 355 kB" not re-measured by reviewer.
+
+Security: no issues. pnpm verify PASS, pnpm audit clean, vite example smoke PASS.
