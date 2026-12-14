@@ -205,6 +205,9 @@ skips this list:
       the `select` component and the default dates the `date` component, with the Edit filters
       chunk's budget raised to 4.75 kB (decision 200). Choices stays built-in: a host `text`
       component is one line and would lose the newlines between choices
+- [ ] A host input for the Edit filters Choices box. It needs either a multi-line format that
+      a host `text` component can draw, or a row editor with one box per choice. Which one is
+      the owner's call, and it may need room in the Edit filters chunk (decision 200)
 - [x] The `@tileloom/react initial load` budget counts what a view-only dashboard without a
       form tile downloads: `index.js` and the files it imports statically, worked out from the
       built files, with a 13.25 kB limit. The chunk the wizard, the form tile and Edit filters

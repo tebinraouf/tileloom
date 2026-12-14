@@ -2478,7 +2478,10 @@ Decided on 2026-12-14, from the roadmap item that decision 191 left open.
        type names from `labels.filterEditor` (`typeText`, `typeNumber`, `typeSelect`,
        `typeDateRange`), so they follow the host's translation. tileloom maps the text back to
        the type. A `null` from it is ignored, as the filter bar ignores one from a dropdown with
-       a default. A filter in use keeps its read-only `text` Type.
+       a default, and so is the type already chosen: a host select may report a click on the
+       option already shown (the tests' `Radios` and the story's `HostSelect` do), and a type
+       change clears the default. Ignoring it costs 11 B. A filter in use keeps its read-only
+       `text` Type.
      - Default, for a dropdown filter, is a `select` with `required: false`, the choices' texts
        (label, or else value) from the current Choices, and `defaultHelp` as its description.
        It gets no "No default" entry: per the README, a select that isn't required offers "no
@@ -2513,20 +2516,25 @@ Decided on 2026-12-14, from the roadmap item that decision 191 left open.
      - Size. Trimmed first: the one builder, one field object for both kinds, and no check that
        the select's value is among its options (a controlled `<select>` shows its first option,
        "No default", for a value it doesn't have). The Edit filters chunk went from 4,484 B to
-       4,601 B, over its 4.5 kB budget, so the budget goes to 4.75 kB under decision 198. The
+       4,612 B, over its 4.5 kB budget, so the budget goes to 4.75 kB under decision 198. The
        reason: with `inputComponents`, Edit filters no longer mixes the host's controls with
-       tileloom's dropdowns and date inputs. The code is edit-only and sits in lazy chunks. Brotli, files as built,
-       before and after: Edit filters chunk 4,484 B to 4,601 B (limit 4.5 kB to 4.75 kB),
-       wizard chunk 7,324 B to 7,470 B of 8 kB, own code 26,748 B to 26,933 B of 30 kB. The
-       initial load (13,117 B to 13,112 B), shared lazy chunks (1,213 B to 1,212 B) and form
-       tile chunk (3,707 B to 3,701 B) moved only with chunk names (decision 168). The host
-       input and host filter chunks are unchanged. A KPI-only Vite app's first file is
-       438,084 B before and after, and the README's "What your app downloads" numbers don't
-       change. The stop rule (ship Type and Default only above 4.75 kB) didn't apply.
+       tileloom's dropdowns and date inputs. The code is edit-only and sits in lazy chunks.
+       Brotli, files as built, before and after: Edit filters chunk 4,484 B to 4,612 B (limit
+       4.5 kB to 4.75 kB), wizard chunk 7,324 B to 7,470 B of 8 kB, own code 26,748 B to
+       26,944 B of 30 kB. The initial load (13,117 B to 13,125 B), shared lazy chunks (1,213 B
+       to 1,212 B) and form tile chunk (3,707 B to 3,701 B) moved only with chunk names
+       (decision 168). The host input and host filter chunks are unchanged. A KPI-only Vite
+       app's first file is 438,084 B before and after, and the README's "What your app
+       downloads" numbers don't change. The stop rule (ship Type and Default only above
+       4.75 kB) didn't apply.
      - Checked in Chromium on the "Host inputs in Edit filters" story, with the mouse and with
        the keyboard alone, at 1200px and at 360px with `dir="rtl"`: tab order, focus staying on
        Type after a type change, focus on the first invalid date after a failed Save, focus
        back on Edit filters after Save, no horizontal scroll and no console errors.
      - Left out, as in the design: a host input for Choices, Auto-refresh, focus restore after
        a later throw, developer warnings in this dialog, a configurable "No default" text, a
-       single date error, a range picker component, an opt-out prop and `choiceLabels`.
+       single date error, a range picker component, an opt-out prop and `choiceLabels`. Also
+       left out: after a failed Save, focus looks for `[aria-invalid]` only, not also for
+       `[data-tl-invalid]` as the form tile does. A short version measured 67 B, about half
+       of the 138 B left in the 4.75 kB budget, and the form tile's full lookup, which also
+       copes with a control id on an element that can't take focus, costs more.
