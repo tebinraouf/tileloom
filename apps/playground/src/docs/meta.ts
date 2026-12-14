@@ -48,6 +48,15 @@ export const DOC_META = [
       'spa single page app create vite react-ts proxy server.proxy cors public json fetch localStorage loadDashboard degit example stylesheet css chunk size strict mode',
   },
   {
+    slug: 'nextjs',
+    title: 'Next.js',
+    summary:
+      'Run the Next.js example, then add a dashboard to a new App Router app: route handler, server action.',
+    section: 'Frameworks',
+    keywords:
+      'next nextjs next.js app router server components use client server action route handler create-next-app cache components suspense connection dehydrate hydrate dashboardQueries prefetch ssr degit example',
+  },
+  {
     slug: 'variables',
     title: 'Filters and variables',
     summary: 'Declare a variable, get a filter bar, and have every bound tile reload on a change.',

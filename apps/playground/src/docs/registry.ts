@@ -12,6 +12,7 @@ const PAGES: Record<DocSlug, LazyExoticComponent<ComponentType>> = {
   'is-it-for-you': lazy(() => import('./pages/IsItForYouPage')),
   frameworks: lazy(() => import('./pages/FrameworksPage')),
   vite: lazy(() => import('./pages/VitePage')),
+  nextjs: lazy(() => import('./pages/NextPage')),
   variables: lazy(() => import('./pages/VariablesPage')),
   actions: lazy(() => import('./pages/ActionsPage')),
 };
@@ -34,7 +35,7 @@ export const REPO = 'https://github.com/tebinraouf/tileloom';
  */
 export const FRAMEWORKS = [
   { id: 'vite', name: 'Vite', folder: 'vite', guide: 'vite' },
-  { id: 'nextjs', name: 'Next.js', folder: 'next', guide: undefined },
+  { id: 'nextjs', name: 'Next.js', folder: 'next', guide: 'nextjs' },
   { id: 'tanstack-start', name: 'TanStack Start', folder: 'tanstack-start', guide: undefined },
   { id: 'react-router', name: 'React Router', folder: 'react-router', guide: undefined },
 ] as const;

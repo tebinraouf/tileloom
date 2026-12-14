@@ -445,8 +445,8 @@ export default function VitePage() {
         <NextDoc slug="actions">
           Add a form tile that changes data, as the example’s “Log a sale” does.
         </NextDoc>
-        <NextDoc slug="frameworks">
-          The same dashboard on Next.js, TanStack Start and React Router, and what differs.
+        <NextDoc slug="nextjs">
+          The same dashboard in a Next.js app, with server components and a server action.
         </NextDoc>
       </Next>
     </DocPage>

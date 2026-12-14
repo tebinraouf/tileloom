@@ -96,7 +96,7 @@ export default function IsItForYouPage() {
               A grid library such as{' '}
               <A href="https://github.com/react-grid-layout/react-grid-layout">react-grid-layout</A>
             </>,
-            'tileloom draws its grid with react-grid-layout. If you don’t need a widget picker, data loading or a saved format, the grid alone is less to learn and less to download.',
+            'tileloom uses react-grid-layout to move and resize tiles. If you don’t need a widget picker, data loading or a saved format, the grid alone is less to learn and less to download.',
           ],
           [
             'Analysts to explore a database or warehouse with a query builder or SQL, and show the results in your app',

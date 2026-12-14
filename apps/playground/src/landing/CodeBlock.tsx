@@ -18,8 +18,9 @@ export function CodeBlock({
   };
   return (
     <div className="relative overflow-hidden rounded-2xl bg-stone-900 text-stone-100 shadow-lg ring-1 ring-stone-800">
-      <div className="flex items-center justify-between border-b border-stone-800 px-4 py-2 text-xs text-stone-400">
-        <span className="font-mono">{label}</span>
+      <div className="flex items-center justify-between gap-2 border-b border-stone-800 px-4 py-2 text-xs text-stone-400">
+        {/* A long file path wraps instead of pushing Copy off a narrow screen. */}
+        <span className="min-w-0 font-mono break-all">{label}</span>
         <button
           type="button"
           onClick={() => {
@@ -29,7 +30,7 @@ export function CodeBlock({
               () => show('failed'),
             );
           }}
-          className="flex items-center gap-1 rounded-md px-2 py-1 hover:bg-stone-800 hover:text-stone-100 focus-visible:outline-2 focus-visible:outline-amber-300"
+          className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 hover:bg-stone-800 hover:text-stone-100 focus-visible:outline-2 focus-visible:outline-amber-300"
         >
           {status === 'copied' ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
           <span aria-live="polite">
