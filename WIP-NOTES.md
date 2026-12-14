@@ -8,9 +8,11 @@ chart's first y-axis label overlaps the first data point..."
 
 - [x] Design spec (below), run of 2026-12-14 06:05 UTC
 - [x] Engineer (built to spec; pnpm verify passes; deviations: RTL legend at right: 0 keeps ECharts 5px padding, bdi has tl:inline for decision 194, only string bar categories isolated)
-- [ ] Review round 1
+- [x] Review round 1: CHANGES REQUIRED (2 blocking)
+- [ ] Engineer pass 2
+- [ ] Review round 2
 
-Review rounds used: 0 of 3.
+Review rounds used: 1 of 3.
 
 ## Design spec
 
@@ -175,4 +177,35 @@ ROADMAP item.
 
 ## Review findings
 
-(none yet)
+### Round 1 (CHANGES REQUIRED)
+
+1. BLOCKING. `packages/widgets/src/kpi.tsx` comparedTo span (~122-124) and ofTarget `<p>` (~135-141):
+   Latin-script labels in an RTL page now draw backwards (`$55,210 vs`, `4.1% vs —`,
+   `$80,000 of 77%`; origin/main drew `vs $55,210`). A `<bdi>` is a neutral, so after "vs " it
+   takes the paragraph's RTL direction. Fix: wrap the whole label output in an outer `<bdi>`
+   (first-strong isolate) inside the span / `<p>`; the `<p>` keeps no `dir`. Reviewer verified
+   in Chromium that `vs $55,210`, `77% of $80,000`, `$55,210 مقابل`, `$80,000 من 77%` all read
+   right and textContent is unchanged. Add a committed RTL visual-order browser check (criteria
+   6-9), e.g. in `scripts/examples/smoke.mjs` or a Playwright story test, so this can't regress.
+2. BLOCKING. `packages/widgets/src/charts/cartesian.tsx:106` and `docs/decisions.md` (~2099):
+   criterion 12 not met; with `right: 0` the RTL legend ends 11px past the plot's right edge
+   (grid.right 16 minus legend padding 5). Fix: `right: 11` (grid right minus legend padding)
+   or equivalent so the legend ends within 1px of the plot's right edge; update the decision.
+3. Non-blocking. `packages/widgets/src/properties.test.tsx:17, :117`: literal invisible U+E000,
+   U+E001, U+2068, U+2069, U+200E in source (Trojan Source warning on GitHub). Write them as
+   `\uE000` etc. Check all changed files for literal invisible chars.
+4. Non-blocking. `.changeset/rtl-kpi-charts.md`: say that `lineChartOption`/`barChartOption` now
+   return series names, string categories and the axis name wrapped in FSI…PDI, so a host
+   matching series by name (`dispatchAction({ name })`, `legend.selected`) should know.
+5. Non-blocking. `cartesian.tsx:106`: RTL legend item order runs left to right, so the first
+   series is furthest from the reading start. Reverse the legend `data` in RTL, or note in the
+   decision that it is left as is on purpose.
+6. Non-blocking. `packages/widgets/src/kpi.stories.tsx:125, :138`: the narrow 2×2 KPI tile is
+   clipped (also on origin/main), so the story can't show criterion 9. Use h:3, or file the
+   minimum-size clipping as its own roadmap item.
+7. Non-blocking. `packages/widgets/src/kpi.test.tsx:97`: `describe('in a right-to-left page')`
+   never sets `dir`; rename (e.g. "isolates numbers").
+8. Non-blocking. `packages/widgets/README.md`: closing paragraph repeats the KPI and chart bullets
+   above it; keep one. After finding 1, update decision 195's "Measured in Chromium" list.
+
+Security: no issues. pnpm verify passed. No public API break.
