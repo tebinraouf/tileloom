@@ -35,3 +35,9 @@ cells and the dashboard title are centered too). Left for later (pre-existing, n
 change): create-vite prompt wording differs between pages; Vite page gives no Node version in
 step 1; Vite example and Try it both use `my-dashboard`; ECharts message is console.log.
 Todo: squash to main.
+
+After round 3: main gained 615728b (page element rules like `h2 {}` no longer reach tileloom's
+elements, 0.11.0). Merged origin/main; checked in the scratch app with new tarballs (title stays
+20.25px under the starter CSS; `:root .tl-root h2 { font-size: 1.25rem }` gives 22.5px). Step
+sentences now say 0.10.0 also enlarges the title; big-title entry split into 0.10.0 and 0.11.0
+with the `:root .tl-root` rule. Site-plan follow-up item for the create-vite wording. Todo: squash.

@@ -102,9 +102,9 @@ export default function VariablesPage() {
         </li>
         <li>
           Replace everything in <C>src/index.css</C> with the line below. The Vite starter’s styles
-          narrow the page, center your own text and enlarge the dashboard’s title. With tileloom
-          0.10.0, the version on npm today, they also center most of the text in the dashboard. Skip
-          this step in an app that has its own styles.
+          narrow the page and center your own text. With tileloom 0.10.0, the version on npm today,
+          they also center most of the text in the dashboard and enlarge its title. Skip this step
+          in an app that has its own styles.
           <div className="mt-3">
             <Code code={STARTER_CSS} label="src/index.css" />
           </div>

@@ -40,6 +40,8 @@ const STARTER_CSS = `body { margin: 2rem; font-family: system-ui, sans-serif; }`
 
 const ALIGN_FIX = `.tl-root { text-align: start; }`;
 
+const TITLE_SIZE = `:root .tl-root h2 { font-size: 1.25rem; }`;
+
 const FETCH_BEFORE =
   'const response = await fetch(`${import.meta.env.BASE_URL}sales.json`, { signal });';
 const FETCH_AFTER = `const response = await fetch('/api/sales', { signal });`;
@@ -143,9 +145,9 @@ export default function VitePage() {
       <Code code={CREATE} label="terminal" />
       <P>
         Replace everything in <C>src/index.css</C> with the line below. The starter’s styles narrow
-        the page, center your own text and enlarge the dashboard’s title. With tileloom 0.10.0, the
-        version on npm today, they also center most of the text in the dashboard. Skip this in an
-        app that has its own styles.
+        the page and center your own text. With tileloom 0.10.0, the version on npm today, they also
+        center most of the text in the dashboard and enlarge its title. Skip this in an app that has
+        its own styles.
       </P>
       <Code code={STARTER_CSS} label="src/index.css" />
 
@@ -384,13 +386,18 @@ export default function VitePage() {
       </P>
       <H3 id="big-title">The dashboard title is larger than in the demo</H3>
       <P>
+        In tileloom 0.10.0, your page’s rules for element types reach the dashboard’s own elements.
         The Vite starter’s <C>src/index.css</C> gives every <C>h2</C> a larger font size and a
         bottom margin, and the dashboard’s title is an <C>h2</C>, so the title grows and sits a
-        little higher than the Edit button. Replace the file as in <A href="#install">step 1</A>. In
-        your own app, write heading rules for a class or a container of yours, such as{' '}
-        <C>.article h2</C>, so they don’t reach inside the dashboard. tileloom doesn’t protect its
-        own elements from a page’s plain element rules yet.
+        little higher than the Edit button. Replace the file as in <A href="#install">step 1</A>, or
+        write your heading rules for a class or a container of yours, such as <C>.article h2</C>.
       </P>
+      <P>
+        From 0.11.0, rules like <C>h2 {'{}'}</C> and <C>button {'{}'}</C> reach only your own
+        elements, and your widgets and input components. To change tileloom’s own headings on
+        purpose, start the selector with <C>:root .tl-root</C>:
+      </P>
+      <Code code={TITLE_SIZE} label="src/index.css" />
       <H3 id="chunk-size">The build warns that a chunk is larger than 500 kB</H3>
       <P>
         The build still succeeds. The app from this page builds to a main JavaScript file of about
