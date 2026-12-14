@@ -194,6 +194,27 @@
   }
 
   /*
+   * The resize handle in edit mode, drawn by EditGrid.tsx: two sides of a square in the tile's
+   * bottom corner. Its tl:absolute class keeps decision 194's rule on it. The rest is here
+   * rather than in utility classes, whose names the edit grid chunk would carry (decision 197).
+   */
+  :where(.tl-root) .react-resizable-handle {
+    right: var(--tl-spacing);
+    bottom: var(--tl-spacing);
+    width: calc(var(--tl-spacing) * 4);
+    height: calc(var(--tl-spacing) * 4);
+    cursor: se-resize;
+    border-right-width: 2px;
+    border-bottom-width: 2px;
+    border-bottom-right-radius: var(--tl-radius, 0.75rem);
+    border-color: color-mix(
+      in oklab,
+      var(--tl-foreground, var(--tl-preset-foreground, currentColor)) 40%,
+      transparent
+    );
+  }
+
+  /*
    * The grid until the dashboard has measured its width, which is also the grid a server sends.
    * It needs no JavaScript: each tile carries its cell for every breakpoint in --lg to --xxs,
    * and a container query on the dashboard picks one. The widths, column counts and 12px gap

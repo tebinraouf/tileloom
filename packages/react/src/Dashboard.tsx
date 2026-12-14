@@ -195,16 +195,16 @@ export function Dashboard({
   // One element per tile, made once in the browser, that the tile's contents are drawn into
   // through a portal. The CSS grid's cell and then react-grid-layout's take it in when they
   // mount (`adopt`), so the contents stay mounted when the grid takes over (decision 197).
-  const [[hostFor, adopt]] = useState(() => {
+  const [[host, adopt]] = useState(() => {
     const hosts = new Map<string, HTMLElement>();
-    const host = (id: string) =>
+    const made = (id: string) =>
       hosts.get(id) ??
       hosts
         .set(id, Object.assign(document.createElement('div'), { className: 'tl:h-full' }))
         .get(id)!;
     return [
-      host,
-      (cell: HTMLElement | null) => cell?.append(host(cell.dataset.tlWidget!)),
+      made,
+      (cell: HTMLElement | null) => cell?.append(made(cell.dataset.tlWidget!)),
     ] as const;
   });
 
@@ -614,7 +614,7 @@ export function Dashboard({
     );
     portals =
       mounted &&
-      current!.widgets.map((widget) => createPortal(tile(widget), hostFor(widget.id), widget.id));
+      current!.widgets.map((widget) => createPortal(tile(widget), host(widget.id), widget.id));
     const tiles = current!.widgets.map((widget) => (
       <div
         key={widget.id}
@@ -635,7 +635,7 @@ export function Dashboard({
         cols={GRID_COLUMNS}
         rowHeight={rowHeight}
         onEdited={onLayoutEdited}
-        adopt={adopt}
+        host={host}
       >
         {tiles}
       </Grid>
@@ -692,13 +692,15 @@ export function Dashboard({
                       </p>
                     )
                   )}
-                  {/* Stays while it asks again, so focus stays on it (decision 197). */}
-                  {(EditGrid === false || EditGrid === 0) && !saveError && (
+                  {/* After a failed download (false) and while it asks again (0): it stays then,
+                      so focus stays on it, and is described by the message only while that
+                      shows (decision 197). */}
+                  {EditGrid !== undefined && !EditGrid && !saveError && (
                     <button
                       type="button"
                       onClick={() => setEditGrid(0)}
                       aria-disabled={EditGrid === 0 || undefined}
-                      aria-describedby={layoutErrorId}
+                      aria-describedby={EditGrid === 0 ? undefined : layoutErrorId}
                       className={cn(
                         buttonClass,
                         'tl:border tl:border-border tl:px-3 tl:py-1.5 tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50',

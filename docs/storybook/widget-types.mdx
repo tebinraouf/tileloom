@@ -104,7 +104,10 @@ came with its data:
 - After that it stays mounted. When someone first presses Edit, the grid that moves and resizes
   tiles downloads and takes over, and each tile's element moves into one of its cells. Your
   component keeps its state and its data, and the control that had focus gets it back. The
-  element leaves the page for a moment, so a scrolled area inside it goes back to the top.
+  element leaves the page for a moment, and the browser sets every scrolled area inside it
+  back to the top without a `scroll` event. `<Dashboard>` notes where each one was and scrolls
+  it back once the element is in its cell. That fires `scroll`, so a list that draws its rows
+  from that event, such as one virtualized with TanStack Virtual, keeps its place.
 - tileloom's own tile buttons are not in the server's HTML. Refresh appears when the dashboard
   has measured its width, and move, edit and remove when the editing grid takes over. Refresh
   is hidden while editing.

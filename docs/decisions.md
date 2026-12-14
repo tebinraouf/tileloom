@@ -1359,9 +1359,9 @@ Decided on 2026-12-11, for the second step of decision 89.
      then the very element that had focus (decision 197):
 
 - The CSS grid has a ref. React calls it with `null` while the old tiles are still in the
-  document, and that is when `<Dashboard>` notes which tile has focus
-  and the place of the focused element among the elements of that tile's body. After the
-  commit it focuses the element at the same place in the new tile. It looks for it over ten
+  document, and that is when `<Dashboard>` notes which tile has focus and the place of the
+  focused element among the elements of that tile's body. After the commit it focuses the
+  element at the same place in the new tile. It looks for it over ten
   frames, as it already did for the move handle of a newly added widget (one effect does
   both), and then gives up, so a later render can't move focus from wherever the viewer is by
   then.
@@ -1376,9 +1376,10 @@ Decided on 2026-12-11, for the second step of decision 89.
 - Rejected: `inert` on the pre-measure tiles, which would also hide the data from screen
   readers, the point of sending it. Keeping the tiles mounted across the hand-over at the
   measurement, which needs the two grids to share a tree and so undoes decision 100. (The
-  hand-over at the first Edit keeps them mounted, through portals; decision 197.) A ref on every tile that
-  restores focus inside the commit, which was more exact by a frame and cost about 160 B when
-  the initial-load budget had 130 B left; reusing the effect cost about 125 B.
+  hand-over at the first Edit keeps them mounted, through portals; decision 197.) A ref on
+  every tile that restores focus inside the commit, which was more exact by a frame and cost
+  about 160 B when the initial-load budget had 130 B left; reusing the effect cost about
+  125 B.
 - This rests on React calling a ref with `null` before it removes the element. React 18 and 19
   do. The hydration tests and `tests/ssr-smoke.mjs`, which runs on both, fail if a later
   version stops.
@@ -2214,7 +2215,7 @@ gzipped), because `line.tsx` registered its ECharts parts when it was imported.
        (needs a new widget-type field), splitting ECharts in two files, and raising Vite's
        `chunkSizeWarningLimit`. The first two are on the roadmap.
 197. View mode never downloads react-grid-layout's drag-and-resize grid. `src/EditGrid.tsx`
-     holds `<Responsive>` with its drag, static and resize settings and the resize handle, and
+     holds `<Responsive>` with its drag and resize settings and the resize handle, and
      is loaded with `import()` in the same commit as the wizard, the first time someone presses
      Edit. Like `HostField.tsx` (decision 158) it imports nothing of tileloom's own, only
      `react`, `react/jsx-runtime` and `react-grid-layout`, and a build test keeps it that way,
@@ -2247,7 +2248,8 @@ gzipped), because `line.tsx` registered its ECharts parts when it was imported.
          them can change without React seeing a new parent. Each cell takes its tile's
          element in when it mounts: the CSS grid's cell through its ref, react-grid-layout's
          through a layout effect in `EditGrid.tsx`, because react-grid-layout gives the cell
-         a ref of its own. The elements are inside the cells, so their order in the page, and
+         a ref of its own. `EditGrid` gets the map's lookup (`host`) and hands each cell its
+         element. The elements are inside the cells, so their order in the page, and
          with it the tab order and what a screen reader reads, follows the cells as before.
        - The server's HTML and hydration are unchanged: before the measurement the tiles are
          drawn inside their cells, as decision 100 says. At the measurement they move into
@@ -2259,38 +2261,64 @@ gzipped), because `line.tsx` registered its ECharts parts when it was imported.
          from the tile, and hands it to that handler. Touch already used a listener of the
          browser's. A test drags a tile in jsdom, and the vite example was dragged in Chromium.
        - Moving an element out of a cell takes it out of the page for a moment, which takes
-         focus away and scrolls a scrolled area inside it back to the top. Focus comes back
-         through decision 150's mechanism: the grid's ref notes which control had focus, and
-         it is found at the same place in the same tile, which is now the same element. The
-         CSS grid has a `key` that changes at the measurement, so that ref also sees the tiles
-         go there. Scroll positions are not kept. The widget-types guide says so.
+         focus away and sets every scroll position inside it back to 0 without a `scroll`
+         event. Focus comes back through decision 150's mechanism: the grid's ref notes which
+         control had focus, and it is found at the same place in the same tile, which is now
+         the same element. The CSS grid has a `key` that changes at the measurement, so that
+         ref also sees the tiles go there.
+       - Scroll positions are kept. The second version didn't keep them, and the review found
+         a scrolled list tile blank after the first Edit: the list was back at the top,
+         TanStack Virtual still drew the rows for the old position, and with no `scroll` event
+         it never drew others. When `EditGrid` first renders, the CSS grid's cells still hold
+         the elements, so it notes the scroll position of everything inside them. Its
+         container's ref, which React calls after the cells' layout effects have taken the
+         elements in (React 18 and 19 both do it in that order), sets each one's `scrollTop`
+         and `scrollLeft` back. Not with `scrollTo`, which jsdom lacks, so a host's own jsdom
+         tests that press Edit keep working. A position that changes fires `scroll`, and the
+         virtualizer draws the rows again. This covers the grid that arrives after Cancel too.
+         Checked in Chromium on the built vite example with a 300-row Top products list
+         scrolled to 3000: after Edit, after Cancel during the download and after Try again it
+         is still at 3000, with the same rows drawn.
        - Cancel while the file downloads leaves edit mode at once; when the file arrives the
          grid takes over in view mode, without controls or handles, and the tiles stay
          mounted there too.
        - Tested in jsdom: the form tile keeps typed text and a run in flight, with no new
          request, and a dashboard keeps its tile elements, their mounts and their focused
-         control through the hand-over, after Cancel too. `tests/ssr-smoke.mjs` checks, on
+         control through the hand-over, after Cancel too, and a tile's scrolled body keeps
+         its positions there, with a `scroll` event. That test makes the scrolled elements
+         behave as a browser's do, which jsdom's don't: their positions go back to 0 when they
+         leave the page, and setting a new one fires `scroll`. `tests/ssr-smoke.mjs` checks, on
          React 18 and 19, that the measurement mounts a tile again and keeps focus and that
          the first Edit keeps the same element with focus. The examples' smoke test types a
          quantity in the Log a sale form, presses Edit, and checks the value is kept and no
          data is requested.
        - The element map keeps the elements of widgets that were removed, empty, until the
-         dashboard unmounts. An undo puts the widget back into its old element.
+         dashboard unmounts, and so does a new `dashboard` with other widget ids. An undo puts
+         the widget back into its old element. Clearing the map would be in the initial load,
+         which has 8 B to spare, so the map stays as it is: an empty `div` per removed widget.
      - If the download fails, the toolbar's message slot shows `editLayoutFailed` ("Couldn't
        load moving and resizing. Check your connection and try again.") as a `role="alert"`,
-       with a Try again button (`labels.retry`) described by the message. Try again requests the
-       file again. A browser fetches a failed `import()` again only if it doesn't keep the
-       failure; Chromium doesn't, checked in the Vite example. Firefox and WebKit were not
-       checked, as no copy of them was at hand. Save, Cancel, Undo, Redo, Add widget, Edit
-       filters and Settings keep working, and the tiles have no controls. The slot shows
-       `saveFailed` first, then this message, then `editFiltersFailed`; Try again shows only
-       with this message.
+       with a Try again button (`labels.retry`) described by the message while it shows. Try
+       again requests the file again. A browser fetches a failed `import()` again only if it
+       doesn't keep the failure; Chromium doesn't, checked in the Vite example. Firefox and
+       WebKit were not checked, as no copy of them was at hand. Save, Cancel, Undo, Redo, Add
+       widget, Edit filters and Settings keep working, and the tiles have no controls. The
+       slot shows `saveFailed` first, then this message, then `editFiltersFailed`; Try again
+       shows only with this message.
        - While Try again asks, the message goes and the button stays, with
          `aria-disabled="true"`, and pressing it does nothing. Focus stays on it, and a second
          failure puts the alert back, so it is spoken again. The first version removed the
          button while it asked, which dropped focus to `<body>` when the device was still
-         offline. After a Try again that works the button goes, and focus is on `<body>`, as
-         after any button that goes away.
+         offline. While it asks, the button has no `aria-describedby`, since the message it
+         named isn't there; the second version kept it.
+       - After a Try again that works, the button goes with the grid's arrival. If it had
+         focus then, focus moves to the first tile's move handle, which is where moving and
+         resizing start; the second version left it on `<body>`. `EditGrid` notes the focused
+         element when it first renders, and its container's ref moves focus if that element
+         left the page in the same commit. Only Try again does: a control in a tile is back in
+         the page by then, and the toolbar's other buttons stay. This is done in `EditGrid.tsx`
+         and not with `focusTile`, the effect that focuses an added widget's handle, because
+         that is in the initial load, which had 8 B to spare.
        - Leaving edit mode forgets the failure, and a failure that arrives after Cancel is
          ignored, so the next Edit asks again. The first version kept a failure that arrived
          after Cancel, and the next Edit showed the alert without asking.
@@ -2304,7 +2332,19 @@ gzipped), because `line.tsx` registered its ECharts parts when it was imported.
        mechanism stayed as decision 150 has it rather than also keeping the focused element,
        which would have cost 16 B more. The edit grid chunk is 669 B under a new 0.75 kB
        budget. `@tileloom/react (own code, wizard included)` went from 25.93 kB to 26.61 kB of
-       30 kB, because the grid's file is measured on its own. No budget changed. The initial
-       load has 10 B to spare.
+       30 kB, because the grid's file is measured on its own. No budget changed.
+     - The third version keeps scroll positions, moves focus after Try again and leaves out
+       `aria-describedby` while Try again asks. The edit grid chunk measured 861 B with them.
+       To bring it to 735 B of 0.75 kB: the resize handle's look moved from nine utility
+       classes in `EditGrid.tsx` to one rule in `styles.css` (the handle keeps `tl:absolute`,
+       so decision 194's rule still covers it; Chromium computes the same styles for it before
+       and after, with a hostile `span` rule on the page too), which saved 67 B and costs
+       `styles.css` 7 B (4,153 B of 12 kB); the grid's settings that `<Dashboard>` passes on
+       unchanged are spread rather than named; the drag and resize settings are objects built
+       per render, which react-grid-layout takes apart into plain values anyway, rather than
+       three constants; and focus and scroll share one ref callback made once in state. The
+       initial load is 13,242 B, with 8 B to spare: the map's lookup is now called `host` in
+       `Dashboard.tsx` too, so the prop is written once. The own-code entry with the wizard
+       is 26.62 kB.
      - Found while building this: if the wizard's file fails to download, Add widget throws
        through `React.lazy` with no error boundary. That is a roadmap item of its own.

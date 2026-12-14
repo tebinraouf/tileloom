@@ -376,7 +376,8 @@ describe('the form tile with host input components', () => {
     expect(seen.get('product')).toMatchObject({ disabled: false });
 
     rerender({ mode: 'edit' });
-    // The tile is mounted again when the grid of the first Edit takes over (decision 197).
+    // The tile stays mounted at the first Edit (decision 197). This only waits for the grid's
+    // code to arrive, so that it doesn't land after the test.
     await screen.findByRole('button', { name: /^Move / });
     const editing = await form();
     expect(seen.get('product')).toMatchObject({ disabled: true, readOnly: false });

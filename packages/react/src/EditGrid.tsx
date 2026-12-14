@@ -1,6 +1,7 @@
 import {
   forwardRef,
   useLayoutEffect,
+  useState,
   type ComponentProps,
   type HTMLAttributes,
   type ReactElement,
@@ -16,53 +17,42 @@ import { Responsive, type Layout, type ResizeHandleAxis } from 'react-grid-layou
 
 type GridProps = ComponentProps<typeof Responsive>;
 
-const STATIC = { enabled: false } as const;
-// No handles at all: react-grid-layout would draw an unstyled one per tile, out of tileloom's
-// styles and in reach of the page's CSS (decision 194).
-const NO_RESIZE = { enabled: false, handles: [] } as const;
-const DRAG = { enabled: true, handle: '.tl-drag-handle' } as const;
-
 function resizeHandle(axis: ResizeHandleAxis, ref: Ref<HTMLElement>) {
   return (
     <span
       ref={ref as Ref<HTMLSpanElement>}
       aria-hidden
-      className={`react-resizable-handle react-resizable-handle-${axis} tl:absolute tl:right-1 tl:bottom-1 tl:size-4 tl:cursor-se-resize tl:rounded-br-[var(--tl-radius,0.75rem)] tl:border-r-2 tl:border-b-2 tl:border-foreground/40`}
+      className={`react-resizable-handle react-resizable-handle-${axis} tl:absolute`}
     />
   );
 }
 
 /**
  * A tile's cell. react-grid-layout replaces the cell's ref with its own, so the cell takes in
- * the element its tile is drawn into here (`adopt`). react-grid-layout also starts a drag from a
+ * the element its tile is drawn into here (`host`). react-grid-layout also starts a drag from a
  * React `mousedown` handler on the cell. The tile is drawn through a portal (decision 197),
  * whose React events go to where the portal is rendered and never reach this cell, so the
  * handler listens to the browser's own event instead, which bubbles up from the tile.
  */
-const Cell = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & { adopt: (cell: HTMLElement) => void }
->(function Cell({ adopt, onMouseDown, ...props }, ref) {
-  useLayoutEffect(() => {
-    const cell = (ref as RefObject<HTMLDivElement>).current!;
-    adopt(cell);
-    cell.addEventListener('mousedown', onMouseDown as unknown as EventListener);
-    // The handler is the same function for the cell's life.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return <div ref={ref} {...props} />;
-});
+const Cell = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement> & { host: HTMLElement }>(
+  function Cell({ host, onMouseDown, ...props }, ref) {
+    useLayoutEffect(() => {
+      const cell = (ref as RefObject<HTMLDivElement>).current!;
+      cell.append(host);
+      cell.addEventListener('mousedown', onMouseDown as unknown as EventListener);
+      // The handler is the same function for the cell's life.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    return <div ref={ref} {...props} />;
+  },
+);
 
 export default function EditGrid({
   editing,
-  width,
-  layouts,
-  breakpoints,
-  cols,
-  rowHeight,
   onEdited,
-  adopt,
+  host,
   children,
+  ...grid
 }: {
   editing: boolean;
   width: number;
@@ -72,27 +62,53 @@ export default function EditGrid({
   rowHeight: number;
   /** Called with the breakpoint's layout when a drag or resize ends. */
   onEdited: (items: Layout) => void;
-  /** Puts a tile's own element, which holds its contents, into its cell. */
-  adopt: (cell: HTMLElement) => void;
+  /** The element a tile's contents are drawn into, by widget id. */
+  host: (id: string) => HTMLElement;
   /** The cells, keyed by widget id. */
   children: ReactElement<HTMLAttributes<HTMLDivElement>>[];
 }) {
+  // Noted as the grid arrives, while the CSS grid's cells still hold the tiles' elements:
+  // where everything in them is scrolled to, and where focus is. The elements leave the page
+  // for a moment when those cells go, which sets every scroll position in them back to 0
+  // without a `scroll` event, so a virtualized list would keep its rows for the old position
+  // and show none. Once the cells have taken the elements in, the positions are put back,
+  // which fires the event. And when the element that had focus went with the CSS grid, as Try
+  // again does, focus goes to the first tile's move handle rather than to `<body>` (decision
+  // 197).
+  const [innerRef] = useState(() => {
+    const focused = document.activeElement!;
+    // Put back as properties, not with `scrollTo`: jsdom has no `scrollTo`, and a host's own
+    // tests that press Edit run there.
+    const scrolls = children.flatMap((cell) =>
+      [...host(cell.key!).querySelectorAll('*')].map(
+        (el) => [el, { scrollTop: el.scrollTop, scrollLeft: el.scrollLeft }] as const,
+      ),
+    );
+    return (grid: HTMLDivElement | null) => {
+      for (const [el, at] of scrolls) Object.assign(el, at);
+      if (!focused.isConnected) grid?.querySelector<HTMLElement>('.tl-drag-handle')?.focus();
+    };
+  });
   return (
     <Responsive
-      width={width}
-      layouts={layouts}
-      breakpoints={breakpoints}
-      cols={cols}
-      rowHeight={rowHeight}
+      {...grid}
+      innerRef={innerRef}
       margin={[12, 12]}
       containerPadding={[0, 0]}
-      dragConfig={editing ? DRAG : STATIC}
-      resizeConfig={editing ? { enabled: true, handleComponent: resizeHandle } : NO_RESIZE}
+      dragConfig={{ enabled: editing, handle: '.tl-drag-handle' }}
+      // Outside edit mode no handles at all: react-grid-layout would draw one per tile even
+      // with resizing off (decision 194). The settings are built per render, like the drag
+      // settings: react-grid-layout takes them apart into plain values.
+      resizeConfig={{
+        enabled: editing,
+        handles: editing ? ['se'] : [],
+        handleComponent: resizeHandle,
+      }}
       onDragStop={onEdited}
       onResizeStop={onEdited}
     >
       {children.map((cell) => (
-        <Cell key={cell.key} {...cell.props} adopt={adopt} />
+        <Cell key={cell.key} {...cell.props} host={host(cell.key!)} />
       ))}
     </Responsive>
   );

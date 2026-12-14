@@ -268,3 +268,10 @@ Round-1 findings 1-5 confirmed fixed (finding 6 partly: line wrap and 355 kB lef
 7. Non-blocking. tanstack-start "about 355 kB" not re-measured by reviewer.
 
 Security: no issues. pnpm verify PASS, pnpm audit clean, vite example smoke PASS.
+
+## Engineer round 3 (2026-12-14)
+
+Round-2 findings 1-5 and 7 fixed; 6 (host map cleanup) left documented in decision 197, no budget room
+(initial load 13,242 / 13,250 B; edit grid chunk 735 / 750 B). Scroll and focus restore live in
+EditGrid's container ref (RGL innerRef). Resize handle look moved from utility classes to one CSS rule.
+pnpm verify passes; examples smoke passes for all four.

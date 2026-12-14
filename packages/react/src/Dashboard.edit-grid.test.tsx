@@ -87,6 +87,41 @@ async function setup(chunk: () => Promise<unknown>, props: Record<string, unknow
   return { ...view, requested, onSave, query };
 }
 
+/**
+ * Makes the elements' scroll positions work as a browser's do: setting one to a new value fires
+ * `scroll`, and they go back to 0, with no event, when the element leaves the page. jsdom keeps
+ * the positions and never fires the event.
+ */
+function scrollLikeABrowser(elements: Element[]) {
+  const positions = new Map<Element, { scrollTop: number; scrollLeft: number }>();
+  for (const element of elements) {
+    const position = { scrollTop: 0, scrollLeft: 0 };
+    positions.set(element, position);
+    for (const key of ['scrollTop', 'scrollLeft'] as const) {
+      Object.defineProperty(element, key, {
+        configurable: true,
+        get: () => position[key],
+        set: (value: number) => {
+          if (value === position[key]) return;
+          position[key] = value;
+          element.dispatchEvent(new Event('scroll'));
+        },
+      });
+    }
+  }
+  const removeChild = Node.prototype.removeChild;
+  vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function <T extends Node>(
+    this: Node,
+    child: T,
+  ) {
+    removeChild.call(this, child);
+    for (const [element, position] of positions) {
+      if (child.contains(element)) Object.assign(position, { scrollTop: 0, scrollLeft: 0 });
+    }
+    return child;
+  });
+}
+
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 const button = (name: string) => screen.getByRole('button', { name });
 
@@ -185,6 +220,35 @@ describe('the first Edit', () => {
     expect(button('Value 7')).toBe(value);
     await settle();
     expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['in edit mode', false],
+    ['when the grid arrives after Cancel', true],
+  ])('keeps where a tile is scrolled to %s', async (_, cancel) => {
+    const { chunk, arrive } = heldBack();
+    const { container } = await setup(chunk);
+    await settle();
+    // Each tile's body scrolls, as a list or table widget's own element does.
+    const scrollers = screen
+      .getAllByRole('article')
+      .map((article) => article.querySelector<HTMLElement>('.tl\\:overflow-auto')!);
+    scrollLikeABrowser(scrollers);
+    scrollers[0]!.scrollTop = 3000;
+    scrollers[1]!.scrollLeft = 40;
+    const scrolled = vi.fn();
+    scrollers[0]!.addEventListener('scroll', scrolled);
+    fireEvent.click(button('Edit'));
+    if (cancel) fireEvent.click(button('Cancel'));
+
+    arrive();
+    await vi.waitFor(() => expect(container.querySelector('.react-grid-layout')).not.toBeNull());
+    expect(scrollers.map((scroller) => [scroller.scrollTop, scroller.scrollLeft])).toEqual([
+      [3000, 0],
+      [0, 40],
+    ]);
+    // A virtualized list draws its rows from the `scroll` event.
+    expect(scrolled).toHaveBeenCalled();
   });
 
   it('drags a tile by its handle, whose events come from a portal', async () => {
@@ -292,6 +356,8 @@ describe('a grid download that fails', () => {
     expect(retry).toHaveFocus();
     expect(container.querySelector('.tl-grid')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The message it was described by is gone, and so is the reference to it.
+    expect(retry).not.toHaveAttribute('aria-describedby');
     fireEvent.click(retry);
     await settle();
     expect(requested).toHaveBeenCalledTimes(2);
@@ -303,7 +369,46 @@ describe('a grid download that fails', () => {
     );
     expect(button('Try again')).toBe(retry);
     expect(retry).not.toHaveAttribute('aria-disabled');
+    expect(retry).toHaveAccessibleDescription(
+      "Couldn't load moving and resizing. Check your connection and try again.",
+    );
     expect(retry).toHaveFocus();
+  });
+
+  it('moves focus from Try again to the first move handle when the grid arrives', async () => {
+    const { chunk, arrive } = heldBack();
+    let attempt = 0;
+    await setup(() => (++attempt === 1 ? Promise.reject(new Error('offline')) : chunk()));
+    await settle();
+    fireEvent.click(button('Edit'));
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    await vi.waitFor(() => expect(attempt).toBe(2));
+
+    arrive();
+    // Try again goes with the message. Focus would be left on <body>.
+    const handle = await screen.findByRole('button', { name: 'Move Alpha' });
+    expect(retry).not.toBeInTheDocument();
+    expect(handle).toHaveClass('tl-drag-handle');
+    expect(handle).toHaveFocus();
+  });
+
+  it('leaves focus alone when Try again did not have it as the grid arrives', async () => {
+    const { chunk, arrive } = heldBack();
+    let attempt = 0;
+    await setup(() => (++attempt === 1 ? Promise.reject(new Error('offline')) : chunk()));
+    await settle();
+    fireEvent.click(button('Edit'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(attempt).toBe(2));
+    const save = button('Save');
+    save.focus();
+
+    arrive();
+    await screen.findByRole('button', { name: 'Move Alpha' });
+    await settle();
+    expect(save).toHaveFocus();
   });
 
   it('forgets a failure that lands after Cancel, and asks again at the next Edit', async () => {
