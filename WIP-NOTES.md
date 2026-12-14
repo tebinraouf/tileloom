@@ -1,6 +1,6 @@
 # WIP: Replace tailwind-merge (31 kB) in tileloom's `cn`
 
-Status: engineer pass 2 done; initial load 13,093 B (fits 13.25 kB) by moving the lazy FormTile into dashboard-context.ts. pnpm verify passes. Next: review round 1. Review rounds so far: 0.
+Status: done, merged to main as 6c196ca; delete this branch.
 
 Design baselines (screenshots, computed-styles.json) were in the session scratchpad and may be gone; a later run can rebuild Storybook from origin/main to compare.
 
