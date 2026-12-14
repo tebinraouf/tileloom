@@ -4,6 +4,8 @@ The first attempt (branch wip/smaller-first-load, which can't be deleted from he
 
 ## Status
 
+- DONE: merged to main as 808c60b; delete this branch.
+
 - 2026-12-14 12:xx UTC: design spec written (below).
 - Engineer round 1 done: pnpm verify passes; line own code 4,000 of 4,000 B (no headroom). Deviations: current option applied in the option effect (deps include engine) to save 3 B; example READMEs describe the files that really warn (only ECharts in tanstack-start and react-router); kept charts-chunk.test.tsx from attempt 1.
 
