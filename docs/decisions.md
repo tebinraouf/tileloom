@@ -2000,7 +2000,7 @@ Decided on 2026-12-14, from the roadmap item about the Vite starter's `h2 {}` (d
        arrow, page count, detail values and form footer, its navigation and menu items, the
        form tile's messages, and the dashboard's tile frames (`tl:min-w-0`) and the grid it
        draws before its width is measured (`tl:grid`), as a server sends it. The smoke tests list every element under `.tl-root` without
-       one and fail on any but these: `option`, react-grid-layout's nodes, SVG and ECharts
+       one and fail on any but these: `option`, react-grid-layout's grid, SVG and ECharts
        drawings, hidden content (`[hidden]`, `tl:sr-only`) and the span in a status line.
        `Dashboard.server.test.tsx` checks the grid and tile frames in the server's HTML.
      - A host restyles tileloom's elements with `!important`, a selector above 0,2,0 such as
@@ -2025,4 +2025,15 @@ Decided on 2026-12-14, from the roadmap item about the Vite starter's `h2 {}` (d
      - Left out: the invalid-dashboard notice's `div` and `code`, which keep the host's
        styles; giving the table sort button an explicit padding; `tl:outline-hidden` for focus
        in forced-colors mode; and react-grid-layout CSS a host imports itself, which still
-       reaches the grid and its resize handles (the tile frames now have a `tl:` class).
+       reaches the grid and the drop placeholder (the tile frames and resize handles have a
+       `tl:` class).
+     - Found in review, 2026-12-14. The app's navigation links lost the page's `a {}` rule
+       with everything else and showed the browser's link style instead: blue and underlined,
+       and hard to read on a dark page. They now have `tl:text-inherit tl:no-underline`, so
+       they take the text color around them; hover, the current page's weight and the focus
+       ring are as before. The CRM smoke compared two wrong looks, so it now also checks the
+       nav links' color, underline and weight with the starter's CSS on. Outside edit mode,
+       react-grid-layout still drew one resize handle per tile with no `tl:` class (it hides
+       it only with its own CSS), so the dashboard now asks it for no handles there.
+       `@tileloom/app/react` went from 8,449 B to 8,460 B of 8.5 kB, styles.css from 4,120 B
+       to 4,127 B of 12 kB and the initial load from 13,127 B to 13,137 B of 13.25 kB.

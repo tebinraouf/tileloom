@@ -69,6 +69,9 @@ const DashboardSettingsDialog = lazy(() =>
 );
 
 const STATIC = { enabled: false } as const;
+// No handles at all: react-grid-layout would draw an unstyled one per tile, out of tileloom's
+// styles and in reach of the page's CSS (decision 194).
+const NO_RESIZE = { enabled: false, handles: [] } as const;
 const DRAG = { enabled: true, handle: '.tl-drag-handle' } as const;
 
 export type { DashboardMode };
@@ -599,7 +602,7 @@ export function Dashboard({
         margin={[12, 12]}
         containerPadding={[0, 0]}
         dragConfig={editing ? DRAG : STATIC}
-        resizeConfig={editing ? { enabled: true, handleComponent: resizeHandle } : STATIC}
+        resizeConfig={editing ? { enabled: true, handleComponent: resizeHandle } : NO_RESIZE}
         onDragStop={onLayoutEdited}
         onResizeStop={onLayoutEdited}
       >

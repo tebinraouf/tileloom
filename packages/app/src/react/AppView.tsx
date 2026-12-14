@@ -22,7 +22,7 @@ export function AppNav({ className }: { className?: string }) {
               <Link
                 to={item.path}
                 current={!!active}
-                className={`tl:block tl:rounded-md tl:px-3 tl:py-1.5 tl:text-sm tl:hover:bg-accent ${active ? 'tl:bg-accent tl:font-medium' : ''}`}
+                className={`tl:block tl:rounded-md tl:px-3 tl:py-1.5 tl:text-sm tl:text-inherit tl:no-underline tl:hover:bg-accent ${active ? 'tl:bg-accent tl:font-medium' : ''}`}
               >
                 {item.title}
               </Link>

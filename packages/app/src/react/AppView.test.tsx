@@ -267,6 +267,10 @@ describe('AppView', () => {
     await user.click(screen.getByRole('link', { name: 'Users' }));
     expect(latest.router!.search).toEqual({ owner: 'u2' });
     expect(screen.getByRole('link', { name: 'Users' })).toHaveAttribute('aria-current', 'page');
+    // The page's `a {}` rule no longer reaches nav links (decision 194), so they set their own.
+    for (const name of ['Users', 'Deals']) {
+      expect(screen.getByRole('link', { name })).toHaveClass('tl:text-inherit', 'tl:no-underline');
+    }
   });
 
   it('shows a record with its related records, and edits it', async () => {

@@ -249,12 +249,12 @@ skips this list:
       with a `tl:` class back to tileloom's layers; custom widgets, input components and text
       links keep the page's styles, and the smoke tests add the starter's rules and compare
       (decision 194)
-- [ ] Host element CSS loose ends found in review (decision 194): `@tileloom/app`'s nav links
-      now show the browser's default link style (blue, underlined) because the page's `a {}` rule
-      no longer reaches them; give them `tl:text-inherit tl:no-underline` and make the CRM smoke
-      assert it. Decision 194 says host react-grid-layout CSS reaches the resize handles, but they
-      carry a `tl:` class; say "the grid and the drop placeholder" and drop the handle from the
-      `unmarked()` allowlist in `scripts/examples/host-css.mjs`
+- [x] Host element CSS loose ends found in review (decision 194): `@tileloom/app`'s nav links
+      showed the browser's default link style (blue, underlined) because the page's `a {}` rule
+      no longer reached them. They now have `tl:text-inherit tl:no-underline`, and the CRM smoke
+      checks their color, underline and weight. Decision 194 now says host react-grid-layout CSS
+      reaches the grid and the drop placeholder; outside edit mode the dashboard draws no resize
+      handles, so `unmarked()` in `scripts/examples/host-css.mjs` no longer allows them
 - [ ] In a right-to-left page (`dir="rtl"`) the KPI tile's change line reads "7.4%+ ↑" because
       the sign and arrow are reordered by the bidi algorithm, and the line chart's first y-axis
       label overlaps the first data point. The text starts at the right edge, but a reader of an
