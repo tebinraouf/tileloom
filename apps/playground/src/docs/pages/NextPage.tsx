@@ -155,8 +155,8 @@ export default function NextPage() {
         Everything in <C>@tileloom/react</C> runs in the browser.
       </P>
       <P>
-        Open <C>app/layout.tsx</C> and add this line with the other imports, above{' '}
-        <C>import './globals.css'</C>. It is the only setup tileloom needs.
+        Open <C>app/layout.tsx</C> and add this line with the other imports, above the line that
+        imports <C>./globals.css</C>. It is the only setup tileloom needs.
       </P>
       <Code code={STYLESHEET} label="app/layout.tsx" />
       <P>
@@ -192,8 +192,10 @@ export default function NextPage() {
       <P>
         Run <C>npm run dev</C> and open the address it prints. You should see a Sales dashboard with
         two tiles: Revenue, $18,240.00, up 7.4% on $16,990.00, and a line chart of items sold per
-        day from 24 to 30 November. The Network tab shows a request to <C>/api/sales</C> for each
-        tile.
+        day from 24 to 30 November. In the Network tab, <C>npm run dev</C> shows four requests to{' '}
+        <C>/api/sales</C>, two of them cancelled: React’s <C>StrictMode</C> mounts everything twice
+        in development to find bugs, and tileloom aborts the first round. A production build asks
+        once per tile.
       </P>
 
       <H3 id="save">3. Let people edit, and save on the server</H3>
@@ -402,6 +404,11 @@ export default function NextPage() {
         browser; the terminal running the app has it. To show the user a reason, return a status
         from the action and throw your own error in <C>onSave</C>, as the{' '}
         <A href="#file-client">example’s client component</A> does.
+      </P>
+      <H3 id="echarts-warning">The console prints an [ECharts] warning in development</H3>
+      <P>
+        The message is about <C>grid.containLabel</C>. It comes from tileloom’s chart widgets, not
+        from your code, and the charts are drawn as they should be.
       </P>
       <H3 id="node-version">The example doesn’t start on an older Node.js</H3>
       <P>

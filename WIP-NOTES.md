@@ -18,6 +18,16 @@ Done:
   long H3 path wraps (page was 376px wide at 360). Built with PLAYGROUND_BASE=/tileloom/, deep
   link 200 with own title, no console errors at 1280 light and 360 dark.
 
-Todo: reviewer round 1, pnpm verify, squash to main.
+pnpm verify passed; Storybook builds.
+
+Round 1 (completed the page end to end from npm 0.10.0: example steps incl. viewer, all three
+steps, build + start keeps the save, three troubleshooting errors reproduced, links 200, XSS
+escaped, no secrets, 360px fine, contrast AA). Fixed: dev shows 4 /api/sales requests, 2
+aborted (StrictMode) - reworded; "above import './globals.css'" didn't match the starter's
+double quotes - now "the line that imports ./globals.css"; added the [ECharts] dev warning to
+troubleshooting. Left: the demo's user select is cut at 360px (shared ExampleDashboard, same on
+Vite and Frameworks); Storybook 404 only because the local copy has no storybook.
+
+Todo: reviewer round 2, squash to main.
 
 Review rounds: 0 so far.
