@@ -234,6 +234,11 @@ Do one of these in a run when it matters more than the next page.
 - [ ] An unknown path outside `/docs/` (`/tileloom/nope`, `/tileloom/docs/vite/nope`) shows the
       router's bare "Not Found" with no header or way back (found by the 2026-12-14 review).
       Give the root route a `notFoundComponent` that links to the landing page and the docs.
+- [ ] The playground's tab title and description are the landing page's, and it has no `h1`
+      or link back to the docs. Give it its own head (in the built file too) and a docs link.
+- [ ] `/docs#heading` drops the hash when it sends you to the first page, and the sidebar and
+      previous/next links have no trailing slash, so a new tab costs a 301 on GitHub Pages.
+      Decide one URL shape with the canonical item above. (2026-12-14 review.)
 - [ ] A social preview image and Open Graph tags for the site (decision 97).
 - [ ] Link GitHub Discussions from the docs sidebar as the place to ask questions (decision 98).
 - [ ] Syntax colors in code blocks, without `dangerouslySetInnerHTML` (the lint rule forbids it)

@@ -27,3 +27,6 @@ folder's URL before the router starts. ROADMAP: int fields use inputmode=decimal
 table scroll box not keyboard-reachable. Left: playground has the site's title (no own page
 title), 404 dead end outside /docs and canonical/sitemap (site-plan items), focus after in-page
 links at 360px.
+
+Round 3 (completed every check). Logged: playground head and /docs#hash + slash shape
+(site-plan), month label on date axis (ROADMAP). Todo: squash to main.
