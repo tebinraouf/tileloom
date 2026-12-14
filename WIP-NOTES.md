@@ -6,6 +6,8 @@ chart's first y-axis label overlaps the first data point..."
 
 ## Status
 
+DONE: merged to main as e463a7f. Delete this branch.
+
 - [x] Design spec (below), run of 2026-12-14 06:05 UTC
 - [x] Engineer (built to spec; pnpm verify passes; deviations: RTL legend at right: 0 keeps ECharts 5px padding, bdi has tl:inline for decision 194, only string bar categories isolated)
 - [x] Review round 1: CHANGES REQUIRED (2 blocking)
