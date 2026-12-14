@@ -3,7 +3,7 @@
 ## Status
 
 - 2026-12-14 09:xx UTC: design spec written (below). Engineer round 1 done (pnpm verify passes; examples smoke passes with CHROMIUM=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell). Deviations: no pending spinner (line own code 3,989/4,000 B); grid-cells.ts keeps plain react-grid-layout import; grid request in its own effect; smoke Edit step has no Cancel. Found: first-Edit remount also loses unsent form-tile input and refetches stale tiles (decision 197).
-- Review rounds used: 0 of 3.
+- Review rounds used: 1 of 3 (round 1 CHANGES REQUIRED).
 
 ## Coordinator decisions on the spec
 
@@ -204,3 +204,33 @@ charts' `chartFailed`."
 - Splitting ECharts in two files; raising Vite's chunkSizeWarningLimit.
 - Noticed: if the wizard chunk fails to download, Add widget throws through `lazy` with no error
   boundary. Own roadmap item.
+
+## Review round 1 (2026-12-14): CHANGES REQUIRED
+
+1. BLOCKING. First Edit remounts every tile (CSS grid -> RGL hand-over at `Dashboard.tsx:189, 583, 591-609`):
+   unsent form-tile input lost, an in-flight form run aborted (so `invalidateDataSources` never runs), all
+   data refetched (default staleTime 0). Seen in the built vite example. The FormTile tests were changed
+   to hide it (`editOnce(rerender)`, `staleTime: Infinity` in `FormTile.test.tsx:116-124, 646, 676-682,
+   705, 733`). Cancel during the download still hands over later, remounting in view mode. Decision 197's
+   claim that decision 150 rejected two grids in one tree is wrong (150 was about SSR before measurement).
+   Fix: restore FormTile tests to origin/main form; keep tile subtrees stable across the hand-over.
+   Coordinator choice: option (a), render each tile body after mount through a portal into a stable
+   per-tile host element that the CSS grid cell and later the RGL cell adopt by ref (server render and
+   hydration stay inline as now). Fall back to (b) (dashboard-level form state + run controller keyed by
+   widget id, no refetch for hand-over mounts) only if (a) cannot fit the budgets; never raise a budget.
+   Add a test: type into a form tile, first Edit, value kept, run not aborted, no extra data requests.
+2. Non-blocking. Refresh button shows in edit mode while the grid is pending/failed
+   (`Dashboard.tsx:583` passes `editing && !!Grid`; `WidgetTile.tsx:172`). Pass edit mode and grid
+   readiness separately; hide Refresh while editing; edit controls only when ready. Test.
+3. Non-blocking. Failure landing after Cancel stays cached (`Dashboard.tsx:494, 503`), next Edit shows the
+   alert without re-requesting, contrary to `docs/decisions.md:2239`. Reset false->undefined when editing
+   starts, or ignore rejections when not editing. Test.
+4. Non-blocking a11y. Try again while still offline drops focus to body (`Dashboard.tsx:654-663`). Keep the
+   button rendered (aria-disabled) while the retry is pending.
+5. Non-blocking docs. Try again re-fetching a failed import() is only checked in Chromium
+   (`docs/decisions.md:2238`): say so or check Firefox/WebKit.
+6. Non-blocking. `Dashboard.hydrate.test.tsx` moved focus test dropped `live(container).textContent === ''`
+   assertion; restore. Rewrap >100-char lines in decisions 14 and 100. Verify the "about 355 kB" in
+   examples/tanstack-start/README.md.
+
+Security: no issues. pnpm verify PASS, pnpm audit clean.
