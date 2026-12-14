@@ -4,7 +4,7 @@ Roadmap item (ROADMAP.md, "## Next"): "A host's own element rules outside a casc
 tileloom's layered utilities ... Decide how tileloom keeps its own layout without raising
 specificity everywhere."
 
-Status: review round 2 PASSED (2026-12-14), 3 non-blocking nits (nav link style, decision 194 resize-handle wording, changeset sentence); first two recorded as a ROADMAP follow-up. Next: squash to main.
+Status: DONE, merged to main as 615728b (2026-12-14). Do not continue this item; delete this branch.
 
 Engineer round 1 deviations: selector is `.tl-root [class*='tl:']:where(:not(.tl-root, .tl-link))`
 (plain text links get an internal `tl-link` class in app ui.tsx; button-styled links get tileloom's
