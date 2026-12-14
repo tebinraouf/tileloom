@@ -285,10 +285,11 @@ function FilterCard({
   children: ReactNode;
 }) {
   const { type, readers, fixed } = row;
-  // The host's text and number inputs, once editing has loaded them (decision 191). A card keeps
-  // the kind it first showed, so the wizard's code arriving late doesn't swap an input in use.
-  const { Field: field = FieldInput } = useDashboardContext();
-  const [Input] = useState(() => field);
+  // The host's inputs, once editing has loaded them (decisions 191 and 200). A card keeps the
+  // field it first had, so the wizard's code arriving late doesn't swap an input in use.
+  const { Field: field } = useDashboardContext();
+  const [Host] = useState(() => field);
+  const Input = Host ?? FieldInput;
   const inUse = readers ? text.inUse(readers) : undefined;
   const typeLabel = text[TYPES[type]];
   /** A text or number input for one of the row's strings, or a read-only one showing `shown`. */
@@ -314,30 +315,74 @@ function FilterCard({
       readOnly={Boolean(shown)}
     />
   );
-  const select = (
+  /**
+   * A dropdown (with `choices`, pairs of value and text) or a date input. The host's `select` or
+   * `date` component draws it when there is one, and this dialog's own control stands in.
+   */
+  const own = (
+    key: 'type' | 'value' | 'from' | 'to',
     label: string,
-    value: string,
-    choices: (readonly [string, string])[],
     pick: (value: string) => void,
+    choices?: (readonly [string, string])[],
     help?: string,
-  ) => (
-    <Field label={label} help={help}>
-      {(props) => (
-        <select
-          {...props}
-          value={choices.some((choice) => choice[0] === value) ? value : ''}
-          onChange={(event) => pick(event.target.value)}
-          className={inputClass}
-        >
-          {choices.map((choice, index) => (
-            <option key={index} value={choice[0]}>
-              {choice[1]}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
+    error?: string,
+  ) => {
+    const value = row[key];
+    const built = (
+      <Field key={key} label={label} help={help} error={error}>
+        {(props) =>
+          choices ? (
+            <select
+              {...props}
+              value={choices.some((choice) => choice[0] === value) ? value : ''}
+              onChange={(event) => pick(event.target.value)}
+              className={inputClass}
+            >
+              {(key === 'type' ? choices : [['', text.noDefault] as const, ...choices]).map(
+                (choice, index) => (
+                  <option key={index} value={choice[0]}>
+                    {choice[1]}
+                  </option>
+                ),
+              )}
+            </select>
+          ) : (
+            <input
+              {...props}
+              type="date"
+              value={value}
+              onChange={(event) => pick(event.target.value)}
+              className={inputClass}
+            />
+          )
+        }
+      </Field>
+    );
+    return Host ? (
+      <Host
+        key={key}
+        field={
+          choices
+            ? {
+                key,
+                label,
+                description: help,
+                kind: 'select',
+                choices: choices.map((choice) => choice[1]),
+                required: key === 'type',
+              }
+            : { key, label, description: help, kind: 'text', format: 'date', required: false }
+        }
+        values={choices?.map((choice) => choice[0])}
+        value={value}
+        error={error}
+        onChange={pick}
+        fallback={built}
+      />
+    ) : (
+      built
+    );
+  };
 
   return (
     <fieldset
@@ -349,12 +394,12 @@ function FilterCard({
         {input('label', text.label, text.labelHelp)}
         {inUse
           ? input('type', text.type, inUse, typeLabel)
-          : select(
+          : own(
+              'type',
               text.type,
-              type,
-              Object.entries(TYPES).map(([value, key]) => [value, text[key]]),
               (value) =>
                 onChange({ type: value as FilterRow['type'], value: '', from: '', to: '' }),
+              Object.entries(TYPES).map(([value, key]) => [value, text[key]]),
             )}
         {type === 'select' && (
           <Field
@@ -377,37 +422,24 @@ function FilterCard({
         )}
         {input('name', text.name, inUse, inUse && row.name)}
         {type === 'select'
-          ? select(
+          ? own(
+              'value',
               text.default,
-              row.value,
-              [
-                ['', text.noDefault],
-                ...choicesOf(row).map(
-                  (choice) => [choice.value, choice.label ?? choice.value] as const,
-                ),
-              ],
               (value) => onChange({ value }),
+              choicesOf(row).map((choice) => [choice.value, choice.label ?? choice.value]),
               text.defaultHelp,
             )
           : type === 'dateRange'
-            ? (['from', 'to'] as const).map((end) => (
-                <Field
-                  key={end}
-                  label={text[end === 'to' ? 'filterDateTo' : 'filterDateFrom'](text.default)}
-                  help={end === 'to' ? text.defaultHelp : undefined}
-                  error={errors.value}
-                >
-                  {(props) => (
-                    <input
-                      {...props}
-                      type="date"
-                      value={row[end]}
-                      onChange={(event) => onChange({ [end]: event.target.value })}
-                      className={inputClass}
-                    />
-                  )}
-                </Field>
-              ))
+            ? (['from', 'to'] as const).map((end) =>
+                own(
+                  end,
+                  text[end === 'to' ? 'filterDateTo' : 'filterDateFrom'](text.default),
+                  (value) => onChange({ [end]: value }),
+                  undefined,
+                  end === 'to' ? text.defaultHelp : undefined,
+                  errors.value,
+                ),
+              )
             : input('value', text.default, type === 'number' ? text.defaultHelp : '')}
       </div>
       <div className="tl:mt-3 tl:flex tl:justify-end">{children}</div>
