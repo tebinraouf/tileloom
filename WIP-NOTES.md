@@ -1,6 +1,6 @@
 # WIP: Host element CSS loose ends (decision 194)
 
-Status: review round 1 PASS (non-blocking nits only). Next: squash to main.
+Status: done, merged to main as 5373231. Delete this branch.
 
 ## Design spec
 
