@@ -8,7 +8,8 @@ the pipeline raise a budget when justified.
 
 - [x] Design spec (below)
 - [x] Engineer
-- [ ] Review round 1
+- [x] Review round 1: CHANGES REQUIRED
+- [ ] Review round 2
 
 ## Design spec (summary of the designer's spec; full spec in the designer's report)
 
@@ -89,4 +90,21 @@ date error, range picker component, opt-out prop, choiceLabels.
 
 ## Review findings
 
-(none yet)
+Round 1 (CHANGES REQUIRED):
+
+1. BLOCKING: picking the current Type again wipes the filter's default.
+   packages/react/src/wizard/EditFiltersDialog.tsx:396-399. Host selects (and the repo's own test
+   `Radios` and the story's `HostSelect`) call onChange even for the option already shown; the Type
+   handler always resets value/from/to. Fix: ignore a pick of the current type, e.g.
+   `(value) => value !== type && onChange({...})`. Add a test in dialogs.inputs.test.tsx that clicks
+   the checked type and expects the default kept and Save not to call onChange.
+2. Non-blocking: the final commit message must record the budget raise 4.5 kB -> 4.75 kB, before/after
+   sizes, and the reason (decision 198). (Coordinator does this at squash time.)
+3. Non-blocking: add a new unchecked ROADMAP item for the Choices host input (multi-line format or
+   row editor; owner decision).
+4. Non-blocking: docs/decisions.md ~line 2518 runs ~125 chars; rewrap to ~100.
+5. Non-blocking: late arrival — a card mounted before the wizard chunk keeps built-in controls for
+   its whole life (incl. a Default appearing after a type change); only new cards get host controls.
+   This matches decision 191's per-card pin and decision 200 says so. Accepted as intended.
+6. Non-blocking, pre-existing: focus after failed Save looks only for [aria-invalid]
+   (EditFiltersDialog.tsx:134); FormTile also looks for [data-tl-invalid]. Optional hardening.
