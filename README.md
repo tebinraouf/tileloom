@@ -309,6 +309,16 @@ export function Report() {
 - Filter values are never written into the dashboard JSON. Save passes on the declarations as
   they were.
 
+### Your page's CSS and the dashboard
+
+The dashboard takes your page's text color, font, alignment and light or dark mode from the
+element you put it in, and your `--tl-*` variables. Your rules for element types, like
+`h2 {}`, `button {}` or `button:hover {}`, apply to your elements only: tileloom's own headings,
+buttons, inputs and tables keep their sizes, spacing and look. Your widgets and input
+components keep your styles, and text links keep your link color. To change tileloom's own
+elements on purpose, use `!important` or a selector that starts with `:root .tl-root`, for
+example `:root .tl-root h2 { font-size: 1.25rem }`.
+
 ### Server components
 
 The `@tileloom/react` and `@tileloom/widgets` builds start with `'use client'`. A React Server

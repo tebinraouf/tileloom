@@ -90,7 +90,7 @@ function RecordTable({
         <table className="tl:w-full tl:text-sm">
           <caption className="tl:sr-only">{label}</caption>
           <thead className="tl:bg-muted/50">
-            <tr>
+            <tr className="tl:border-0">
               {fields.map((field) => {
                 const direction =
                   sort[0] === field.name
@@ -111,7 +111,7 @@ function RecordTable({
                       onClick={() => toggle(field.name)}
                     >
                       {field.label}
-                      <span aria-hidden="true">
+                      <span aria-hidden="true" className="tl:shrink-0">
                         {direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : ''}
                       </span>
                     </button>
@@ -120,7 +120,7 @@ function RecordTable({
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="tl:border-0">
             {data?.rows.map((row) => (
               <tr key={row.id} className="tl:border-t tl:border-border">
                 {fields.map((field, index) => (
@@ -143,7 +143,7 @@ function RecordTable({
       </div>
       {total > pageSize && (
         <nav aria-label={`${label} pages`} className="tl:flex tl:items-center tl:gap-2 tl:text-sm">
-          <span aria-live="polite">
+          <span aria-live="polite" className="tl:whitespace-nowrap">
             {number.format(first)}–{number.format(last)} of {number.format(total)}
           </span>
           <button
@@ -277,7 +277,7 @@ export function DetailPage({ view, params }: PageProps & { view: DetailView<neve
         {fieldsOf(app, view.detail, view.fields).map((field) => (
           <div key={field.name} className="tl:contents">
             <dt className="tl:text-muted-foreground">{field.label}</dt>
-            <dd>
+            <dd className="tl:m-0">
               <Value field={field} value={record[field.name]} />
             </dd>
           </div>
@@ -509,7 +509,7 @@ function RecordForm({
           {errorText(change.error)}
         </p>
       )}
-      <div>
+      <div className="tl:block">
         <button type="submit" className={primaryButtonClass} disabled={change.isPending}>
           {change.isPending ? 'Saving…' : 'Save'}
         </button>

@@ -164,7 +164,7 @@ for (const [name, html] of Object.entries({ servedView, servedEdit })) {
   if (articles !== 2) problems.push(`${name}: ${articles} tile frames in the HTML, expected 2`);
   if (!html.includes('Loading')) problems.push(`${name}: no "Loading" in the HTML`);
   if (html.includes('<!--$')) problems.push(`${name}: a Suspense boundary in the HTML`);
-  if (/<div class="tl-grid"[^]*<button/.test(html)) problems.push(`${name}: a button in a tile`);
+  if (/<div class="tl-grid[ "][^]*<button/.test(html)) problems.push(`${name}: a button in a tile`);
 }
 if (calls.revenue || calls.run) problems.push('a data source or action ran on the server');
 
@@ -184,7 +184,7 @@ if ((servedData.match(/Loading/g)?.length ?? 0) !== 1) {
 }
 if (/<!--\$[?!]/.test(servedData)) problems.push('servedData: an unfinished Suspense boundary');
 // The widget's own button is there. tileloom's Refresh comes when the grid takes over.
-const inTiles = servedData.match(/<div class="tl-grid"[^]*/)?.[0] ?? '';
+const inTiles = servedData.match(/<div class="tl-grid[ "][^]*/)?.[0] ?? '';
 if ((inTiles.match(/<button/g)?.length ?? 0) !== 1 || !inTiles.includes('Details</button>')) {
   problems.push("servedData: expected the widget's own button in a tile, and no other");
 }

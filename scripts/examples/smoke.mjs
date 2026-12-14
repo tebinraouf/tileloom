@@ -7,6 +7,7 @@ import { request } from 'node:http';
 import path from 'node:path';
 import fc from 'fast-check';
 import { chromium } from 'playwright';
+import { computed, middle, unmarked, VITE_STARTER_CSS } from './host-css.mjs';
 
 const MONEY = /\$[\d,]+\.\d\d/;
 const DAMAGED = '{not json';
@@ -460,6 +461,109 @@ async function dashboardOverHttp({ url, step, dashboardFile }) {
   await writeFile(dashboardFile, before);
 }
 
+/**
+ * Presses Tab until `button` has focus. A click on the page heading first puts the starting
+ * point for Tab at the top of the page.
+ */
+async function tabTo(page, button) {
+  await page.getByRole('heading', { level: 1 }).click();
+  for (let presses = 0; ; presses++) {
+    if (await button.evaluate((node) => node === node.ownerDocument.activeElement)) return;
+    assert.ok(presses < 30, 'Tab was pressed 30 times without reaching the button');
+    await page.keyboard.press('Tab');
+  }
+}
+
+const BOX = ['padding', 'height', 'border-radius', 'background-color'];
+
+/**
+ * How the dashboard's own headings and buttons look, in view mode, while hovered or focused,
+ * in edit mode and in the wizard. With `audit`, also every element the page's CSS would still
+ * reach in each of those, and in the Edit filters and settings dialogs. Ends in view mode.
+ */
+async function dashboardLook(page, audit) {
+  const look = { unmarked: new Set() };
+  const collect = async () => {
+    if (audit) for (const found of await unmarked(page)) look.unmarked.add(found);
+  };
+  const title = page.getByRole('heading', { level: 2, name: 'Store overview' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  look.title = await computed(title, ['font-size', 'margin', 'height']);
+  look.edit = await computed(edit, BOX);
+  look.offset = (await middle(title)) - (await middle(edit));
+  await edit.hover();
+  look.hover = await computed(edit, ['border-color', 'background-color']);
+  await page.mouse.move(0, 0);
+  await tabTo(page, edit);
+  look.focus = await computed(edit, ['outline-style', 'box-shadow']);
+  await collect();
+
+  await edit.click();
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  look.save = await computed(save, BOX);
+  await collect();
+  await page.getByRole('button', { name: 'Add widget', exact: true }).click();
+  const wizard = page.getByRole('dialog', { name: 'Add a widget' });
+  look.wizard = await computed(wizard.getByRole('heading', { level: 2 }), ['font-size']);
+  look.next = await computed(wizard.getByRole('button', { name: 'Next', exact: true }), BOX);
+  await collect();
+  await wizard.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await wizard.waitFor({ state: 'hidden' });
+  for (const name of ['Edit filters', 'Dashboard settings']) {
+    await page.getByRole('button', { name, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name });
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+    await collect();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await edit.waitFor();
+  return look;
+}
+
+/**
+ * Adds the Vite starter's element rules (`h2 {}`, `button {}`, `button:hover {}`) to the page.
+ * tileloom's own elements look as they did without them; a button the host puts in a tile
+ * keeps the host's rule. The rules and the button are taken out again at the end.
+ */
+async function hostElementCss(page) {
+  const before = await dashboardLook(page, false);
+  assert.ok(
+    Math.abs(before.offset) <= 1,
+    `the title's centre is ${before.offset}px off the Edit button's`,
+  );
+  const style = await page.addStyleTag({ path: VITE_STARTER_CSS });
+  const after = await dashboardLook(page, true);
+  const { unmarked: found, ...looks } = after;
+  for (const [what, value] of Object.entries(looks)) {
+    if (what === 'offset') continue;
+    assert.deepEqual(value, before[what], `the page's CSS changed the dashboard's ${what}`);
+  }
+  assert.ok(Math.abs(after.offset) <= 1, `the title's centre is ${after.offset}px off Edit's`);
+  assert.equal(after.focus['outline-style'], 'none', 'a focused button shows two rings');
+  assert.notEqual(after.focus['box-shadow'], 'none', 'a focused button shows no ring');
+  assert.deepEqual([...found], [], "elements tileloom draws that the page's CSS still reaches");
+
+  // Host content in a tile keeps the host's styles.
+  const host = await tile(page, 'Revenue')
+    .locator('[aria-busy]')
+    .evaluateHandle((body) => {
+      const button = body.ownerDocument.createElement('button');
+      // `rtl:text-right` contains "tl:" but is the host's own class, not tileloom's.
+      button.className = 'host-btn rtl:text-right';
+      button.dataset.host = '';
+      button.textContent = 'Host';
+      return body.appendChild(button);
+    });
+  const padding = await host.evaluate(
+    (node) => node.ownerDocument.defaultView.getComputedStyle(node).padding,
+  );
+  assert.equal(padding, '2px 30px', "the page's CSS no longer reaches a button the host added");
+  await host.evaluate((node) => node.remove());
+  await style.evaluate((node) => node.remove());
+}
+
 async function manager({
   page,
   url,
@@ -524,15 +628,12 @@ async function manager({
   await until(async () => (await revenue()) !== all, 'revenue to include the sale');
   const withSale = await revenue();
 
+  step("the page's element CSS doesn't reach the dashboard");
+  await hostElementCss(page);
+
   step('Edit is reachable with the keyboard');
-  // A click on the page heading puts the starting point for Tab at the top of the page.
-  await page.getByRole('heading', { level: 1 }).click();
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
-  for (let presses = 0; ; presses++) {
-    if (await edit.evaluate((button) => button === button.ownerDocument.activeElement)) break;
-    assert.ok(presses < 30, 'Tab was pressed 30 times without reaching Edit');
-    await page.keyboard.press('Tab');
-  }
+  await tabTo(page, edit);
   await page.keyboard.press('Enter');
   const save = page.getByRole('button', { name: 'Save', exact: true });
   await save.waitFor();
@@ -762,7 +863,12 @@ const PASSES = [
 export async function smoke({ start, log, dashboardFile, screenshot, prefetches = false }) {
   let browser;
   try {
-    browser = await chromium.launch();
+    // CHROMIUM names a browser to use instead of Playwright's own, as in apps/crm/smoke.mjs.
+    // Point it at a headless shell (chromium_headless_shell): full Chrome asks for /favicon.ico,
+    // which the react-router example answers with an error that fails the run.
+    browser = await chromium.launch(
+      process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+    );
   } catch (error) {
     if (!String(error.message).includes("Executable doesn't exist")) throw error;
     throw new Error('No Chromium for Playwright. Run: pnpm exec playwright install chromium', {

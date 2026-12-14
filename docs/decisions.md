@@ -324,8 +324,8 @@ this kind or a decision to raise it.
     `base` layer at zero specificity. A page that centers its text, as the Vite starter's `#root`
     does, otherwise centered tile titles, numbers and the wizard. It is set on the root only, so
     `tl:text-center` inside still centers, `start` follows `dir="rtl"`, and a host can override
-    it with `.tl-root { text-align: … }`. Unlayered host rules on elements (`h2 {}`) still win
-    over tileloom's layered styles; that is left for later.
+    it with `.tl-root { text-align: … }`. Unlayered host rules on elements (`h2 {}`) would win
+    over tileloom's layered styles. Decision 194 handles this.
 30. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
 
 ## Docs
@@ -1962,3 +1962,67 @@ Decided on 2026-12-13, from the review of the form tile (decisions 76, 77 and 79
      reverse decision 79), keeping the extra option after the author switches away, a new label,
      Try again for an empty `ActionError`, trimming whitespace-only `ActionError` messages in
      core, and the same duplicate-key fix for the wizard's schema issue list.
+
+## The page's element CSS
+
+Decided on 2026-12-14, from the roadmap item about the Vite starter's `h2 {}` (decision 29).
+
+194. tileloom's elements ignore the host's unlayered element rules. One rule outside any layer,
+     `.tl-root :is([class^='tl:'], [class*=' tl:']):where(:not(.tl-root, .tl-link))` with
+     `all: revert-layer`, rolls back every unlayered declaration on elements that have a `tl:`
+     class, so they take tileloom's layered styles or the browser's. Its specificity is 0,2,0,
+     so it beats `h2`, `button:hover`, `button:focus-visible`, `input[type=text]` and
+     `.card h2`.
+     Measured with the Vite starter's CSS: the title had gone from 18px to 24px with an 8px
+     margin, the toolbar buttons from 34px to 44px, primary buttons were dark on dark, and
+     focus showed two rings. All of these are back to the values without host CSS. The
+     Tailwind v3 preflight no longer removes button borders.
+     - Selecting by the `tl:` class leaves custom widgets and input components alone. A list
+       of element types did not: it wiped a host `.btn` inside a custom widget, and it lost to
+       `button:hover`.
+     - A `tl:` class starts the class attribute or follows a space. The first version matched
+       "tl:" anywhere (`[class*='tl:']`), so a host element in a custom widget with Tailwind's
+       `rtl:text-right` lost its padding and background. `styles.test.ts` checks the selector
+       against such classes, and the smoke test's host button carries one. The space form is
+       also what reaches the tile frames, whose class react-grid-layout starts with its own
+       `react-grid-item`.
+     - Inherited values set on `.tl-root` or above still flow in, and so do `--tl-*` tokens
+       (custom properties are outside `all`) and `dir`.
+     - Two kinds of element are left out. A `.tl-root` inside another one (a dashboard on an
+       `@tileloom/app` page) still takes the host's `.tl-root` rules, such as its
+       `text-align`. And text links, which the app marks with an internal `tl-link` class,
+       keep the host's link styles. The spec excluded every `a`, but in the CRM that gave the
+       "New deal" button link the Vite starter's `#646cff` text on the primary background
+       (4.1:1 in dark mode) and its link weight. Links drawn as buttons or menu items are now
+       tileloom's like any other element.
+     - Elements that had no `tl:` class got one that matches what they already had: the table
+       widget's header row, body and spacer rows and cells, the app's table rows, body, sort
+       arrow, page count, detail values and form footer, its navigation and menu items, the
+       form tile's messages, and the dashboard's tile frames (`tl:min-w-0`) and the grid it
+       draws before its width is measured (`tl:grid`), as a server sends it. The smoke tests list every element under `.tl-root` without
+       one and fail on any but these: `option`, react-grid-layout's nodes, SVG and ECharts
+       drawings, hidden content (`[hidden]`, `tl:sr-only`) and the span in a status line.
+       `Dashboard.server.test.tsx` checks the grid and tile frames in the server's HTML.
+     - A host restyles tileloom's elements with `!important`, a selector above 0,2,0 such as
+       `:root .tl-root h2` (measured 30px; `.tl-root h2` stays at 18px), or a layer declared
+       after tileloom's. A host rule with an ID wins too; that is the known limit.
+     - Rejected:
+       - a reset in `base` (layered rules always lose)
+       - fixed-value unlayered resets (they beat tileloom's own utilities)
+       - unlayered utilities or `important`
+       - `@import layer()` as the fix (order-dependent)
+       - an opt-in file
+       - `@scope` or Shadow DOM
+     - Tested by `styles.test.ts` (one rule outside the layers, after them, reaching only
+       elements with a `tl:` class) and by a step in
+       `scripts/examples/smoke.mjs` and `apps/crm/smoke.mjs` that adds the starter's rules from
+       `scripts/examples/vite-starter.css` and compares computed styles with and without them.
+       jsdom has no cascade layers, so the check is in Chromium.
+     - Measured with brotli, before and after: styles.css 4,054 B to 4,120 B of 12 kB, table
+       widget 2,426 B to 2,434 B of 3 kB, `@tileloom/app/react` 8,420 B to 8,449 B of 8.5 kB,
+       form tile chunk 3,731 B to 3,734 B of 4 kB. The initial load went from 13,139 B to
+       13,127 B of 13.25 kB, from new chunk names (decision 168). No budget changed.
+     - Left out: the invalid-dashboard notice's `div` and `code`, which keep the host's
+       styles; giving the table sort button an explicit padding; `tl:outline-hidden` for focus
+       in forced-colors mode; and react-grid-layout CSS a host imports itself, which still
+       reaches the grid and its resize handles (the tile frames now have a `tl:` class).
