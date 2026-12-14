@@ -21,7 +21,7 @@ import { useDashboardContext } from './dashboard-context';
 import type { NudgeKey } from './keyboard-layout';
 import type { Labels } from './labels';
 import { Message } from './Message';
-import { buttonClass, cn } from './lib/utils';
+import { buttonBase, buttonClass, cn } from './lib/utils';
 import { UnknownDataSourceError, useWidgetData, type QueryFailure } from './use-widget-data';
 import type { ReactWidgetType } from './widget-type';
 
@@ -126,7 +126,10 @@ function EditControls({
         onClick={onRemove}
         aria-label={labels.removeWidget(title)}
         title={labels.removeWidget(title)}
-        className={cn(buttonClass, 'tl:size-8 tl:text-muted-foreground tl:hover:text-destructive')}
+        className={cn(
+          buttonBase,
+          'tl:hover:bg-accent tl:size-8 tl:text-muted-foreground tl:hover:text-destructive',
+        )}
       >
         <X aria-hidden size={14} />
       </button>

@@ -64,6 +64,9 @@ const withECharts = (chunk: Rolldown.OutputChunk) =>
     /\/node_modules\/(echarts|zrender)\//.test(id.replaceAll('\\', '/')),
   );
 
+const withTailwindMerge = (chunk: Rolldown.OutputChunk) =>
+  chunk.moduleIds.some((id) => /\/node_modules\/tailwind-merge\//.test(id.replaceAll('\\', '/')));
+
 /** The entry and every chunk it imports statically, which a browser downloads before it runs. */
 function firstLoad(chunks: Rolldown.OutputChunk[]): Rolldown.OutputChunk[] {
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
@@ -84,6 +87,16 @@ describe('the first file of a host app built with Vite', () => {
     expect(chunks.filter(withECharts)).toEqual([]);
   }, 120_000);
 
+  // tileloom's `cn` joins classes without tailwind-merge (decision 198).
+  it.each(['kpi.js', 'kpi-line.js'])(
+    'has no tailwind-merge anywhere for %s',
+    async (fixture) => {
+      const chunks = await bundle(fixture);
+      expect(chunks.filter(withTailwindMerge)).toEqual([]);
+    },
+    120_000,
+  );
+
   // View mode draws the tiles with tileloom's CSS grid, so react-grid-layout's drag and resize
   // code waits for the first Edit (decision 197). Vite warns about a file over 500 kB.
   it('leaves the drag-and-resize grid out of the first load, and stays under 500 kB', async () => {
@@ -94,6 +107,8 @@ describe('the first file of a host app built with Vite', () => {
     expect(grid).toHaveLength(1);
     expect(grid[0]!.isDynamicEntry).toBe(true);
     for (const chunk of first) expect(chunk.code.length).toBeLessThan(500_000);
+    // With tailwind-merge it was 468,666 characters (decision 198).
+    expect(chunks.find((chunk) => chunk.isEntry)!.code.length).toBeLessThan(450_000);
     // Lightning CSS, which Vite 8 minifies CSS with, rewrites :dir() into a list of :lang()
     // selectors that misses a page whose direction comes from `dir` alone. The grid's rules use
     // neither, so nothing in them depends on how the page sets its direction.

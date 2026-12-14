@@ -801,3 +801,27 @@ describe('@tileloom/react loads the drag-and-resize grid on the first Edit', () 
     expect(source).not.toMatch(/from\s*['"]\.|import\(/);
   });
 });
+
+// tileloom's `cn` joins classes without merging them (decision 198), so no published package
+// ships tailwind-merge: it stays a devDependency of @tileloom/react, for the no-clash test.
+describe.each(['core', 'react', 'widgets', 'app'])(
+  '@tileloom/%s leaves tailwind-merge out',
+  (pkg) => {
+    it('imports and requires it in no built file', () => {
+      const files = builtFiles(pkg);
+      expect(files.length).toBeGreaterThan(0);
+      expect(
+        files.filter((file) => packagesImported(read(file)).includes('tailwind-merge')),
+      ).toEqual([]);
+    });
+
+    it('lists it in neither dependencies nor peerDependencies', () => {
+      const manifest = JSON.parse(read(`packages/${pkg}/package.json`)) as Record<
+        string,
+        Record<string, string> | undefined
+      >;
+      expect(manifest.dependencies ?? {}).not.toHaveProperty('tailwind-merge');
+      expect(manifest.peerDependencies ?? {}).not.toHaveProperty('tailwind-merge');
+    });
+  },
+);

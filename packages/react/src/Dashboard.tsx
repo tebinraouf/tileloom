@@ -36,7 +36,7 @@ import { FilterBar } from './FilterBar';
 import { BREAKPOINT_WIDTHS, gridCells, placeLayout } from './grid-cells';
 import type { NudgeKey } from './keyboard-layout';
 import { defaultLabels, type Labels } from './labels';
-import { buttonClass, cn } from './lib/utils';
+import { buttonClass, cn, primaryButtonClass } from './lib/utils';
 import type { ReactWidgetType } from './widget-type';
 import { sameValue, seedValues, valueOf, variableValues } from './variable-values';
 import { WidgetTile } from './WidgetTile';
@@ -773,10 +773,7 @@ export function Dashboard({
                     type="button"
                     onClick={() => void save()}
                     disabled={saving}
-                    className={cn(
-                      buttonClass,
-                      'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
-                    )}
+                    className={primaryButtonClass}
                   >
                     {saving ? allLabels.saving : allLabels.save}
                   </button>

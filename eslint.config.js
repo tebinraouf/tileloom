@@ -63,5 +63,32 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // tileloom's `cn` joins classes and doesn't merge them; tailwind-merge stays out of the
+    // packages and is used only by the no-clash test.
+    files: ['packages/*/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'tailwind-merge',
+              message:
+                'Pick one of two clashing classes at the call site instead (decision 198 in docs/decisions.md).',
+            },
+          ],
+          patterns: [
+            {
+              group: ['tailwind-merge/*'],
+              message:
+                'Pick one of two clashing classes at the call site instead (decision 198 in docs/decisions.md).',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 );

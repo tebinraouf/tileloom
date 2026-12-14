@@ -3,7 +3,14 @@ import type { Dashboard } from '@tileloom/core';
 import type { FormField } from '@tileloom/core/forms';
 import { useDashboardContext } from '../dashboard-context';
 import type { FilterEditorLabels } from '../labels';
-import { buttonClass, cn, inputClass } from '../lib/utils';
+import {
+  buttonBase,
+  buttonHover,
+  cn,
+  inputBase,
+  inputClass,
+  primaryButtonClass,
+} from '../lib/utils';
 import { FieldInput } from './FieldInput';
 import {
   choicesOf,
@@ -177,10 +184,9 @@ export default function EditFiltersDialog({ dashboard, onClose, onSave }: EditFi
         <Button
           aria-disabled={full}
           onClick={add}
-          className={cn(
-            'tl:self-start tl:px-3 tl:py-1.5 tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50',
-            full && 'tl:hover:bg-transparent tl:hover:text-inherit',
-          )}
+          size="tl:px-3 tl:py-1.5"
+          hover={full ? 'tl:hover:bg-transparent tl:hover:text-inherit' : buttonHover}
+          className="tl:self-start tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50"
         >
           {text.add}
         </Button>
@@ -188,16 +194,14 @@ export default function EditFiltersDialog({ dashboard, onClose, onSave }: EditFi
           <span key={status.count}>{status.message}</span>
         </p>
         <footer className="tl:sticky tl:bottom-0 tl:-mx-5 tl:-mb-5 tl:flex tl:justify-end tl:gap-2 tl:border-t tl:border-border tl:bg-popover tl:px-5 tl:py-3">
-          <Button className="tl:me-auto tl:px-3 tl:py-1.5" onClick={() => dialog.current!.close()}>
+          <Button
+            size="tl:px-3 tl:py-1.5"
+            className="tl:me-auto"
+            onClick={() => dialog.current!.close()}
+          >
             {text.cancel}
           </Button>
-          <button
-            type="submit"
-            className={cn(
-              buttonClass,
-              'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
-            )}
-          >
+          <button type="submit" className={primaryButtonClass}>
             {text.save}
           </button>
         </footer>
@@ -206,11 +210,15 @@ export default function EditFiltersDialog({ dashboard, onClose, onSave }: EditFi
   );
 }
 
-/** One of the dialog's bordered buttons. Card-sized unless `className` says otherwise. */
+/** One of the dialog's bordered buttons. Card-sized unless `size` says otherwise. */
 function Button({
+  size = 'tl:px-2.5 tl:py-1',
+  hover = buttonHover,
   className,
   ...props
 }: {
+  size?: string;
+  hover?: string;
   className?: string;
   'aria-disabled'?: boolean;
   onClick: () => void;
@@ -219,7 +227,7 @@ function Button({
   return (
     <button
       type="button"
-      className={cn(buttonClass, 'tl:border tl:border-border tl:px-2.5 tl:py-1', className)}
+      className={cn(buttonBase, hover, 'tl:border tl:border-border', size, className)}
       {...props}
     />
   );
@@ -362,7 +370,7 @@ function FilterCard({
                 value={row.choices}
                 readOnly={Boolean(fixed)}
                 onChange={(event) => onChange({ choices: event.target.value })}
-                className={cn(inputClass, fixed && 'tl:bg-muted')}
+                className={cn(inputBase, fixed ? 'tl:bg-muted' : 'tl:bg-transparent')}
               />
             )}
           </Field>

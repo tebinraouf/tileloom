@@ -3,7 +3,7 @@ import { isVariableValue, type DashboardVariable, type VariableValue } from '@ti
 import { useDashboardContext } from './dashboard-context';
 import type { HostFilters } from './HostFilter';
 import type { Labels } from './labels';
-import { buttonClass, cn, inputClass } from './lib/utils';
+import { buttonBase, buttonHover, cn, inputClass } from './lib/utils';
 import { sameValue, valueOf, variableValues } from './variable-values';
 
 /** How long a typed filter waits after the last keystroke before it applies. */
@@ -360,9 +360,9 @@ export function FilterBar({ onCommit, onReset, announce }: FilterBarProps) {
         aria-disabled={!canReset}
         onClick={reset}
         className={cn(
-          buttonClass,
+          buttonBase,
           'tl-reset tl:border tl:border-border tl:px-3 tl:py-1.5 tl:aria-disabled:cursor-default tl:aria-disabled:opacity-50',
-          !canReset && 'tl:hover:bg-transparent tl:hover:text-inherit',
+          canReset ? buttonHover : 'tl:hover:bg-transparent tl:hover:text-inherit',
         )}
       >
         {labels.resetFilters}

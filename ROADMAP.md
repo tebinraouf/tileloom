@@ -276,9 +276,11 @@ skips this list:
       Lightning CSS (decision 196). Decision 197: the drag and resize code loads at the first
       Edit, the tiles stay mounted through it, and a KPI-only Vite app's first file is 469 kB
 - [ ] The built-in widgets' option schemas use zod's classic API (92 kB). zod/mini would bring a
-      KPI-only app to about 444 kB, but it changes the exported types of `kpiOptionsSchema` and
+      KPI-only app to about 413 kB, but it changes the exported types of `kpiOptionsSchema` and
       the others: owner decision. Apps that import `zod` themselves already share it
-- [ ] Replace tailwind-merge (31 kB) in tileloom's `cn`
+- [x] Replace tailwind-merge (31 kB) in tileloom's `cn`. Decision 198: `cn` joins classes
+      without merging them, and each call site picks one of two clashing classes. A KPI-only
+      Vite app's first file is 438 kB
 - [x] In a right-to-left page built with Vite 8, tiles read left to right until the dashboard
       has measured its width (in a server-rendered page, until hydration). Lightning CSS
       rewrites `.tl-grid:dir(rtl)` into `:lang(ar, he, …)` selectors, which
