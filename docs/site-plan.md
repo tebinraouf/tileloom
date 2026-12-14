@@ -144,6 +144,9 @@ same day once its example was green. Notes for the guides that follow:
 - Things the Vite guide found that the other guides should check for their starter: whether the
   starter's CSS centers text, how many requests StrictMode shows in development, and the size
   of the first build.
+- Once the release with decision 196 is on npm, update the Vite guide's "The build warns that a
+  chunk is larger than 500 kB" (#chunk-size): the main file no longer holds the charting
+  library, which comes in a file of its own when the first chart draws.
 - Fetching tile data on the server (`dashboardQueries` from `@tileloom/core/queries`, 0.10.0)
   is in `examples/next` and `examples/tanstack-start` since 2026-12-12 (decisions 183 to 187),
   and F0 says so in "What differs between them". F1 and F2 show it: the example's

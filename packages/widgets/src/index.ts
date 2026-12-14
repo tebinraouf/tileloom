@@ -1,5 +1,6 @@
 // Widgets without heavy dependencies are exported here. Chart widgets get their own entry
-// points (`@tileloom/widgets/line`), so ECharts only loads for apps that use them.
+// points (`@tileloom/widgets/line`), and download ECharts with import() when the first chart of
+// their type draws (decision 196).
 export { createKpiWidget, defaultKpiLabels, kpi, kpiOptionsSchema } from './kpi';
 export type { KpiLabels, KpiOptions, KpiWidgetConfig } from './kpi';
 export { createTableWidget, defaultTableLabels, table, tableOptionsSchema } from './table';

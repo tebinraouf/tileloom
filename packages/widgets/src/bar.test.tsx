@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import type * as EChartsCore from 'echarts/core';
 import * as z4 from 'zod/v4/core';
 import type { SeriesResult, WidgetProps } from '@tileloom/react';
@@ -200,7 +200,7 @@ describe('bar chart widget', () => {
     vi.clearAllMocks();
   });
 
-  it('draws the chart and gives screen readers a table', () => {
+  it('draws the chart and gives screen readers a table', async () => {
     const Component = createBarWidget({ labels: { dataTable: 'Sales by region' } }).component;
     const props: WidgetProps<BarOptions> = {
       widget: { id: 'b', type: 'bar', queries: [] },
@@ -209,9 +209,12 @@ describe('bar chart widget', () => {
       isRefreshing: false,
     };
     render(<Component {...props} />);
-    expect(chart.setOption).toHaveBeenCalledWith(
-      expect.objectContaining({ series: expect.any(Array) }),
-      { notMerge: true },
+    // ECharts arrives through import() (decision 196).
+    await waitFor(() =>
+      expect(chart.setOption).toHaveBeenCalledWith(
+        expect.objectContaining({ series: expect.any(Array) }),
+        { notMerge: true },
+      ),
     );
     const table = screen.getByRole('table', { name: 'Sales by region' });
     expect(

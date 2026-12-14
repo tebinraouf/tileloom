@@ -104,6 +104,15 @@ came with its data:
 - tileloom's own tile buttons (refresh, and move, edit and remove while editing) are not in the
   server's HTML. They appear when the real grid takes over.
 
+## A widget that needs a large library
+
+Load it in an effect with `import()` and keep the module promise in a variable, as the built-in
+charts do with ECharts. Draw nothing, or a placeholder, until it arrives. Don't use `React.lazy`
+for it: a dashboard can render on the server, and a component that suspends there makes React
+report a hydration error in the browser. Register anything the library needs inside the function
+you call after the import, not at the top of the module. Packages marked `"sideEffects": false`
+can have a top-level call removed by the host's bundler.
+
 ## Text and locale
 
 The built-in widgets are made by factories so you can translate them and fix their number

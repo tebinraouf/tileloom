@@ -5,6 +5,7 @@ The first attempt (branch wip/smaller-first-load, which can't be deleted from he
 ## Status
 
 - 2026-12-14 12:xx UTC: design spec written (below).
+- Engineer round 1 done: pnpm verify passes; line own code 4,000 of 4,000 B (no headroom). Deviations: current option applied in the option effect (deps include engine) to save 3 B; example READMEs describe the files that really warn (only ECharts in tanstack-start and react-router); kept charts-chunk.test.tsx from attempt 1.
 
 ## Coordinator decisions
 
@@ -18,10 +19,12 @@ The first attempt (branch wip/smaller-first-load, which can't be deleted from he
 ## 0. Decision on scope
 
 The earlier attempt shipped two changes:
+
 - **Part A:** charts download ECharts on demand.
 - **Part B:** view mode drops react-grid-layout.
 
 Part B caused every blocking finding across the three review rounds:
+
 - tiles remounted on the first Edit, so form input and data were lost;
 - a scrolled list went blank;
 - focus dropped to `<body>`;
@@ -30,6 +33,7 @@ Part B caused every blocking finding across the three review rounds:
 Fixing those needed portals, scroll restore, focus repair and a native mousedown bridge. It left the react initial load at 13,242 of 13,250 B and the new grid chunk at 735 of 750 B, so it would break again with almost any change.
 
 **This spec ships two things:**
+
 1. **Docs** that say exactly what is in the file and what loads later. This is the required half of the roadmap item.
 2. **Part A only.** Line and bar charts download ECharts with `import()` when the first chart of that type draws.
 
@@ -37,14 +41,15 @@ Part A touches 2 widget files, 1 component and 2 new 10-line modules. It adds no
 
 **What the user gets (measured, minified / gzipped, Vite 8.4.2):**
 
-| App | Before | After |
-|---|---|---|
-| KPI only | 535.9 kB / 161.7 kB, warns | unchanged, still warns. The docs explain why. |
+| App              | Before                                   | After                                                                                                            |
+| ---------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| KPI only         | 535.9 kB / 161.7 kB, warns               | unchanged, still warns. The docs explain why.                                                                    |
 | KPI + line chart | 1,063.0 kB / 340.3 kB in one file, warns | main file ≈ 544.5 kB / 164.9 kB, plus ECharts ≈ 518 kB / 176 kB loaded after first paint. Both files still warn. |
 
 For end users, a chart dashboard's frame, KPI tiles and other tiles appear after about half the bytes. The chart follows when ECharts arrives, which happens alongside the data request rather than in front of it. The "after" figure was measured as the current build with `echarts`, `zrender` and `tslib` made external; the engineer must re-measure the real build.
 
 **Why not also get the KPI-only build under 500 kB?** It is at 535,881 B. I checked that Vite's limit is 500,000 bytes, not 512,000: with the limit at 530 kB the 535.9 kB file still warns. Only two changes save more than 36 kB:
+
 - **Taking view mode off react-grid-layout** (about 68 kB saved). This is Part B, which is not safe to redo here. It goes on the roadmap with what we learned.
 - **zod/mini for the built-in widgets' option schemas** (about 92 kB saved, which gives about 444 kB). This changes the exported types of `kpiOptionsSchema`, `kpi.optionsSchema` and the others (classic `.extend()` and friends go away), which is a breaking change. Under the rules that is the owner's decision. Also, any app that follows the README quickstart already imports `zod` classic itself, so for those apps the 92 kB is shared and the saving would be zero.
 
@@ -61,16 +66,16 @@ tailwind-merge (30.6 kB) is too small on its own to clear the warning.
 
 ## 2. What is in the file today (KPI only, minified; measured by making each group external)
 
-| What | kB |
-|---|---|
-| React, React DOM, scheduler | ≈ 218 |
-| Zod 4 classic, used by the built-in widgets' option schemas | 92.3 |
-| react-grid-layout + react-draggable + react-resizable + fast-equals + prop-types | 90.3 |
-| TanStack Query | 35.9 |
-| tailwind-merge | 30.6 |
-| `@tileloom/react` + `@tileloom/core` | ≈ 46 |
-| KPI widget, Lucide icons (7.3), TanStack Store (6.1), the rest | ≈ 23 |
-| ECharts | 0 |
+| What                                                                             | kB    |
+| -------------------------------------------------------------------------------- | ----- |
+| React, React DOM, scheduler                                                      | ≈ 218 |
+| Zod 4 classic, used by the built-in widgets' option schemas                      | 92.3  |
+| react-grid-layout + react-draggable + react-resizable + fast-equals + prop-types | 90.3  |
+| TanStack Query                                                                   | 35.9  |
+| tailwind-merge                                                                   | 30.6  |
+| `@tileloom/react` + `@tileloom/core`                                             | ≈ 46  |
+| KPI widget, Lucide icons (7.3), TanStack Store (6.1), the rest                   | ≈ 23  |
+| ECharts                                                                          | 0     |
 
 Already lazy today: the wizard with TanStack Form (`AddWidgetDialog`, `forms`), `EditFiltersDialog`, `FormTile`, `HostField`, `HostFilter`.
 
@@ -107,6 +112,7 @@ KPI + line adds ECharts and zrender, about 518 kB, into the same entry file, bec
 ## 4. Interaction flow
 
 **End user, KPI + line dashboard, client-rendered app:**
+
 1. The host page shows whatever it shows until the main file has run. This is the host's concern and is unchanged.
 2. The dashboard frame appears, and each tile shows the existing "Loading" state while its data loads. This now happens after about 165 kB gzipped instead of 340 kB.
 3. The KPI shows its number as soon as its data arrives.
@@ -114,11 +120,13 @@ KPI + line adds ECharts and zrender, about 518 kB, into the same entry file, bec
 5. ECharts arrives (fast connection: under 300 ms; 1.6 Mbit/s: about 1 s). The chart draws with ECharts' existing animation. A second line chart on the page draws at once; a first bar chart downloads its own small file, and the ECharts core is shared in the host's build.
 
 **Server rendering with prefetched data:**
+
 - Server HTML: the chart tile with an empty plot area plus the table, exactly as today.
 - The client's first render is identical. After hydration the download starts, and the chart draws when it arrives.
 - The pre-measure remount (decision 150) calls `load()` again and gets the cached promise, so there is no second request.
 
 **ECharts download fails:**
+
 - The plot area of that chart tile shows a warning icon and "Couldn't show this chart. Reload the page to try again."
 - The data table stays. Other tiles are unaffected, and Refresh still refetches data (the message stays).
 - Every other chart of the same type shows the same message at once. Nothing is thrown to the host, and there is no unhandled rejection.
@@ -126,23 +134,25 @@ KPI + line adds ECharts and zrender, about 518 kB, into the same entry file, bec
 **Edit mode:** unchanged. react-grid-layout stays in the main file, so tile controls and drag/resize appear immediately on Edit, and the wizard chunk loads as today. There is no grid chunk, so there is no focus hand-over to design. Charts in edit mode behave as in view mode.
 
 **Developer, `vite build`:**
+
 - **KPI only:** unchanged. One ≈ 536 kB file, the warning is printed, and the README section explains it.
 - **KPI + line:** the entry file is ≈ 545 kB and ECharts is in its own file of ≈ 518 kB, loaded with `import()`. Vite's warning lists both. With line and bar together, Rolldown puts ECharts core in a shared chunk plus a small chunk per type; the docs must not promise file names.
 - **Dev servers:** the first chart must draw **without** Vite's "new dependencies optimized … reloading" full-page reload. Check `pnpm dev` (playground, workspace source) and `examples/vite` `vite` dev. If the playground reloads, add `echarts/core`, `echarts/charts`, `echarts/components` and `echarts/renderers` to the playground's `optimizeDeps.include`. Never ask hosts to do this; check the packed example.
 
 ## 5. States (chart body)
 
-| State | What shows |
-|---|---|
-| Data loading / waiting / data error / invalid options | Unchanged. These come from `WidgetTile`; the chart component is not rendered and ECharts is not requested. |
-| Drawing code pending (new) | Empty plot area: the existing `<div aria-hidden dir="ltr" class="tl:h-full tl:min-h-24 tl:w-full">` with no children. The table is present. Tile `aria-busy` stays tied to data and stays `false`. No timer, no spinner. |
-| Ready | As today. |
-| Drawing code failed (new) | The host div is **replaced** by the message block (see below), at the same height. The table stays. |
-| Refreshing | Unchanged. |
-| Hover / focus / disabled | Nothing new is interactive. |
-| Empty data | Unchanged; ECharts still loads and draws empty axes as today. |
+| State                                                 | What shows                                                                                                                                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Data loading / waiting / data error / invalid options | Unchanged. These come from `WidgetTile`; the chart component is not rendered and ECharts is not requested.                                                                                                               |
+| Drawing code pending (new)                            | Empty plot area: the existing `<div aria-hidden dir="ltr" class="tl:h-full tl:min-h-24 tl:w-full">` with no children. The table is present. Tile `aria-busy` stays tied to data and stays `false`. No timer, no spinner. |
+| Ready                                                 | As today.                                                                                                                                                                                                                |
+| Drawing code failed (new)                             | The host div is **replaced** by the message block (see below), at the same height. The table stays.                                                                                                                      |
+| Refreshing                                            | Unchanged.                                                                                                                                                                                                               |
+| Hover / focus / disabled                              | Nothing new is interactive.                                                                                                                                                                                              |
+| Empty data                                            | Unchanged; ECharts still loads and draws empty axes as today.                                                                                                                                                            |
 
 **The failure block.** It repeats `Message tone="error"` from `@tileloom/react`, which widgets cannot import:
+
 - **Container:** `<div role="status" class="tl:flex tl:h-full tl:min-h-24 tl:flex-col tl:items-center tl:justify-center tl:gap-2 tl:p-2 tl:text-center tl:text-sm tl:text-muted-foreground">`.
 - **Icon:** `<AlertTriangle aria-hidden size={18} class="tl:text-destructive" />` from lucide-react.
 - **Text:** `<p class="tl:m-0">{labels.chartFailed}</p>`.
@@ -168,8 +178,9 @@ KPI + line adds ECharts and zrender, about 518 kB, into the same entry file, bec
   - `<html dir="rtl" lang="en">`
   - `<html dir="rtl">` with no lang
   - `<div dir="rtl">` wrapper
-  
+
   In all three, after measurement the tiles (react-grid-layout) compute `direction: rtl`, and the chart is drawn left to right as decision 195 requires. Part A does not change this.
+
 - **Pre-existing bug, not caused or fixed here (goes on the roadmap).** Vite 8's Lightning CSS (targets chrome111, edge111, firefox114, safari16.4) rewrites main's `.tl-grid:dir(rtl) > * { direction: rtl }` into `.tl-grid:is(:lang(ae), :lang(ar), … :lang(yi)) > *`.
   - Wrapping the rule in `:is()`, `:where()` or `@supports selector(:dir(rtl))` gets rewritten too; I checked each with lightningcss 1.33.0.
   - So in all three cases above, tiles in the **pre-measure** CSS grid compute `direction: ltr`, for one frame in a client app and until hydration plus measurement in an SSR app. I confirmed this in Chromium with a MutationObserver on the first `.tl-grid > *`: `ltr` in all three.
@@ -178,6 +189,7 @@ KPI + line adds ECharts and zrender, about 518 kB, into the same entry file, bec
 ## 8. Public API and budgets
 
 **Additive only:**
+
 - `ChartLabels.chartFailed: string`, therefore also on `LineLabels` and `BarLabels`. Default: `"Couldn't show this chart. Reload the page to try again."`, in `defaultChartLabels` (= `defaultLineLabels`, `defaultBarLabels`).
 - Usage: `createLineWidget({ labels: { chartFailed: 'تعذر عرض هذا المخطط. أعد تحميل الصفحة للمحاولة مرة أخرى.' } })`.
 - Adding a member to a labels interface follows the project's existing pattern.
@@ -188,16 +200,17 @@ No new props, options, exports or CSP needs (chunks are same-origin).
 
 **Budgets (`.size-limit.mjs`): no edits, and none raised.**
 
-| Entry | Now | Limit | After the change |
-|---|---|---|---|
-| line (own code) | 3.69 kB | 4 kB | the earlier attempt measured 3,989 B without a spinner |
-| bar (own code) | 3.32 kB | 4 kB | |
-| line with ECharts | 151.8 kB | 160 kB | about 152.3 kB |
-| bar with ECharts | 149.72 kB | 160 kB | |
+| Entry             | Now       | Limit  | After the change                                       |
+| ----------------- | --------- | ------ | ------------------------------------------------------ |
+| line (own code)   | 3.69 kB   | 4 kB   | the earlier attempt measured 3,989 B without a spinner |
+| bar (own code)    | 3.32 kB   | 4 kB   |                                                        |
+| line with ECharts | 151.8 kB  | 160 kB | about 152.3 kB                                         |
+| bar with ECharts  | 149.72 kB | 160 kB |                                                        |
 
 All `@tileloom/react` entries are unchanged.
 
 If line's own code goes over, trim in this order, then fall back to docs only (§0):
+
 1. Drop the `AlertTriangle` icon, keeping the text.
 2. Shorten comments that the build keeps.
 3. Share one `load` helper shape.
@@ -226,28 +239,30 @@ If line's own code goes over, trim in this order, then fall back to docs only (�
    - `ChartBody` with `load={() => Promise.reject(new Error('offline'))}` inside a 200×110 px box styled like a tile body;
    - the RTL story uses the same `dir` mechanism as the existing Right to left story;
    - the a11y addon must report no violations.
-   
+
    No "loading" story is needed, since that state is blank.
+
 7. `pnpm verify` passes (`format:check`, `check:readme`, `audit`, `lint`, `build`, `typecheck`, `test:coverage`, `check:package`, `size`).
 
 ## 10. Docs and copy (exact; replace numbers marked ≈ with the engineer's own measurements)
 
 **README.md, Goals bullet** (replace lines 34-35):
+
 > - Bundle size is checked on every pull request. Edit-mode code loads when someone presses Edit, and the line and bar charts download their drawing library when the first chart draws. [What your app downloads](#what-your-app-downloads) lists the rest.
 
 **README.md, new subsection** at the end of `## Quickstart`, after "Fetching data on the server" and before `## Actions`, headed `### What your app downloads`:
 
 > A Vite app with one KPI tile and nothing else builds to one JavaScript file of about 536 kB (162 kB gzipped). Vite warns about any file over 500 kB, so your first build prints "Some chunks are larger than 500 kB after minification". The build still succeeds. This is what is in that file:
 >
-> | What | Minified | Shared with the rest of your app |
-> | --- | --- | --- |
-> | React and React DOM | about 218 kB | Yes |
-> | Zod, which the built-in widgets use for their options | 92 kB | Yes, if your code imports `zod` (the quickstart does) |
-> | react-grid-layout and its drag and resize helpers | 90 kB | No |
-> | TanStack Query | 36 kB | Yes, if your app uses it |
-> | tailwind-merge | 31 kB | No |
-> | `@tileloom/react` and `@tileloom/core` | about 46 kB | No |
-> | The KPI widget, Lucide icons, TanStack Store and the rest | about 23 kB | Partly |
+> | What                                                      | Minified     | Shared with the rest of your app                      |
+> | --------------------------------------------------------- | ------------ | ----------------------------------------------------- |
+> | React and React DOM                                       | about 218 kB | Yes                                                   |
+> | Zod, which the built-in widgets use for their options     | 92 kB        | Yes, if your code imports `zod` (the quickstart does) |
+> | react-grid-layout and its drag and resize helpers         | 90 kB        | No                                                    |
+> | TanStack Query                                            | 36 kB        | Yes, if your app uses it                              |
+> | tailwind-merge                                            | 31 kB        | No                                                    |
+> | `@tileloom/react` and `@tileloom/core`                    | about 46 kB  | No                                                    |
+> | The KPI widget, Lucide icons, TanStack Store and the rest | about 23 kB  | Partly                                                |
 >
 > Other code arrives in files of its own, only when it's needed:
 >
@@ -261,15 +276,18 @@ If line's own code goes over, trim in this order, then fall back to docs only (�
 > The warning is advice, not an error. To keep all of this away from pages that show no dashboard, load the component that renders `<Dashboard>` with React's `lazy`. The [Vite guide](https://tebinraouf.github.io/tileloom/docs/vite#chunk-size) shows how.
 
 **`examples/vite/README.md`** (lines 19-21; the engineer confirms which files exceed 500 kB in that example):
+
 > `npm run build` and `npm start` run the production build on http://127.0.0.1:3000. The build prints Vite's warning about chunks larger than 500 kB, for two files: the app's main file (React, tileloom, the libraries it uses and the example's own code) and the ECharts file that the line chart downloads when it first draws. Both are expected. [What your app downloads](../../README.md#what-your-app-downloads) says what is in them.
 
 - **`examples/tanstack-start/README.md`** (lines 20-22): use the same wording with its own measured files. Drop the unverified "about 355 kB" unless it has been re-measured.
 - **`examples/react-router/README.md`** (line 20): replace "(the charting library)" with "(the app's main file and the ECharts file the charts download when they first draw; see [What your app downloads](../../README.md#what-your-app-downloads))". Keep the rest of that paragraph.
 
 **`docs/storybook/widget-types.mdx`**, short section "A widget that needs a large library":
+
 > Load it in an effect with `import()` and keep the module promise in a variable, as the built-in charts do with ECharts. Draw nothing, or a placeholder, until it arrives. Don't use `React.lazy` for it: a dashboard can render on the server, and a component that suspends there makes React report a hydration error in the browser. Register anything the library needs inside the function you call after the import, not at the top of the module. Packages marked `"sideEffects": false` can have a top-level call removed by the host's bundler.
 
 **`docs/decisions.md`**, new section `## What a dashboard downloads` ("Decided on 2026-12-14, from the roadmap item about the Vite app with one KPI tile."), **decision 196**. It must cover:
+
 - the KPI-only breakdown table and the before/after numbers from §0;
 - the `import()`-in-an-effect design and why not `lazy`;
 - the cache and the failed-download behaviour;
@@ -283,6 +301,7 @@ If line's own code goes over, trim in this order, then fall back to docs only (�
 Also append one sentence to decision 30: "Since decision 196 each chart downloads these parts with `import()` when the first chart of its type draws."
 
 **ROADMAP.md:**
+
 - Tick the item with: "The README's What your app downloads lists the file; line and bar charts download ECharts when the first one draws, so a KPI and line chart app's first file went from 1,063 kB to about 545 kB (decision 196). A KPI-only app still warns; see the next items."
 - Add follow-ups:
   1. A view-only dashboard still downloads react-grid-layout's drag and resize code (about 68 of its 90 kB). Moving view mode off it brings a KPI-only Vite app to about 468 kB, under the warning. Tried in December 2026: the first Edit must keep each tile's state (unsent form input, scroll position, focus), and the grid's right-to-left rule must survive Lightning CSS (decision 196).
@@ -291,11 +310,13 @@ Also append one sentence to decision 30: "Since decision 196 each chart download
   4. In a right-to-left page built with Vite 8, tiles read left to right until the dashboard has measured its width (in a server-rendered page, until hydration). Lightning CSS rewrites `.tl-grid:dir(rtl)` into `:lang(ar, he, …)` selectors, which `<html dir="rtl" lang="en">`, a page without `lang`, and `dir` on a wrapper don't match (found designing decision 196, 2026-12-14).
 
 **`docs/site-plan.md`**, one bullet next to the Vite guide notes:
+
 > Once the release with decision 196 is on npm, update the Vite guide's "The build warns that a chunk is larger than 500 kB" (#chunk-size): the main file no longer holds the charting library, which comes in a file of its own when the first chart draws.
 
 Do not edit `VitePage.tsx` now, because the site describes the published version.
 
 **Changeset** `.changeset/charts-load-echarts.md`, `'@tileloom/widgets': minor`:
+
 > Line and bar charts now download ECharts when the first chart of their kind draws, instead of with the rest of your app. A Vite app with a KPI tile and a line chart now shows the dashboard after a first file of about 545 kB instead of 1,063 kB, and the chart follows when ECharts arrives. If that download fails, the chart says "Couldn't show this chart. Reload the page to try again." Translate it with the new `chartFailed` label. Importing `@tileloom/widgets/line` or `/bar` no longer registers ECharts parts globally. If your own code draws `lineChartOption` or `barChartOption` with `echarts/core`, register `LineChart` or `BarChart`, `GridComponent`, `LegendComponent`, `TooltipComponent` and `SVGRenderer` with `use()` yourself. In your own tests, the chart's drawing appears after an `await`.
 
 ## 11. Deliberately left out

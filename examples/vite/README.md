@@ -17,8 +17,10 @@ npm run dev
 Open the address Vite prints. You need Node 22.18 or newer.
 
 `npm run build` and `npm start` run the production build on http://127.0.0.1:3000. The build
-prints Vite's warning about a chunk larger than 500 kB. That is the charting library behind the
-line widget, and it is expected.
+prints Vite's warning about chunks larger than 500 kB, for two files: the app's main file (React,
+tileloom, the libraries it uses and the example's own code) and the ECharts file that the line
+chart downloads when it first draws. Both are expected.
+[What your app downloads](../../README.md#what-your-app-downloads) says what is in them.
 
 `npm start` reads these environment variables:
 

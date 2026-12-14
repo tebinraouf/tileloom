@@ -327,6 +327,8 @@ this kind or a decision to raise it.
     it with `.tl-root { text-align: … }`. Unlayered host rules on elements (`h2 {}`) would win
     over tileloom's layered styles. Decision 194 handles this.
 30. Charts use ECharts, importing `echarts/core` and only the chart types each widget needs.
+    Since decision 196 each chart downloads these parts with `import()` when the first chart of
+    its type draws.
 
 ## Docs
 
@@ -2133,3 +2135,94 @@ right-to-left page.
        direction of user text inside custom widgets, and two chart problems that look the same
        in left-to-right pages. A horizontal bar chart's rotated axis name overlaps long
        category names, and at 3×3 the value-axis labels crowd together.
+
+## What a dashboard downloads
+
+Decided on 2026-12-14, from the roadmap item about the Vite app with one KPI tile.
+
+196. The README says what is in a host app's first JavaScript file, and the line and bar charts
+     download ECharts with `import()` when the first chart of their type draws.
+     - Sizes are minified bytes from Vite 8.4.2's `build()`, gzip sizes as Vite reports them.
+     - A Vite 8 app with one KPI tile builds to one file of 535,893 B (about 161 kB gzipped), over
+       Vite's 500,000 B warning. Measured by making each group external: React, React DOM and
+       the scheduler about 218 kB, Zod 4 classic for the built-in widgets' option schemas 92.3
+       kB, react-grid-layout with react-draggable, react-resizable, fast-equals and prop-types
+       90.3 kB, TanStack Query 35.9 kB, tailwind-merge 30.6 kB, `@tileloom/react` and
+       `@tileloom/core` about 46 kB, and the KPI widget, Lucide icons (7.3 kB), TanStack Store
+       (6.1 kB) and the rest about 23 kB. No ECharts. The README's What your app downloads has
+       this table. That app is unchanged and still warns.
+     - With a KPI tile and a line chart the first file was 1,063,551 B (about 340 kB gzipped),
+       because `line.tsx` and `bar.tsx` registered ECharts at the top of the module and
+       `EChart` imported `init` as a value. Now it is 544,921 B (about 165 kB gzipped), and
+       ECharts is a file of 518,042 B (about 176 kB gzipped) that the chart asks for. Both files
+       still warn. The dashboard frame, the KPI and the other tiles appear after about half the
+       bytes, and the chart follows. Its download starts when its data arrives, so it runs
+       next to the data request rather than in front of it.
+     - `echarts-line.ts` and `echarts-bar.ts` import `init` and `use` from `echarts/core` with
+       their chart, components and `SVGRenderer`, and export an `init(node)` that registers
+       them and starts ECharts. `line.tsx` and `bar.tsx` keep only type imports from
+       `echarts/*` and hold one promise each, `engine ??= import('./charts/echarts-line')`,
+       which goes through the internal `ChartBody` to `EChart` as `load`. `EChart` calls it in
+       an effect and keeps the result in state. That state is unset on the server and in the
+       first render in the browser, so server HTML and hydration are the same as before: an
+       empty plot area next to the screen-reader table. When the code arrives, `EChart` starts
+       ECharts, observes its size and sets the current option. The option effect does nothing
+       while there is no chart.
+     - Not `React.lazy` with Suspense: a lazy component that suspends in `renderToString`
+       caused a recoverable hydration error (decision 100). An effect leaves the server's HTML
+       alone.
+     - The promise is cached for the life of the page, so there is one download per chart
+       type, and the remount before measuring (decision 150) gets the same promise. A rejected
+       download stays rejected until the page reloads, as decision 158's host field does. The
+       plot area of every chart of that type then shows a warning icon and "Couldn't show this
+       chart. Reload the page to try again." in a `role="status"` block. The block is outside
+       the `aria-hidden`, `dir="ltr"` chart element, so its text follows the page's direction.
+       The table stays, nothing is thrown to the host and there is no unhandled rejection. The
+       text is the new `chartFailed` label of `ChartLabels`, so of `LineLabels` and
+       `BarLabels` too. No Try again: browsers differ on whether they fetch a failed `import()`
+       again.
+     - The registration is inside `init`, never at the top of the module. The package has
+       `"sideEffects": false`, and in the earlier attempt Rolldown dropped a top-level `use()`
+       whose result nothing read: the chart drew nothing and threw `ra[o] is not a
+constructor`. The examples' smoke tests now wait for a chart drawing wider than 100px,
+       which catches this in every example.
+     - One file per chart type, not a shared ECharts file plus a small one per type: the earlier
+       attempt measured a two-file split at 159.84 of the 160 kB budget, 3.4 kB gzipped more. A
+       Vite 8 build of an app with both chart types shares the ECharts core anyway: one file of
+       about 493 kB, plus 27 kB for the line chart and 22 kB for the bar chart.
+     - Importing `@tileloom/widgets/line` or `/bar` no longer registers ECharts parts globally.
+       A host that draws `lineChartOption` or `barChartOption` with its own `echarts/core`
+       registers `LineChart` or `BarChart`, `GridComponent`, `LegendComponent`,
+       `TooltipComponent` and `SVGRenderer` with `use()` itself. The changeset says so.
+     - The CommonJS build stays one file per entry: tsup inlines the `import()`. The new ES
+       module chunks are chunks, not entries, so they get no `'use client'` (decision 99).
+     - The coordinator's choices: no spinner while ECharts downloads, because it doesn't fit
+       the line chart's 4 kB own-code budget, and no budget is raised.
+     - Measured with brotli by size-limit, before and after: line own code 3,689 B to 4,000 B
+       of 4 kB, bar own code 3,317 B to 3,629 B of 4 kB, line with ECharts 151.8 kB to 152.17
+       kB of 160 kB, bar with ECharts 149.72 kB to 150.17 kB of 160 kB. The `@tileloom/react`
+       entries are unchanged. The line chart's own code is exactly at its budget, so the next
+       change to it needs a trim first.
+     - Tested: `EChart` with a `load` the test controls (nothing before it resolves, one
+       instance under StrictMode, nothing after an unmount, the failure block and its default
+       text, no unhandled rejection), a failed download for both chart types, hydration while
+       the download is pending and the drawing after it, the built files (only the two chunks
+       import ECharts, and only `line.js` and `bar.js` name them, inside `import()`), and two
+       apps built with Vite's `build()` API against the built packages (`tests/host-bundle`):
+       no ECharts for one KPI tile, and ECharts only in files behind `import()` with a line
+       chart.
+     - Left out:
+       - View mode without react-grid-layout, which would save about 68 kB and take a KPI-only
+         app to about 468 kB. The earlier attempt failed review three times on it: tiles
+         remounted at the first Edit and lost form input and data, a scrolled list went blank,
+         focus dropped to `<body>`, and view mode lost right to left once Lightning CSS
+         rewrote `:dir()`. Its fixes left two budgets within 15 B of their limits. It is on the
+         roadmap.
+       - zod/mini for the widgets' option schemas (about 92 kB, but it changes exported types:
+         the owner's decision) and replacing tailwind-merge (31 kB). Both are on the roadmap.
+       - A spinner, preloading ECharts before the chart's data arrives (new API, or a download
+         for apps that register charts but show none), splitting ECharts in two to get under
+         500 kB, raising `chunkSizeWarningLimit`, and recommending Rolldown chunk settings,
+         which change between versions.
+       - The pre-measure grid's `:dir(rtl)` rule, which Lightning CSS rewrites into `:lang()`
+         selectors. It was there before this change and is on the roadmap.
