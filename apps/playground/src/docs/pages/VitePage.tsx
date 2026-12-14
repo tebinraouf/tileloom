@@ -144,7 +144,7 @@ export default function VitePage() {
       <P>
         Replace everything in <C>src/index.css</C> with the line below. The starter’s styles narrow
         the page, center your own text and enlarge the dashboard’s title. With tileloom 0.10.0, the
-        version on npm today, they also center the titles and numbers in every tile. Skip this in an
+        version on npm today, they also center most of the text in the dashboard. Skip this in an
         app that has its own styles.
       </P>
       <Code code={STARTER_CSS} label="src/index.css" />
@@ -363,7 +363,7 @@ export default function VitePage() {
         The stylesheet is missing. Add <C>import '@tileloom/react/styles.css'</C> to{' '}
         <C>src/main.tsx</C> or any file that is always loaded.
       </P>
-      <H3 id="centered">Tile titles and numbers are centered</H3>
+      <H3 id="centered">Tile titles, numbers and labels are centered</H3>
       <P>
         tileloom 0.10.0, the version on npm today, takes its text alignment from the page, and the
         Vite starter’s <C>#root</C> centers its text. Replace <C>src/index.css</C> as in{' '}
@@ -374,13 +374,13 @@ export default function VitePage() {
       <H3 id="short-row">A row of tiles stops short of the right edge</H3>
       <P>
         That can happen in tileloom 0.10.0 when the dashboard itself is between 997 and 1200 pixels
-        wide. With the Vite starter’s <C>src/index.css</C>, which makes the page 1126 pixels wide,
-        and in the example, that is every window wider than about 1130 pixels. With the CSS from{' '}
-        <A href="#install">step 1</A> it is a window about 1060 to 1260 pixels wide. At that width
-        the dashboard uses a 10-column grid, and 0.10.0 rounds each tile’s width down, so a row can
-        end a column before the toolbar does. Make the window wider or narrower and the row fills
-        again, unless the page caps its width. 0.11.0 fills the row at every width. Your saved
-        dashboard doesn’t change either way.
+        wide. With the Vite starter’s <C>src/index.css</C>, which caps the page at 1126 pixels, that
+        is every window wider than about 1000 pixels, and in the example every window wider than
+        about 1030. With the CSS from <A href="#install">step 1</A> it is a window about 1060 to
+        1260 pixels wide. At that width the dashboard uses a 10-column grid, and 0.10.0 rounds each
+        tile’s width down, so a row can end a column before the toolbar does. Make the window wider
+        or narrower and the row fills again, unless the page caps its width. 0.11.0 fills the row at
+        every width. Your saved dashboard doesn’t change either way.
       </P>
       <H3 id="big-title">The dashboard title is larger than in the demo</H3>
       <P>

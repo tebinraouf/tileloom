@@ -142,13 +142,14 @@ same day once its example was green. Notes for the guides that follow:
   check. Vite and React Router still fetch in the browser; if React Router starts prefetching,
   update F0's two sentences about it.
 - Host text alignment (c4d484d, 0.11.0): Try it, Filters and variables, Forms and actions and
-  the Vite guide say the starter's styles narrow the page, center the reader's own text and make
-  the dashboard title 24px, and that 0.10.0 also centers the tiles. The Vite guide's
-  troubleshooting has "Tile titles and numbers are centered" (with the `.tl-root` rule for
-  0.10.0), "A row of tiles stops short of the right edge" (0.10.0 only) and "The dashboard title
-  is larger than in the demo". Try it has one sentence about the short row. Once 0.11.0 is on
-  npm, drop the 0.10.0 sentences, Try it's short-row sentence and the short-row entry. When the ROADMAP item
-  about host element rules (`h2 {}`) ships, update the big-title entry and the step sentences.
+  the Vite guide say the starter's styles narrow the page, center the reader's own text and
+  enlarge the dashboard title, and that 0.10.0 also centers most of the dashboard's text. The Vite guide's
+  troubleshooting has "Tile titles, numbers and labels are centered" (with the `.tl-root` rule
+  for 0.10.0), "A row of tiles stops short of the right edge" (0.10.0 only) and "The dashboard
+  title is larger than in the demo". Try it, Variables and Actions have one sentence about the
+  short row. Once 0.11.0 is on npm, drop the 0.10.0 sentences, those short-row sentences and the
+  short-row entry. When the ROADMAP item about host element rules (`h2 {}`) ships, update the
+  big-title entry and the step sentences.
 - No StackBlitz links yet. Tried again for `examples/vite` on 2026-12-12 with the same result. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the

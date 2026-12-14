@@ -27,3 +27,11 @@ short-row entry now covers the starter CSS (every window above ~1130px) and the 
 "24px" -> "enlarge" (starter's h2 is 20px at 1024px and below); "center the text in every tile"
 -> "titles and numbers" (KPI change line stays left); Try it and Variables say to skip the
 index.css step in an app with its own styles. Left: ECharts message is console.log (not ours).
+
+Round 3 (completed all four pages; snippets, links, XSS, secrets fine). Fixed: short row with
+the starter CSS starts at ~1000px windows (1030 in the example), not 1130; Variables and Actions
+mention the short row like Try it; "titles and numbers" -> "most of the text" (labels, table
+cells and the dashboard title are centered too). Left for later (pre-existing, not about this
+change): create-vite prompt wording differs between pages; Vite page gives no Node version in
+step 1; Vite example and Try it both use `my-dashboard`; ECharts message is console.log.
+Todo: squash to main.
