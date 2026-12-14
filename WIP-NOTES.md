@@ -1,0 +1,14 @@
+# WIP: Is tileloom for you? (is-it-for-you)
+
+Started 2026-12-14 12:35 UTC. Page: `apps/playground/src/docs/pages/IsItForYouPage.tsx`, F5 in
+docs/site-plan.md. Placed second under Get started.
+
+Done: draft, meta + registry entries, typecheck, prettier, site-plan (status, note, Done entry).
+Walked the demo's three steps in Playwright (Edit -> Add widget -> Cancel/Save; viewer sees
+"Your account can't use this form." and no Edit). Scratch: the degit command for examples/vite
+installs and `npm run dev` serves 200; new Vite app with packed tarballs: KPI only 536.64 kB /
+163.44 kB gz, KPI+line 1,064 kB / 343.60 kB gz (React included).
+
+Review rounds: 0 so far.
+
+Todo: reviewer round 1, pnpm verify, site build + deep link check, squash to main.

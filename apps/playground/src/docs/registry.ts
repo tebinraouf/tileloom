@@ -9,6 +9,7 @@ export interface DocEntry extends DocMeta {
 /** The component for each page in `meta.ts`. A new page needs an entry in both. */
 const PAGES: Record<DocSlug, LazyExoticComponent<ComponentType>> = {
   'try-it': lazy(() => import('./pages/TryItPage')),
+  'is-it-for-you': lazy(() => import('./pages/IsItForYouPage')),
   frameworks: lazy(() => import('./pages/FrameworksPage')),
   vite: lazy(() => import('./pages/VitePage')),
   variables: lazy(() => import('./pages/VariablesPage')),

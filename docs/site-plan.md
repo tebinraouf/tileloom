@@ -103,10 +103,18 @@ Every framework guide (F1 to F4) has, in this order:
 | --- | -------------------------------------- | ------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | F0  | Frameworks (`frameworks`)              | live   | See at a glance which frameworks tileloom fits | A table of supported frameworks with the versions CI tests, what each example shows, and their links   |
 | F4  | Vite (`vite`)                          | live   | Put a dashboard in a single-page app           | `examples/vite` running against its small server, or tileloom added to a new `npm create vite` app     |
-| F5  | Is tileloom for you? (`is-it-for-you`) | todo   | Decide in two minutes whether tileloom fits    | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo      |
+| F5  | Is tileloom for you? (`is-it-for-you`) | live   | Decide in two minutes whether tileloom fits    | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo      |
 | F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app           | `examples/next` running, saving through a server action, or tileloom added to a new Next.js app        |
 | F2  | TanStack Start (`tanstack-start`)      | todo   | Put a dashboard in a TanStack Start app        | `examples/tanstack-start` running, with server functions, or tileloom added to a new Start app         |
 | F3  | React Router (`react-router`)          | todo   | Put a dashboard in a React Router 7 app        | `examples/react-router` running, with loaders and actions, or tileloom added to a new React Router app |
+
+F5 sits second in the sidebar, under Get started, because a reader deciding whether to use
+tileloom comes before one choosing a framework. Its first screen reuses `ExampleDashboard`. Its
+download sizes were measured in a new `npm create vite` app with packed 0.10.0 tarballs on
+2026-12-14 (one KPI tile: 163 kB gzipped; with a line chart: 344 kB): measure again and update
+"What it adds to your app" when the ROADMAP item about the KPI-only size ships, and drop "pie,
+area, scatter" from its table and the "Later" items from "What tileloom does not do" as they
+ship.
 
 F0 lists only frameworks whose example is green, and grows as F1 to F3 ship. Take its versions
 from the examples' `package.json` files at build time, so the table can't fall out of step
@@ -306,3 +314,7 @@ Do one of these in a run when it matters more than the next page.
 - 2026-12-14: Each docs page is a real HTML file in the build (`docs/<slug>/index.html`) with
   its own title and description, so a deep link answers 200 instead of the 404 fallback, and the
   tab's title follows the page as you move around the docs.
+- 2026-12-14: Is tileloom for you? (F5): the example dashboard live on the first screen with three
+  things to try, when tileloom fits, a table of when a grid library, an embedded BI tool or an
+  internal-tool builder fits better, what tileloom doesn't do, what it adds to an app (packages,
+  measured download size, tested frameworks), and the command that runs the Vite example.
