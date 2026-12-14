@@ -487,8 +487,8 @@ when the dashboard takes over.
 
 ### What your app downloads
 
-A Vite app with one KPI tile and nothing else builds to a first JavaScript file of about 469 kB
-(144 kB gzipped), under the 500 kB above which Vite warns "Some chunks are larger than 500 kB
+A Vite app with one KPI tile and nothing else builds to a first JavaScript file of about 438 kB
+(135 kB gzipped), under the 500 kB above which Vite warns "Some chunks are larger than 500 kB
 after minification". This is what is in that file:
 
 | What                                                      | Minified     | Shared with the rest of your app                      |
@@ -497,7 +497,6 @@ after minification". This is what is in that file:
 | Zod, which the built-in widgets use for their options     | 92 kB        | Yes, if your code imports `zod` (the quickstart does) |
 | react-grid-layout's measuring and packing helpers         | about 23 kB  | No                                                    |
 | TanStack Query                                            | 36 kB        | Yes, if your app uses it                              |
-| tailwind-merge                                            | 31 kB        | No                                                    |
 | `@tileloom/react` and `@tileloom/core`                    | about 46 kB  | No                                                    |
 | The KPI widget, Lucide icons, TanStack Store and the rest | about 23 kB  | Partly                                                |
 
@@ -513,7 +512,7 @@ Other code arrives in files of its own, only when it's needed:
 - The filter editor, when someone opens Edit filters.
 - The form tile, when a dashboard has one.
 
-With a KPI tile and a line chart, the first file is about 478 kB (147 kB gzipped). Earlier
+With a KPI tile and a line chart, the first file is about 447 kB (138 kB gzipped). Earlier
 versions put the charts' code in it too, for 1,063 kB in one file. ECharts is a file of over
 500 kB by itself, so Vite still warns, naming that file.
 

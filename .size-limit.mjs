@@ -56,7 +56,6 @@ export default [
       '@tanstack/react-store',
       'class-variance-authority',
       'clsx',
-      'tailwind-merge',
       'lucide-react',
     ],
     limit: '30 kB',

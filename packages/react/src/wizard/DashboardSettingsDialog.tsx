@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import type { DashboardSettings } from '@tileloom/core';
 import { useDashboardContext } from '../dashboard-context';
-import { buttonClass, cn, inputClass } from '../lib/utils';
+import { buttonClass, cn, inputClass, primaryButtonClass } from '../lib/utils';
 import { Field } from './Field';
 import { ModalDialog } from './ModalDialog';
 
@@ -117,13 +117,7 @@ function SettingsForm({
         >
           {labels.cancel}
         </button>
-        <button
-          type="submit"
-          className={cn(
-            buttonClass,
-            'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
-          )}
-        >
+        <button type="submit" className={primaryButtonClass}>
           {labels.save}
         </button>
       </footer>

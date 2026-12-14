@@ -19,7 +19,7 @@ import { isDev } from '../dev';
 import { Message } from '../Message';
 import type { FormOptions } from '../form-widget';
 import type { InputComponents } from '../input-components';
-import { buttonClass, cn } from '../lib/utils';
+import { buttonClass, cn, primaryButtonClass } from '../lib/utils';
 import { sourceKey } from '../query-keys';
 import type { WidgetProps } from '../widget-type';
 import { FieldInput } from '../wizard/FieldInput';
@@ -81,10 +81,6 @@ const FOCUSABLE =
 const STACK = 'tl:flex tl:flex-col tl:gap-3';
 const ROW = 'tl:flex tl:flex-wrap tl:items-center tl:gap-2';
 const OUTLINED = cn(buttonClass, 'tl:border tl:border-border tl:px-3 tl:py-1.5');
-const PRIMARY = cn(
-  buttonClass,
-  'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
-);
 
 /** The form tile's component: looks the action up, then shows its form. */
 export default function FormTile({ options }: WidgetProps<FormOptions>) {
@@ -383,7 +379,7 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
           <button type="button" onClick={cancel} className={OUTLINED}>
             {labels.cancel}
           </button>
-          <button type="button" onClick={runFromButton} className={PRIMARY}>
+          <button type="button" onClick={runFromButton} className={primaryButtonClass}>
             {labels.confirm}
           </button>
         </div>
@@ -394,7 +390,7 @@ function ActionForm({ action, inputs = {} }: { action: AnyAction; inputs?: Param
             type="button"
             aria-disabled={phase === 'running' || undefined}
             onClick={submit}
-            className={PRIMARY}
+            className={primaryButtonClass}
           >
             {phase === 'running' && <Loader2 aria-hidden size={14} className="tl:animate-spin" />}
             {action.name}

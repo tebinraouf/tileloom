@@ -2224,6 +2224,7 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
          the same day in decision 197.
        - zod/mini for the widgets' option schemas (about 92 kB, but it changes exported types:
          the owner's decision) and replacing tailwind-merge (31 kB). Both are on the roadmap.
+         Done in decision 199 for tailwind-merge.
        - A spinner, preloading ECharts before the chart's data arrives (new API, or a download
          for apps that register charts but show none), splitting ECharts in two to get under
          500 kB, raising `chunkSizeWarningLimit`, and recommending Rolldown chunk settings,
@@ -2380,3 +2381,86 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
        new limit, the measurements and the reason.
      - Lowering or removing a budget entry, or loosening how size-limit measures, is still not
        allowed. A raise is only for the limit's number.
+
+199. tileloom's `cn` joins classes and doesn't merge them. Decided on 2026-12-14, from the
+     roadmap item about tailwind-merge.
+     - tailwind-merge was 30.6 kB minified (9.3 kB gzipped) of a host app's first file. It is
+       set up with the `tl` prefix, so a host's own copy never shares it, and it did one job:
+       drop the earlier of two clashing `tl:` classes inside tileloom's own components.
+     - `cn` is now `clsx`: it joins classes in order and drops falsy ones. When two classes set
+       the same property, the one later in styles.css wins, whatever their order in the
+       attribute. So no element may get two clashing classes; each call site picks one.
+     - Six kinds of element got a clashing pair. For all but the first, the class that
+       styles.css puts later was the one the merge kept, so nothing showed. Each now gets the
+       classes the merge kept:
+       - Read-only inputs: the bound inputs of a form tile and Choices set in code in Edit
+         filters. The merge dropped `tl:bg-transparent` for `tl:bg-muted`. Without it,
+         `bg-transparent` wins in styles.css and the grey fill of a read-only input goes, a
+         visible change. A read-only input now gets `inputBase` (`inputClass` without its
+         background) and `tl:bg-muted`, and any other gets `inputClass`. Not the `read-only:`
+         variant: Chromium matches it on selects too.
+       - Primary buttons (Save, Next, Add, a settings Save, an Edit filters Save and a form
+         tile's submit): six copies of `cn(buttonClass, …)` whose own hover replaced the accent
+         one. They now share `primaryButtonClass`, built from `buttonBase`, which is
+         `buttonClass` without its two hover classes (`buttonHover`).
+       - Reset filters while there's nothing to reset, and Add filter at 50 filters: the merge
+         dropped the accent hover for `tl:hover:bg-transparent tl:hover:text-inherit`. They get
+         one or the other. The transparent ones stay, so a host's `button:hover` rule can't
+         show through (decision 194).
+       - The Edit filters dialog's own buttons: Add filter and Cancel overrode the card size
+         `tl:px-2.5 tl:py-1`. The dialog's `Button` takes `size` and `hover`, with those
+         defaults.
+       - The chosen widget type in the wizard gets `tl:border-foreground/60` instead of
+         `tl:border-border`, not both.
+       - A tile's Remove button keeps the accent fill and gets `tl:hover:text-destructive`
+         instead of `tl:hover:text-accent-foreground`.
+     - No merge of our own: a version that knows which classes clash is a small copy of
+       tailwind-merge, and the initial load has no room for it.
+     - `<Dashboard className>` still goes through `cn`. Plain host classes work as before. A
+       host's `tl:` class that clashes with the root's is now kept next to it instead of
+       replacing it; `tl:` classes from the host were never supported (decision 28). Whitespace
+       in `className` is no longer tidied. `inputClass`, which hosts get through FilterBar's
+       `inputProps`, keeps its exact text, and `buttonClass` its classes.
+     - Kept so: `tailwind-merge` is a devDependency of `@tileloom/react`, used only by
+       `no-clash.test.tsx`. It renders view mode, a bound and a busy form tile, filters with
+       Reset unavailable, edit mode, the wizard with a type chosen, the settings and Edit
+       filters with choices set in code and 50 filters, and checks that tailwind-merge would
+       drop no class of any element. Run against the old call sites it finds all six.
+       Tests for each call site check both branches. ESLint's `no-restricted-imports` stops an
+       import of tailwind-merge in `packages/*/src` outside tests. A build test checks that no
+       published package's built files import it and no `dependencies` or `peerDependencies`
+       list it, and `tests/host-bundle.test.ts` that neither test app bundles it.
+       `.size-limit.mjs` no longer leaves it out of the own-code entry, so bringing it back
+       would add about 9 kB (Brotli) to that entry and take it over its 30 kB limit.
+     - Room in the initial load. Leaving the merge out saved 52 B there, but `buttonBase`,
+       `buttonHover`, `primaryButtonClass` and `inputBase` sit in the same shared chunk, so the
+       initial load went from 13,239 B to 13,341 B, over its 13.25 kB limit. Over 100 random
+       sets of chunk names it measured 13,301 B to 13,368 B, so no name change would have
+       fitted. Main itself measures 13,227 B to 13,306 B over 300 such sets, over the limit for
+       most of them. The fix is a file fewer: `form-widget.tsx` had a chunk
+       of its own in the initial load (858 B before Brotli), only because the wizard imported
+       `formWidget` to recognize the form tile by its component. That lazy component now lives
+       in `dashboard-context.ts`, which the wizard imports anyway, and the wizard compares
+       with it. `form-widget.tsx` is reached from `index.js` alone and is built into it. A
+       renamed or respread form tile is still recognized, as before. `FieldInput` picks its
+       class string without `cn`, so the shared lazy chunk doesn't import it.
+     - Sizes, Vite 8.4.2, as built: a KPI-only app's first file went from 468,666 B (144 kB
+       gzipped) to 438,084 B (135 kB gzipped); with a line chart, from 477,612 B to 447,028 B
+       (138 kB gzipped). Brotli, files as built: initial load 13,239 B to 13,093 B, and 13,091 B
+       to 13,151 B over 100 random sets of chunk names; shared lazy chunks 1,200 B to 1,210 B
+       (1,203 B to 1,228 B over the same sets); own code 26,747 B to 26,748 B; wizard 7,371 B
+       to 7,316 B; form tile 3,734 B to 3,705 B; edit filters 4,478 B to 4,484 B; styles.css
+       unchanged at 4,180 B. No limit changed.
+     - The old `utils.test.ts` was the only place that named `tl:hover:bg-muted`, and Tailwind
+       reads test files, so styles.css had that rule because of it. The new test still names it
+       and styles.css is unchanged. Dropping the rule is left for later.
+     - Checked in Chromium against main's Storybook: computed background, color, border, padding,
+       opacity, box shadow and cursor of every `tl:` element, and of every button and label
+       while hovered, are the same in 14 states: a form tile with bound inputs, its default and
+       rejected states, filters with Reset unavailable, edit mode, a focus ring, the wizard
+       with an error and with a type chosen, its second step, the settings, Edit filters, right
+       to left, and edit mode and filters at 360px.
+     - Left out: a merge of our own or a switch for one; merging a host's `tl:` classes on the
+       root; lowering any limit; the button classes of `@tileloom/app`, which have clashes of
+       their own; removing the unused `class-variance-authority` dependency; any change to how
+       things look.

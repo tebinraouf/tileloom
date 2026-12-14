@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, lazy, useContext } from 'react';
 import type * as z4 from 'zod/v4/core';
 import type { DashboardVariable, DataSourceRegistry, WidgetTypeRegistry } from '@tileloom/core';
 import type { ActionRegistry } from '@tileloom/core/actions';
@@ -39,6 +39,14 @@ export interface DashboardContextValue {
   /** Speaks a message through the dashboard's live region. The same one twice is spoken twice. */
   announce: (message: string) => void;
 }
+
+/**
+ * The form tile's component, which loads when a dashboard shows one. It lives here, in a module
+ * the wizard imports anyway, so the wizard can recognize the form tile without importing
+ * `form-widget.tsx`. Then that file stays in `index.js` instead of a chunk of its own in the
+ * initial load (decision 199).
+ */
+export const FormTile = lazy(() => import('./form/FormTile'));
 
 export const DashboardContext = createContext<DashboardContextValue | null>(null);
 

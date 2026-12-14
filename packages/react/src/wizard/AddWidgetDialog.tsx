@@ -21,9 +21,8 @@ import {
   type FormField,
 } from '@tileloom/core/forms';
 import type { ActionRegistry } from '@tileloom/core/actions';
-import { useDashboardContext } from '../dashboard-context';
-import { formWidget } from '../form-widget';
-import { buttonClass, cn, inputClass } from '../lib/utils';
+import { FormTile, useDashboardContext } from '../dashboard-context';
+import { buttonClass, cn, inputClass, primaryButtonClass } from '../lib/utils';
 import type { ReactWidgetType } from '../widget-type';
 import { Field, warm } from './Field';
 import { checkValue, collect, initialValue } from './form-values';
@@ -87,8 +86,7 @@ const fieldsOf = (source: AnyDataSource | undefined): FormField[] =>
   describeFields(source?.paramsSchema).fields;
 
 /** True for the form tile, even when the host renamed it or gave it another `type`. */
-const isFormType = (type: ReactWidgetType | undefined): boolean =>
-  type?.component === formWidget.component;
+const isFormType = (type: ReactWidgetType | undefined): boolean => type?.component === FormTile;
 
 /**
  * A saved form tile's action id and inputs. The options come from dashboard JSON, so anything
@@ -462,8 +460,10 @@ function Wizard({
             <label
               key={option.type}
               className={cn(
-                'tl:flex tl:cursor-pointer tl:items-start tl:gap-3 tl:rounded-md tl:border tl:border-border tl:p-3 tl:text-sm',
-                option.type === typeId && 'tl:border-foreground/60 tl:bg-accent',
+                'tl:flex tl:cursor-pointer tl:items-start tl:gap-3 tl:rounded-md tl:border tl:p-3 tl:text-sm',
+                option.type === typeId
+                  ? 'tl:border-foreground/60 tl:bg-accent'
+                  : 'tl:border-border',
               )}
             >
               <input
@@ -682,13 +682,7 @@ function Wizard({
             {labels.back}
           </button>
         )}
-        <button
-          type="submit"
-          className={cn(
-            buttonClass,
-            'tl:bg-primary tl:px-3 tl:py-1.5 tl:text-primary-foreground tl:hover:bg-primary tl:hover:text-primary-foreground tl:hover:opacity-90',
-          )}
-        >
+        <button type="submit" className={primaryButtonClass}>
           {step < 2 ? labels.next : initial ? labels.save : labels.add}
         </button>
       </footer>
