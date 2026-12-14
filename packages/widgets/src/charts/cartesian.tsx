@@ -4,7 +4,7 @@ import * as z from 'zod';
 import type { SeriesResult } from '@tileloom/react';
 import { formatDate, formatValue, type FormatOptions } from '../format';
 import { DataTable } from './DataTable';
-import { EChart } from './EChart';
+import { EChart, type LoadECharts } from './EChart';
 import { toTime, xFor, type XValue } from './series';
 import type { ChartTheme } from './theme';
 
@@ -15,12 +15,15 @@ export interface ChartLabels {
   /** Heading of the x column when the result gives no `x.label`. */
   xAxis: string;
   moreRows: (shown: number, total: number) => string;
+  /** Shown in place of the chart when its drawing code couldn't be downloaded. */
+  chartFailed: string;
 }
 
 export const defaultChartLabels: ChartLabels = {
   dataTable: 'Chart data',
   xAxis: 'x',
   moreRows: (shown, total) => `first ${shown} of ${total} rows`,
+  chartFailed: "Couldn't show this chart. Reload the page to try again.",
 };
 
 /** Number format options every chart has. */
@@ -179,12 +182,15 @@ export function chartTable(
 /** The chart plus its screen-reader table. */
 export function ChartBody({
   option,
+  load,
   plotted,
   options,
   labels,
   locale,
 }: {
   option: (theme: ChartTheme) => EChartsCoreOption;
+  /** Downloads the chart type's drawing code. */
+  load: LoadECharts;
   plotted: readonly Plotted[];
   options: NumberFormat;
   labels: ChartLabels;
@@ -196,7 +202,7 @@ export function ChartBody({
   );
   return (
     <div className="tl:h-full">
-      <EChart option={option} />
+      <EChart option={option} load={load} failed={labels.chartFailed} />
       <DataTable
         caption={labels.dataTable}
         columns={table.columns}

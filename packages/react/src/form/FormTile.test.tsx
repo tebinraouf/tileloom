@@ -113,6 +113,16 @@ function setup(
 
 const form = (name = 'Create order') => screen.findByRole('group', { name });
 
+/**
+ * Edits and stops, so react-grid-layout's grid is there from then on. It mounts the tiles again
+ * when it takes over at the first Edit (decision 197), which would drop what a test typed.
+ */
+async function editOnce(rerender: (next: Partial<DashboardProps>) => void) {
+  rerender({ mode: 'edit' });
+  await screen.findByRole('button', { name: 'Edit New order' });
+  rerender({ mode: 'view' });
+}
+
 describe('the form tile', () => {
   it('shows a form generated from the action, with a bound input locked', async () => {
     setup(orderAction(async () => null));
@@ -510,12 +520,13 @@ describe('the form tile', () => {
 
   it('says so when the action is not registered', async () => {
     const { user } = setup(null, bound, { defaultMode: 'edit' });
+    // The tile can still be opened in the wizard.
+    const edit = await screen.findByRole('button', { name: 'Edit New order' });
     expect(
       await screen.findByText('The action "create-order" isn\'t registered.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create order' })).not.toBeInTheDocument();
-    // The tile can still be opened in the wizard.
-    await user.click(screen.getByRole('button', { name: 'Edit New order' }));
+    await user.click(edit);
     expect(await screen.findByRole('dialog', { name: 'Edit widget' })).toBeInTheDocument();
   });
 
@@ -632,6 +643,7 @@ describe('the form tile', () => {
   it('never runs while the dashboard is being edited', async () => {
     const run = vi.fn<Run>(async () => null);
     const { user, rerender } = setup(orderAction(run, { confirm: true }), bound, { mode: 'view' });
+    await editOnce(rerender);
     const group = await form();
     await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
     await user.click(within(group).getByRole('button', { name: 'Create order' }));
@@ -660,7 +672,14 @@ describe('the form tile', () => {
   it('still refetches, but shows nothing, when a run ends after editing started', async () => {
     let finish: () => void = () => {};
     const run = vi.fn<Run>(() => new Promise((resolve) => (finish = () => resolve(null))));
-    const { user, rerender, live, query } = setup(orderAction(run), bound, { mode: 'view' });
+    const { user, rerender, live, query } = setup(orderAction(run), bound, {
+      mode: 'view',
+      // So the tiles mounted again by editOnce don't fetch again.
+      queryClient: new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+      }),
+    });
+    await editOnce(rerender);
     const group = await form();
     await screen.findByText('count 1');
     await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
@@ -683,6 +702,7 @@ describe('the form tile', () => {
     let finish: () => void = () => {};
     const run = vi.fn<Run>(() => new Promise((resolve) => (finish = () => resolve(null))));
     const { user, rerender, live } = setup(orderAction(run), bound, { mode: 'view' });
+    await editOnce(rerender);
     const group = await form();
     await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
     await user.click(within(group).getByRole('button', { name: 'Create order' }));
@@ -710,6 +730,7 @@ describe('the form tile', () => {
       () => new Promise((_, reject) => (refuse = () => reject(new ActionError('Closed.')))),
     );
     const { user, rerender, live } = setup(orderAction(run), bound, { mode: 'view' });
+    await editOnce(rerender);
     const group = await form();
     await user.type(within(group).getByRole('textbox', { name: 'Product' }), 'Tea');
     await user.click(within(group).getByRole('button', { name: 'Create order' }));

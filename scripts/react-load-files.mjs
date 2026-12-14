@@ -1,7 +1,9 @@
 // Works out which files of @tileloom/react's ES module build a view-only dashboard downloads, for
 // the budgets in .size-limit.mjs (decision 168). The list is read from the built files because
 // chunk names contain a content hash. A reference this script can't classify stops the check: a
-// file dropped from the list without anyone noticing would go unmeasured.
+// file dropped from the list without anyone noticing would go unmeasured. `loadFiles` does the
+// same for any entry of any package's dist, which tests/build-output.test.ts uses to check what
+// each widget entry loads at first (decision 196).
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -10,7 +12,6 @@ import { join } from 'node:path';
 // such as `myimport(` or `loader.import(`. The pattern is fixed; file names are compared as plain
 // strings.
 const reference = /(?<![\w$.])(?:from|import(\()?)\s*(['"])\.\/([^'"\n]*)\2/g;
-const cantTell = "Can't tell what a view-only dashboard downloads: packages/react/dist/";
 
 /** How often `name` appears in `text`, not counting `<name>.map` in a source map comment. */
 function mentions(text, name) {
@@ -22,22 +23,32 @@ function mentions(text, name) {
 }
 
 /**
- * `initial` is index.js plus every file it reaches through static imports. Files behind
- * `import()` are not followed. `sharedLazy` is every chunk-*.js outside `initial`. Only regular
- * files directly in `distDir` are read, so a symlink is never followed.
+ * `initial` is `entry` plus every file it reaches through static imports. Files behind
+ * `import()` are not followed; `lazy` lists the ones the initial files name that way. Only
+ * regular files directly in `distDir` are read, so a symlink is never followed. `shown` is how
+ * messages name the folder, and `what` what the initial files are.
  */
-export function reactLoadFiles(distDir) {
+export function loadFiles(
+  distDir,
+  {
+    entry = 'index.js',
+    shown = 'packages/react/dist',
+    what = 'a view-only dashboard downloads',
+  } = {},
+) {
+  const cantTell = `Can't tell what ${what}: ${shown}/`;
   // Checked before the folder is read, so a missing dist gets the same message.
-  if (!lstatSync(join(distDir, 'index.js'), { throwIfNoEntry: false })?.isFile()) {
+  if (!lstatSync(join(distDir, entry), { throwIfNoEntry: false })?.isFile()) {
     throw new Error(
-      'packages/react/dist/index.js doesn\'t exist. Run "pnpm build" first; the size check reads the built files.',
+      `${shown}/${entry} doesn't exist. Run "pnpm build" first; the size check reads the built files.`,
     );
   }
   const names = readdirSync(distDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
-    .map((entry) => entry.name);
+    .filter((file) => file.isFile() && file.name.endsWith('.js'))
+    .map((file) => file.name);
 
-  const initial = new Set(['index.js']);
+  const initial = new Set([entry]);
+  const lazy = new Set();
   for (const file of initial) {
     const text = readFileSync(join(distDir, file), 'utf8');
     const references = [...text.matchAll(reference)].map((match) => ({
@@ -63,11 +74,25 @@ export function reactLoadFiles(distDir) {
         );
       }
       if (known.some((found) => !found.dynamic)) initial.add(name);
+      else if (known.length) lazy.add(name);
     }
   }
 
   return {
     initial: [...initial].sort(),
-    sharedLazy: names.filter((name) => name.startsWith('chunk-') && !initial.has(name)).sort(),
+    lazy: [...lazy].filter((name) => !initial.has(name)).sort(),
+    names,
+  };
+}
+
+/**
+ * `initial` is index.js plus every file it reaches through static imports. `sharedLazy` is every
+ * chunk-*.js outside `initial`.
+ */
+export function reactLoadFiles(distDir) {
+  const { initial, names } = loadFiles(distDir);
+  return {
+    initial,
+    sharedLazy: names.filter((name) => name.startsWith('chunk-') && !initial.includes(name)).sort(),
   };
 }

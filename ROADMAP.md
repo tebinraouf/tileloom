@@ -261,11 +261,24 @@ skips this list:
       Arabic or Hebrew app sees a garbled change line (found by the docs review of the host
       `text-align` fix, 2026-12-14). KPI numbers are now each in a `<bdi>`; charts draw left to
       right with their data's text isolated, and the legend moves to the top right (decision 195)
-- [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
+- [x] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs
       what is in that file, or make a KPI-only dashboard smaller (found writing the Vite guide,
-      2026-12-12)
+      2026-12-12). Line and bar charts now download ECharts when the first one draws, and view
+      mode no longer downloads react-grid-layout's drag-and-resize grid: the KPI-only file is
+      468 kB (145 kB gzipped) with no warning, and with a line chart the first file is 477 kB.
+      The README says what is in it (decisions 196 and 197)
+- [ ] Zod's classic API in the built-in widgets' option schemas is about 92 kB of a KPI-only
+      app's first file, because it doesn't tree-shake. `zod/mini` would save most of it, but it
+      changes the type of `kpi.optionsSchema` and the other widgets' schemas, a breaking change
+      for anyone who reads or extends them. Needs the owner's decision (decision 196)
+- [ ] Replace tailwind-merge (30.5 kB of the first file) with something smaller, or with no
+      merging where tileloom's own classes never clash (decision 196)
+- [ ] If the wizard's file fails to download, pressing Add widget throws through `React.lazy`
+      with no error boundary and takes the dashboard down. It should show a message in the
+      toolbar with Try again, as a failed grid or Edit filters download does (found while
+      building decision 197, 2026-12-14)
 - [ ] `examples/vite` under `vite preview` says "This dashboard couldn't be loaded. version: A
       dashboard must be a JSON object." where it should say its server isn't running.
       `src/api.ts` takes the HTML that `vite preview` answers `/api/dashboard` with as a

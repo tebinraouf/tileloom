@@ -17,9 +17,10 @@ npm run dev
 Open http://127.0.0.1:3000. You need Node 22.12 or newer.
 
 `npm run build` and `npm start` run the production build on the same address. The build prints
-Vite's warning about a chunk larger than 500 kB (the charting library), React Router's notes
-about flags for version 8, and several lines saying the `envFile` option is deprecated, which
-come from React Router's Vite plugin. All three are expected.
+Vite's warning about a chunk larger than 500 kB (the `echarts-line` file, which the browser
+downloads only when the line chart draws), React Router's notes about flags for version 8, and
+several lines saying the `envFile` option is deprecated, which come from React Router's Vite
+plugin. All three are expected.
 
 The app reads these environment variables:
 

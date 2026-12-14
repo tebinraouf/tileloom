@@ -1,10 +1,12 @@
 # WIP: smaller first JavaScript file (ROADMAP Next: "A new Vite app with one KPI tile ... 537 kB")
 
 ## Status
-- 2026-12-14 09:xx UTC: design spec written (below). Engineer round 1 not started.
+
+- 2026-12-14 09:xx UTC: design spec written (below). Engineer round 1 done (pnpm verify passes; examples smoke passes with CHROMIUM=/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell). Deviations: no pending spinner (line own code 3,989/4,000 B); grid-cells.ts keeps plain react-grid-layout import; grid request in its own effect; smoke Edit step has no Cancel. Found: first-Edit remount also loses unsent form-tile input and refetches stale tiles (decision 197).
 - Review rounds used: 0 of 3.
 
 ## Coordinator decisions on the spec
+
 - Budgets are never raised. The designer's option (a) "raise line/bar own-code limits to 4.25 kB" is
   NOT allowed. If `@tileloom/widgets/line (own code)` doesn't fit in 4 kB, take option (b): drop the
   pending spinner (plot area stays blank while ECharts downloads, as the server HTML is today) and trim
@@ -17,6 +19,7 @@
 ## Design spec
 
 ### 1. User problem
+
 - End users wait for one large file before any tile appears. On a slow connection that is about 7 s for
   a KPI plus line chart dashboard (344 kB gzip), and the KPI tile waits for chart code it doesn't need.
 - Developers following the Vite guide see Vite's "Some chunks are larger than 500 kB" warning on their
@@ -24,6 +27,7 @@
   wrongly blames "the charting library", and a KPI-only app contains none.
 
 ### 2. Measurements (Vite 8.4.2, React 19.3.1, packages packed from main; minified, gzip as Vite reports)
+
 KPI-only 537 kB file: react-dom+react+scheduler 218 kB; zod 92 kB; react-grid-layout 46.1 +
 react-draggable 28.0 + react-resizable 11.4 + fast-equals 3.4 + prop-types 0.7 = 89.6 kB; TanStack Query
 36 kB; tailwind-merge 30.5 kB; @tileloom/react 29.8 kB; @tileloom/core 16 kB; lucide-react 7.6 kB; KPI
@@ -34,6 +38,7 @@ zod which doesn't tree-shake. The widgets root import is already tree-shaken.
 With a line chart: 1,064 kB / 343.8 kB; `line.tsx` registers ECharts at module top.
 
 Before -> after (prototype, both parts):
+
 - KPI only: 536.9/163.6 kB warns -> 468.1/~145.7 kB no warning; grid file 68.7/18.9 kB loads on first Edit.
 - KPI + line: 1,064.4/343.8 warns -> main 476.6/~147 kB; `echarts-line-*.js` 518.1/176.0 kB loads when
   the first line chart draws (Vite still warns, naming only the ECharts file).
@@ -41,7 +46,9 @@ Before -> after (prototype, both parts):
   ECharts 518.1, grid 68.7.
 
 ### 3. Approach (no breaking change)
+
 Part A: charts download ECharts on demand (`@tileloom/widgets`).
+
 - `EChart` touches ECharts only inside effects, so server render and first client render are unchanged.
 - One small module per chart, `charts/echarts-line.ts`, `charts/echarts-bar.ts`. Registration INSIDE
   the exported function:
@@ -64,6 +71,7 @@ Part A: charts download ECharts on demand (`@tileloom/widgets`).
 - One file per chart type (two-file split measured 159.84/160 kB and +3.4 kB gzip). CJS stays one file.
 
 Part B: view mode never downloads the drag-and-resize grid (`@tileloom/react`).
+
 - New `src/EditGrid.tsx` loaded with `import()`: `<Responsive>`, `DRAG`, `STATIC`, `NO_RESIZE`,
   `resizeHandle`. Like HostField (decision 158) it imports only `react`, `react/jsx-runtime`,
   `react-grid-layout`. Props: `editing`, `width`, `layouts`, `breakpoints`, `cols`, `rowHeight`,
@@ -81,6 +89,7 @@ Part B: view mode never downloads the drag-and-resize grid (`@tileloom/react`).
   420 px RTL; only y moves by the edit toolbar height.
 
 ### 4. Flows and copy
+
 1. Fast network, KPI+line: frame sooner; both tiles show existing "Loading"; KPI shows number; chart tile
    shows small icon-only spinner centered in plot area (<300 ms usually); chart draws.
 2. Slow network: frame ~3 s instead of ~7 s; chart spinner ~3.5 s; sr-only data table ("Chart data")
@@ -100,6 +109,7 @@ Part B: view mode never downloads the drag-and-resize grid (`@tileloom/react`).
    keep working; tiles without controls. Message order in slot: `saveFailed`, this, `editFiltersFailed`.
 
 ### 5. States
+
 Chart body: data loading/empty/data error/invalid options unchanged (component doesn't render, ECharts
 not requested). Drawing code pending: `Loader2` 18 px `tl:animate-spin tl:text-muted-foreground`
 `aria-hidden`, absolutely centered over plot area, from the server too, no delay/timer. Ready: chart.
@@ -109,6 +119,7 @@ Grid: view = CSS grid always; edit pending = CSS grid without controls, wrapper 
 RGL; edit failed = toolbar alert + Try again; after first load = RGL both modes.
 
 ### 6. Accessibility, layout, keyboard
+
 - Chart spinner `aria-hidden`, no announcement; tile `aria-busy` stays tied to data loading.
 - Chart failure `role="status"`. Grid failure `role="alert"` in toolbar like `editFiltersFailed`; Try
   again named "Try again" with `aria-describedby` to the message. Focus never moves on its own.
@@ -119,6 +130,7 @@ RGL; edit failed = toolbar alert + Try again; after first load = RGL both modes.
   wizard chunk). Focus restored inside a tile by decision 150's mechanism at the hand-over.
 
 ### 7. Developer API (additive only)
+
 - `Labels.editLayoutFailed: string` in `@tileloom/react`, default
   "Couldn't load moving and resizing. Check your connection and try again."
 - `ChartLabels.chartFailed: string` in `@tileloom/widgets` (in `LineLabels`, `BarLabels`,
@@ -127,6 +139,7 @@ RGL; edit failed = toolbar alert + Try again; after first load = RGL both modes.
 - No new props, options or exports. Chunks are same-origin; CSP needs nothing new.
 
 ### 8. Budgets (`.size-limit.mjs`, never raised)
+
 Prototype: react initial 13.13/13.25 kB; react own+wizard 26.33/30; wizard chunk 7.37/8; line with
 ECharts 152.25/160; bar with ECharts 150.16/160; bar own 3.73/4; line own 4.05-4.09/4 (OVER, see
 coordinator decision above). New entry: "@tileloom/react edit grid chunk (loaded the first time someone
@@ -134,6 +147,7 @@ presses Edit, unminified)", path `packages/react/dist/EditGrid-*.js`, `rolldown:
 (515 B measured).
 
 ### 9. Tests
+
 Widgets (jsdom): EChart doesn't call init until load resolves, then setOption; spinner present while
 pending and aria-hidden (if kept); rejection shows role=status with chartFailed, table stays, no
 unhandled rejection; unmount before resolve never calls init; StrictMode exactly one instance; update
@@ -163,6 +177,7 @@ Storybook: Line and Bar stories "Drawing code loading" and "Drawing code failed"
 story-only `load`, plus RTL variants.
 
 ### 10. Docs and changeset
+
 README: rewrite "Bundle size" bullet; short "What's in your bundle" section (table; what loads later:
 ECharts on first chart draw, grid and wizard on first Edit, the form tile); Vite's warning if it appears
 names the ECharts file; react-grid-layout "Used for" -> "Moving and resizing tiles in edit mode".
@@ -181,6 +196,7 @@ line and bar charts download ECharts when the first one draws. A Vite app with o
 charts' `chartFailed`."
 
 ### 11. Left out on purpose
+
 - zod/mini for built-in widgets' option schemas (type-level breaking change to `kpi.optionsSchema`;
   owner decides).
 - Replacing tailwind-merge (own roadmap item).

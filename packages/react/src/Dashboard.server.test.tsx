@@ -239,7 +239,11 @@ describe.each(renderers)('<Dashboard> through %s', (_name, render) => {
         for (const text of state.loaded!) expect(root.textContent).toContain(text);
         expect(root.textContent).not.toContain('Loading');
         expect(root.querySelector('[role="status"]')).toBeNull();
-        expect(root.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+        // In edit mode the grid is busy until react-grid-layout's code arrives (decision 197).
+        // No tile is.
+        expect([...root.querySelectorAll('[aria-busy="true"]')]).toEqual(
+          state.props.defaultMode === 'edit' ? [root.querySelector('.tl-grid')] : [],
+        );
         expect(root.querySelectorAll('.tl-grid [aria-busy="false"]')).toHaveLength(
           state.tiles!.length,
         );

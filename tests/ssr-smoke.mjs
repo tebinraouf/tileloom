@@ -249,14 +249,21 @@ const browserCanary = expected.length > 0;
 const before = calls.revenue;
 hydrateRoot(container('view'), page(), report('view'));
 hydrateRoot(container('edit'), page({ defaultMode: 'edit' }), report('edit'));
-for (const id of ['view', 'edit']) {
+// View mode keeps the CSS grid; edit mode's grid arrives with its own file (decision 197).
+for (const [id, grid] of [
+  ['view', '.tl-grid'],
+  ['edit', '.react-grid-layout'],
+]) {
   await until(
     () =>
       container(id).textContent.includes('value 100') &&
       container(id).textContent.includes('Create order') &&
-      container(id).querySelector('.react-grid-layout'),
+      container(id).querySelector(grid),
     `the data and the form in "${id}"`,
   );
+}
+if (container('view').querySelector('.react-grid-layout')) {
+  problems.push('view mode drew the drag-and-resize grid');
 }
 await settle(50);
 // Each dashboard has its own cache, so two requests: one per dashboard, none repeated.
@@ -273,8 +280,9 @@ if (container('edit').querySelectorAll('.tl-drag-handle').length !== 2) {
 const received = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 hydrate(received, handedOver);
 const ran = calls.revenue;
-// A viewer can reach the widget's button with Tab before the scripts arrive. The grid mounts the
-// tile again when it takes over, and focus has to end up on the same button of the new tile.
+// A viewer can reach the widget's button with Tab before the scripts arrive. View mode keeps the
+// tile, so focus stays on that button. The first Edit's grid mounts the tile again, and focus
+// has to end up on the same button of the new tile (decisions 150 and 197).
 const details = () => container('data').querySelector('[data-tl-widget="revenue"] p + button');
 const reached = details();
 reached.focus();
@@ -282,14 +290,26 @@ reached.focus();
 hydrateRoot(container('data'), page({ queryClient: received }), report('data'));
 await until(
   () =>
-    container('data').querySelector('.react-grid-layout') &&
+    container('data').querySelector('button[aria-label="Refresh"]') &&
     container('data').textContent.includes('value 100') &&
     container('data').textContent.includes('Create order'),
-  'the grid, the data and the form in "data"',
+  'the measurement, the data and the form in "data"',
 );
 await settle(50);
-if (reached.isConnected)
-  problems.push('data: the tile was not mounted again, so focus proves nothing');
+if (!reached.isConnected || dom.window.document.activeElement !== reached) {
+  problems.push('data: view mode mounted the tile again or lost focus');
+}
+const editButton = [...container('data').querySelectorAll('button')].find(
+  (button) => button.textContent === 'Edit',
+);
+editButton.click();
+const again = details();
+again.focus();
+await until(() => container('data').querySelector('.react-grid-layout'), 'the grid in "data"');
+await settle(50);
+if (again.isConnected) {
+  problems.push('data: the tile was not mounted again at the first Edit, so focus proves nothing');
+}
 if (dom.window.document.activeElement !== details()) {
   problems.push("data: focus left the widget's button when the grid took over");
 }

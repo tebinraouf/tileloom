@@ -128,7 +128,7 @@ describe('the add-widget wizard', () => {
     expect(onChange.mock.lastCall![0].layout.lg).toEqual([{ i: 'kpi-1', x: 0, y: 0, w: 3, h: 2 }]);
     expect(screen.getByRole('article', { name: 'Store A' })).toBeInTheDocument();
     expect(screen.getByText('Added Store A')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Move Store A' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: 'Move Store A' })).toHaveFocus();
   });
 
   it('handles optional slots and slots no data source can fill', async () => {
@@ -288,7 +288,7 @@ describe('editing a widget', () => {
 
   it('opens the wizard filled in from the widget and saves it in place', async () => {
     const { onChange, user } = renderEditor({ dashboard: saved, contextSchema });
-    await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Store A' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
     expect(within(dialog).getByRole('radio', { name: /KPI/ })).toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -337,7 +337,7 @@ describe('editing a widget', () => {
 
   it('drops settings of the old type when the type changes', async () => {
     const { onChange, user } = renderEditor({ dashboard: saved });
-    await user.click(screen.getByRole('button', { name: 'Edit Store A' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Store A' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit widget' });
     await user.click(within(dialog).getByRole('radio', { name: /Chart/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -355,11 +355,11 @@ describe('editing a widget', () => {
     ]);
   });
 
-  it('offers no edit button for a widget type that is not registered', () => {
+  it('offers no edit button for a widget type that is not registered', async () => {
     renderEditor({
       dashboard: { ...saved, widgets: [{ id: 'sales', type: 'gauge', queries: [] }] },
     });
-    expect(screen.getByRole('button', { name: 'Remove gauge' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Remove gauge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit gauge' })).not.toBeInTheDocument();
   });
 });
@@ -408,7 +408,9 @@ describe('binding a param to a filter', () => {
   async function openDataStep(dashboard: DashboardJson, edit?: string) {
     const rendered = renderEditor({ dashboard, dataSources });
     const { user } = rendered;
-    await user.click(screen.getByRole('button', { name: edit ? `Edit ${edit}` : 'Add widget' }));
+    await user.click(
+      await screen.findByRole('button', { name: edit ? `Edit ${edit}` : 'Add widget' }),
+    );
     const dialog = await screen.findByRole('dialog');
     if (!edit) await user.click(within(dialog).getByRole('radio', { name: /KPI/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
@@ -621,7 +623,7 @@ describe('binding a param to a filter', () => {
       },
       dataSources: [coupons],
     });
-    await user.click(screen.getByRole('button', { name: 'Edit Coupons' }));
+    await user.click(await screen.findByRole('button', { name: 'Edit Coupons' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
     await user.selectOptions(source(dialog, 'code'), 'A value set here');
@@ -871,7 +873,7 @@ describe('a form tile in the wizard', () => {
     ]);
     expect(onChange.mock.lastCall![0].layout.lg).toEqual([{ i: 'form-1', x: 0, y: 0, w: 4, h: 6 }]);
     expect(screen.getByText('Added Create order')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Move Create order' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: 'Move Create order' })).toHaveFocus();
   });
 
   it('resets the bindings when the action changes, and says when nothing is filled in', async () => {

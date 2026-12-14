@@ -92,17 +92,48 @@ came with its data:
 
 - The controls are in the server's HTML. A viewer can reach them with Tab before your code has
   loaded, and they do nothing until it has, like any server-rendered button.
-- Your component is mounted twice. `<Dashboard>` first draws the tiles in a plain CSS grid, and
-  mounts them again when it has measured its width and the real grid takes over. That happens
-  right after hydration, and also on the first render of an app that only renders in the
-  browser. Effects run, clean up and run again, and state from the first mount is gone.
+- Your component stays mounted in view mode. `<Dashboard>` draws the tiles in a plain CSS grid,
+  on the server and in the browser, and keeps them there.
+- It is mounted again once, the first time someone presses Edit, when the grid that moves and
+  resizes tiles has downloaded and takes over. Effects run, clean up and run again, and state
+  from the first mount is gone. A dashboard that starts in edit mode does this right after
+  hydration.
 - Focus is carried over. If one of your controls has focus at that moment, `<Dashboard>`
   focuses the element at the same place in the new tile: the same position among the elements
   your component renders. Render the same elements in the same order for the same data and the
   viewer stays on the same control. If the element isn't there after ten frames, focus is left
   where it is.
-- tileloom's own tile buttons (refresh, and move, edit and remove while editing) are not in the
-  server's HTML. They appear when the real grid takes over.
+- tileloom's own tile buttons are not in the server's HTML. Refresh appears when the dashboard
+  has measured its width, and move, edit and remove when the editing grid takes over.
+
+## Loading a large library
+
+If your widget draws with a large library, such as a charting or mapping library, download it
+with `import()` inside an effect, the way the built-in line and bar charts load ECharts. Keep
+the promise in a module variable, so the library is requested once however many tiles use it.
+
+```tsx
+let loading: Promise<typeof import('./map-library')> | undefined;
+const load = () => (loading ??= import('./map-library'));
+
+function MapWidget({ data }: WidgetProps) {
+  const [library, setLibrary] = useState<Awaited<ReturnType<typeof load>> | false>();
+  useEffect(() => {
+    load().then(setLibrary, () => setLibrary(false));
+  }, []);
+  if (library === false) return <p role="status">Couldn't show this map.</p>;
+  // Until it arrives, draw what the server would: an empty area, or your own placeholder.
+  return library ? <library.Map points={data.primary} /> : <div className="map-area" />;
+}
+```
+
+`React.lazy` with `Suspense` looks simpler, but when a server renders the page with
+`renderToString`, a suspended component makes React hand the boundary over to the browser,
+which it reports as a recoverable error, and the tile shows "Loading" until the code arrives.
+The effect draws the same thing on the server and in the browser's first render, so hydration
+matches. If your library registers plugins or components, do it inside the function you
+import, not at the top of the module: a bundler may drop a top-level call in a package marked
+`"sideEffects": false`.
 
 ## Text and locale
 

@@ -99,3 +99,43 @@ it('hydrates KPI and chart tiles in a right-to-left page without a mismatch', as
   expect(error).not.toHaveBeenCalled();
   expect(warn).not.toHaveBeenCalled();
 });
+
+it('hydrates a chart while its drawing code is still on its way, and draws nothing yet', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.resetModules();
+  // An import() that never settles, as on a slow connection (decision 196).
+  vi.doMock('./charts/echarts-line', () => new Promise(() => {}));
+  try {
+    const { createLineWidget: create } = await import('./line');
+    const echarts = await import('echarts/core');
+    const error = vi.spyOn(console, 'error');
+    const onRecoverableError = vi.fn();
+    const page = tile(create({ locale: 'en-US' }), {
+      primary: [{ shape: 'series', data: sales }],
+    });
+    const html = renderToString(page);
+    const container = document.createElement('div');
+    container.append(...new DOMParser().parseFromString(html, 'text/html').body.childNodes);
+    document.body.append(container);
+    const before = container.innerHTML;
+    env.IS_REACT_ACT_ENVIRONMENT = true;
+    await act(async () => {
+      root = hydrateRoot(container, page, { onRecoverableError });
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(container.innerHTML).toBe(before);
+    expect(container.querySelector('[dir="ltr"]')).toBeEmptyDOMElement();
+    expect(container.querySelector('table')).not.toBeNull();
+    expect(echarts.init).not.toHaveBeenCalled();
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    vi.doUnmock('./charts/echarts-line');
+  }
+});

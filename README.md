@@ -31,8 +31,9 @@ These are the design goals for 0.1.0. The [roadmap](ROADMAP.md) tracks which are
 - No theme of its own: the dashboard takes on your page's colors, font and light or dark mode.
   Set `--tl-*` CSS variables to adjust it, or import the shadcn preset to reuse your shadcn
   tokens. The stylesheet only applies inside the dashboard, and your app doesn't need Tailwind.
-- Bundle size is checked on every pull request, and edit-mode code and charts load only when
-  they're used.
+- Bundle size is checked on every pull request. A view-only dashboard downloads no editing
+  code, and ECharts downloads when the first chart draws (see
+  [What's in your bundle](#whats-in-your-bundle)).
 
 ## Packages
 
@@ -96,7 +97,7 @@ automatically as dependencies, and each is worth a look on its own.
 | [TanStack Store](https://tanstack.com/store)                                | Editor state: the draft dashboard and undo        | `react`   |
 | [TanStack Table](https://tanstack.com/table)                                | The table widget                                  | `widgets` |
 | [TanStack Virtual](https://tanstack.com/virtual)                            | Rendering long tables and lists                   | `widgets` |
-| [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Draggable, resizable, responsive grid             | `react`   |
+| [react-grid-layout](https://github.com/react-grid-layout/react-grid-layout) | Moving and resizing tiles in edit mode            | `react`   |
 | [Zod](https://zod.dev)                                                      | Schemas for dashboards, params and widget options | `core`    |
 | [shadcn/ui](https://ui.shadcn.com)                                          | UI components for the wizard and widget chrome    | `react`   |
 | [Tailwind CSS](https://tailwindcss.com)                                     | Styling, compiled to one CSS file at build time   | `react`   |
@@ -110,6 +111,31 @@ Development tooling: [pnpm](https://pnpm.io), [TypeScript](https://www.typescrip
 [Storybook](https://storybook.js.org), [Changesets](https://github.com/changesets/changesets),
 [size-limit](https://github.com/ai/size-limit), [publint](https://publint.dev) and
 [Are the Types Wrong?](https://arethetypeswrong.github.io).
+
+## What's in your bundle
+
+A Vite app built with Vite 8.4.2 and React 19.3.1, minified, with gzip sizes as Vite reports
+them:
+
+| App                         | First JavaScript file   | Downloaded when a chart draws    |
+| --------------------------- | ----------------------- | -------------------------------- |
+| One KPI tile                | 468 kB (145 kB gzipped) | nothing                          |
+| A KPI tile and a line chart | 477 kB (149 kB gzipped) | ECharts, 518 kB (176 kB gzipped) |
+
+Most of the first file is React and React DOM (about 218 kB), Zod (92 kB), TanStack Query
+(36 kB) and tailwind-merge (30 kB). tileloom's own code is about 50 kB of it, with the KPI card.
+
+Other files arrive when they're needed:
+
+- ECharts, when the first line or bar chart on the page draws. Each chart type has its own file.
+  Until it arrives the plot area is blank, and the screen-reader table is already there.
+- The drag-and-resize grid (react-grid-layout, about 69 kB) and the add-widget wizard, the first
+  time someone presses Edit.
+- The form tile, the Edit filters dialog and the frames for your own input components, when a
+  dashboard has one or someone opens it.
+
+Vite warns about files larger than 500 kB. An app with a line or bar chart still gets that
+warning, and it names the ECharts file, which is only downloaded once a chart draws.
 
 ## Quickstart
 

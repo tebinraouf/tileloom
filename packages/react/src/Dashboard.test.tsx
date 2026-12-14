@@ -437,6 +437,7 @@ describe('<Dashboard> in view mode', () => {
       formEditing: 'L-form-editing',
       editFilters: 'L-edit-filters',
       editFiltersFailed: 'L-edit-filters-failed',
+      editLayoutFailed: 'L-edit-layout-failed',
     };
     const nothing = defineDataSource({
       id: 'nothing',
@@ -534,10 +535,10 @@ describe('<Dashboard> in edit mode', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(onModeChange).toHaveBeenLastCalledWith('edit');
-    expect(screen.getByRole('button', { name: 'Move Alpha' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Move Alpha' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
     expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
     const draft = onChange.mock.lastCall![0] as DashboardJson;
@@ -555,7 +556,7 @@ describe('<Dashboard> in edit mode', () => {
     const onSave = vi.fn();
     renderDashboard(twoWidgets(), { onSave });
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
@@ -567,7 +568,7 @@ describe('<Dashboard> in edit mode', () => {
     const onSave = vi.fn(() => new Promise<void>((_, fail) => (reject = fail)));
     renderDashboard(twoWidgets(), { onSave });
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: 'Remove Beta' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Beta' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
     reject(new Error('offline'));
@@ -587,8 +588,8 @@ describe('<Dashboard> in edit mode', () => {
     expect(undo).toBeDisabled();
     expect(redo).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
-    await user.click(screen.getByRole('button', { name: 'Remove Beta' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Beta' }));
     expect(screen.queryAllByRole('article')).toHaveLength(0);
 
     await user.click(undo);
@@ -608,7 +609,7 @@ describe('<Dashboard> in edit mode', () => {
 
     // A new change after undoing clears what could be redone.
     await user.click(undo);
-    await user.click(screen.getByRole('button', { name: 'Remove Beta' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Beta' }));
     expect(redo).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -619,7 +620,7 @@ describe('<Dashboard> in edit mode', () => {
     const user = userEvent.setup();
     renderDashboard(twoWidgets());
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
     await user.keyboard('{Control>}z{/Control}');
     expect(screen.getByRole('article', { name: 'Alpha' })).toBeInTheDocument();
     await user.keyboard('{Control>}{Shift>}z{/Shift}{/Control}');
@@ -636,7 +637,7 @@ describe('<Dashboard> in edit mode', () => {
     try {
       renderDashboard(twoWidgets());
       await user.click(screen.getByRole('button', { name: 'Edit' }));
-      await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+      await user.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
       field.focus();
       await user.keyboard('{Control>}z{/Control}');
       expect(screen.queryByRole('article', { name: 'Alpha' })).not.toBeInTheDocument();
@@ -649,7 +650,7 @@ describe('<Dashboard> in edit mode', () => {
     const user = userEvent.setup();
     renderDashboard(twoWidgets());
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('button', { name: 'Remove Alpha' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Alpha' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -667,9 +668,9 @@ describe('<Dashboard> in edit mode', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
-  it('can start in edit mode and hide the Edit button', () => {
+  it('can start in edit mode and hide the Edit button', async () => {
     const { unmount } = renderDashboard(twoWidgets(), { defaultMode: 'edit' });
-    expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument();
     unmount();
     renderDashboard(dashboardWith([]), { canEdit: false });
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
@@ -681,7 +682,7 @@ describe('<Dashboard> in edit mode', () => {
     // jsdom has no layout, so give the grid a desktop width (the `lg` breakpoint).
     using _width = stubWidth(1280);
     renderDashboard(twoWidgets(), { defaultMode: 'edit', onChange });
-    const handle = screen.getByRole('button', { name: 'Move Alpha' });
+    const handle = await screen.findByRole('button', { name: 'Move Alpha' });
     expect(handle).toHaveAccessibleDescription(defaultLabels.keyboardHint);
 
     handle.focus();
@@ -710,7 +711,7 @@ describe('<Dashboard> in edit mode', () => {
         widgetMoved: (title, column, row) => `${title} → ${column}/${row}`,
       },
     });
-    const handle = screen.getByRole('button', { name: 'Move Alpha' });
+    const handle = await screen.findByRole('button', { name: 'Move Alpha' });
     expect(handle).toHaveAccessibleDescription('Pfeiltasten');
     handle.focus();
     await user.keyboard('{ArrowRight}');
@@ -729,7 +730,7 @@ describe('<Dashboard> in edit mode', () => {
       defaultMode: 'edit',
       onChange,
     });
-    await user.click(screen.getByRole('button', { name: 'Remove Old' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove Old' }));
     expect(onChange.mock.lastCall![0].widgets).toEqual([]);
   });
 });

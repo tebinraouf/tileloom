@@ -1,16 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import * as z from 'zod';
-import { use as registerECharts, type ComposeOption } from 'echarts/core';
-import { BarChart, type BarSeriesOption } from 'echarts/charts';
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  type GridComponentOption,
-  type LegendComponentOption,
-  type TooltipComponentOption,
+import type { ComposeOption } from 'echarts/core';
+import type { BarSeriesOption } from 'echarts/charts';
+import type {
+  GridComponentOption,
+  LegendComponentOption,
+  TooltipComponentOption,
 } from 'echarts/components';
-import { SVGRenderer } from 'echarts/renderers';
 import { ChartColumn } from 'lucide-react';
 import { defineWidgetType, type SeriesResult, type WidgetProps } from '@tileloom/react';
 import {
@@ -27,9 +23,13 @@ import {
 } from './charts/cartesian';
 import { useStable } from './charts/DataTable';
 import { seriesOf, xFor } from './charts/series';
+import type { LoadECharts } from './charts/EChart';
 import type { ChartTheme } from './charts/theme';
 
-registerECharts([BarChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+// ECharts is downloaded when the first bar chart draws, once per page (decision 196). A
+// failed download stays failed until the page reloads.
+let engine: ReturnType<LoadECharts> | undefined;
+const load = () => (engine ??= import('./charts/echarts-bar'));
 
 type BarOption = ComposeOption<
   BarSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
@@ -138,6 +138,7 @@ function BarChartWidget({
   return (
     <ChartBody
       option={option}
+      load={load}
       plotted={plotted}
       options={options}
       labels={labels}

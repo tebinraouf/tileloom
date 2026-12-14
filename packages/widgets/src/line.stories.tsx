@@ -1,5 +1,8 @@
 import { Dashboard, defineDataSource, type DashboardJson } from '@tileloom/react';
+import type { ReactNode } from 'react';
 import preview from '../../../.storybook/preview';
+import { ChartBody, defaultChartLabels, plottedOf } from './charts/cartesian';
+import type { LoadECharts } from './charts/EChart';
 import { createLineWidget, line } from './line';
 
 // Sample data only. A real app's data sources call its own API.
@@ -203,4 +206,76 @@ export const RightToLeft = meta.story({
       </div>
     );
   },
+});
+
+// The plot area while ECharts downloads and after the download failed (decision 196), drawn
+// with a stand-in for the chart's import(). The box is about the plot area of the smallest tile.
+const pending: LoadECharts = () => new Promise(() => {});
+const failed: LoadECharts = () => Promise.reject(new Error('Story: the download failed'));
+const sample = plottedOf([
+  {
+    x: { type: 'string', label: 'Month' },
+    series: [{ key: 'revenue', label: 'Revenue', points: [['Jul', 42000]] }],
+  },
+]);
+
+function PlotArea({
+  load,
+  labels = defaultChartLabels,
+}: {
+  load: LoadECharts;
+  labels?: typeof defaultChartLabels;
+}) {
+  return (
+    <div className="tl-root" style={{ width: 220, height: 120, border: '1px dashed currentColor' }}>
+      <ChartBody
+        option={() => ({})}
+        load={load}
+        plotted={sample}
+        options={{ format: 'number' }}
+        labels={labels}
+        locale="en-US"
+      />
+    </div>
+  );
+}
+
+const arabic = {
+  ...defaultChartLabels,
+  chartFailed: 'تعذّر عرض هذا المخطط. أعد تحميل الصفحة للمحاولة مرة أخرى.',
+};
+
+const states = (children: ReactNode, dir?: 'rtl') => (
+  <div
+    dir={dir}
+    lang={dir ? 'ar' : undefined}
+    style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}
+  >
+    {children}
+  </div>
+);
+
+/** The plot area stays blank while ECharts downloads, as in a server's HTML. */
+export const DrawingCodeLoading = meta.story({
+  name: 'Drawing code loading',
+  render: () => states(<PlotArea load={pending} />),
+});
+
+/**
+ * When ECharts can't be downloaded, the plot area says so. The screen-reader table stays. Change
+ * the text with `createLineWidget({ labels: { chartFailed } })`.
+ */
+export const DrawingCodeFailed = meta.story({
+  name: 'Drawing code failed',
+  render: () => states(<PlotArea load={failed} />),
+});
+
+export const DrawingCodeLoadingRightToLeft = meta.story({
+  name: 'Drawing code loading, right to left',
+  render: () => states(<PlotArea load={pending} labels={arabic} />, 'rtl'),
+});
+
+export const DrawingCodeFailedRightToLeft = meta.story({
+  name: 'Drawing code failed, right to left',
+  render: () => states(<PlotArea load={failed} labels={arabic} />, 'rtl'),
 });

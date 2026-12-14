@@ -60,10 +60,13 @@ Agreed before 0.1.0. When one of these changes, edit the entry and say why.
 
 - The add-widget wizard (with TanStack Form and `@tileloom/core/forms`) is a separate chunk,
   loaded with `React.lazy` when edit mode starts, so it's usually ready by the time someone
-  presses Add widget. Drag handles stay in the main bundle: they're small and use
-  react-grid-layout, which view mode needs anyway. The maths behind moving and resizing a tile
-  with the keyboard moved into the wizard chunk with decision 100, to pay for server rendering
-  within the 14 kB budget. Once the chunk is there a key press applies at once, as it did
+  presses Add widget. Drag handles stayed in the main bundle at first, because view mode drew
+  react-grid-layout's grid anyway. Since decision 197 view mode keeps its CSS grid, and the
+  grid with react-draggable and react-resizable is a file of its own, requested with the wizard.
+  Line and bar charts also download ECharts with `import()` when the first one draws (decision
+  196), so an app with charts doesn't wait for ECharts before its first tile. The maths
+  behind moving and resizing a tile with the keyboard moved into the wizard chunk with decision
+  100, to pay for server rendering within the 14 kB budget. Once the chunk is there a key press applies at once, as it did
   before. Keys pressed earlier wait and then apply in order, one cell each; they are dropped if
   editing ends first, and do nothing if the chunk can't be downloaded. Only the ESM build is
   split; the
@@ -752,9 +755,10 @@ Decided on 2026-12-10, while building the first step of decision 89.
 
 100. Until a dashboard has measured its container, tileloom places the tiles itself with a CSS
      grid. That covers the server, hydration, and the first commit of an app that only renders
-     in the browser. react-grid-layout mounts after the first measurement, into the same
-     places. It can't be the one to render on the server: its grid calls `useLayoutEffect`,
-     which React 18 warns about there, it needs a width in pixels that a server doesn't have,
+     in the browser. react-grid-layout mounted after the first measurement, into the same
+     places. Since decision 197 view mode stays on the CSS grid after the measurement too, and
+     react-grid-layout takes over the first time someone presses Edit. It can't be the one to
+     render on the server: its grid calls `useLayoutEffect`, which React 18 warns about there, it needs a width in pixels that a server doesn't have,
      and its own advice for servers (`measureBeforeMount`) is to render no grid at all.
      Guessing a width (it defaults to 1280px) made narrow pages overflow until the scripts ran
      and then slide into place.
@@ -1343,7 +1347,11 @@ Decided on 2026-12-11, for the second step of decision 89.
      pre-measure grid can hold things that take focus. (The first version of this decision
      said it couldn't. The review found the table widget's buttons.) The tiles are mounted
      again when react-grid-layout takes over, so a control that had focus would leave it on
-     `<body>`. `<Dashboard>` puts it back:
+     `<body>`. `<Dashboard>` puts it back. Since decision 197 that hand-over happens at the
+     first Edit, not at the measurement, so the mechanism below now does its job there: someone
+     who tabs into a table's sort buttons while the grid's file downloads keeps focus on the
+     same button. The CSS grid's ref is now stable (`useCallback`), because the grid stays in
+     view mode and an inline ref would be called with `null` on every render:
 
 - The grid drawn before the measurement has a ref. React calls it with `null` while the old
   tiles are still in the document, and that is when `<Dashboard>` notes which tile has focus
@@ -2133,3 +2141,112 @@ right-to-left page.
        direction of user text inside custom widgets, and two chart problems that look the same
        in left-to-right pages. A horizontal bar chart's rotated axis name overlaps long
        category names, and at 3×3 the value-axis labels crowd together.
+
+## What a dashboard downloads
+
+Decided on 2026-12-14, from the roadmap item about the 537 kB file a Vite app with one KPI tile
+builds to. Measured with Vite 8.4.2 and React 19.3.1, minified, gzip as Vite reports it. That
+file held React and React DOM (218 kB), Zod (92 kB), react-grid-layout with react-draggable,
+react-resizable, fast-equals and prop-types (89.6 kB), TanStack Query (36 kB), tailwind-merge
+(30.5 kB) and tileloom (about 50 kB). With a line chart the file was 1,064 kB (343.8 kB
+gzipped), because `line.tsx` registered its ECharts parts when it was imported.
+
+196. Line and bar charts download ECharts with `import()` when the first chart of that type
+     draws. `@tileloom/widgets/line` and `/bar` import only ECharts types. Each chart type has
+     one small module, `charts/echarts-line.ts` and `charts/echarts-bar.ts`, that registers its
+     parts and calls ECharts' `init`, and each widget keeps one promise for it, so the file is
+     requested once per chart type and page. A failed download stays failed until the page
+     reloads, like the host-input file of decision 158.
+     - The parts are registered inside the exported `init`, not at the top of the module. The
+       package has `"sideEffects": false`, and a module that registered at the top and
+       re-exported `init` from `echarts/core` was dropped by Rolldown: the chart drew nothing
+       and threw `ra[o] is not a constructor`. `tests/build-output.test.ts` checks the built
+       file's shape, and the examples' smoke test now waits for a drawing wider than 100px,
+       which fails in a real browser if the trap comes back.
+     - `EChart` asks for the module in an effect and keeps it in state, so a server and the
+       first render in the browser draw the same blank plot area and hydration is unchanged.
+       React.lazy with Suspense was not used: `renderToString` with a suspended lazy component
+       hands a boundary to the browser, which React reports as a recoverable error (decision
+       100). A tile unmounted before the module arrives never draws, and under StrictMode there
+       is one ECharts instance.
+     - While the module downloads the plot area is blank, as in a server's HTML. The screen-
+       reader table is there at once. The design asked for a small spinner over the plot area.
+       With it `@tileloom/widgets/line (own code)` measured 4,077 B of its 4 kB budget, and the
+       budget was not raised, so the spinner was left out. The tile's own "Loading" still
+       covers the data.
+     - If the download fails, the plot area shows a warning icon and `chartFailed` ("Couldn't
+       show this chart. Reload the page to try again.") in a `role="status"` element, centered
+       like a tile's other messages. It sits outside the chart's `dir="ltr"` host, so its text
+       follows the page's direction (decision 195). The table stays, Refresh still refetches
+       and nothing is thrown to the host. Every chart of that type shows the message.
+     - One file per chart type. Splitting ECharts' shared core into a second file measured
+       159.84 kB of the 160 kB budget for a chart with its ECharts parts and 3.4 kB more gzip
+       for a page with both chart types. The CommonJS build stays one file, as in decision 14.
+     - `scripts/react-load-files.mjs` gained `loadFiles`, which takes a dist folder and an
+       entry. The build test uses it to check that no file in the static import graph of any
+       widgets entry imports `echarts` or `zrender`, and that `line.js` and `bar.js` each reach
+       one `echarts-*.js` file, only through `import()`. `tests/host-bundle.test.ts` builds a
+       KPI-only and a KPI and line app with Vite's `build()` against `packages/*/dist`.
+     - Measured with Brotli, before and after: line chart own code 3,689 B to 3,989 B of 4 kB,
+       bar 3,317 B to 3,622 B of 4 kB, line with its ECharts parts 151.8 kB to 152.16 kB of
+       160 kB, bar 149.72 kB to 150.16 kB of 160 kB, styles.css 4,134 B to 4,146 B of 12 kB.
+       The line chart has 11 B to spare. The message's container is a grid
+       (`tl:content-center tl:justify-items-center`) rather than a flex column because that
+       measured 10 B less, and the effect has no "still mounted" flag because React ignores
+       state set after unmount. The separate `echarts-line` file alone costs 169 B, since each
+       file is compressed on its own. No budget changed.
+     - The Vite app with one KPI tile: 468 kB (145 kB gzipped), down from 537 kB, with no
+       warning. With a line chart: 477 kB (149 kB gzipped) first, and a 518 kB (176 kB gzipped)
+       ECharts file when the chart draws. Vite still warns about that file, and the README says
+       what the warning names. `examples/vite`, which also has a list, a form tile and its own
+       Zod schemas, went from 1,113 kB to 526 kB first, plus ECharts (518 kB) and the grid
+       (69 kB), so its build warns about both files.
+     - Left out: Zod's `zod/mini` for the built-in widgets' option schemas (about 92 kB; it
+       changes the type of `kpi.optionsSchema`, so the owner decides), replacing
+       tailwind-merge, starting the ECharts download when a chart tile mounts before its data
+       (needs a new widget-type field), splitting ECharts in two files, and raising Vite's
+       `chunkSizeWarningLimit`. The first two are on the roadmap.
+197. View mode never downloads react-grid-layout's drag-and-resize grid. `src/EditGrid.tsx`
+     holds `<Responsive>` with its drag, static and resize settings and the resize handle, and
+     is loaded with `import()` in the same commit as the wizard, the first time someone presses
+     Edit. Like `HostField.tsx` (decision 158) it imports nothing of tileloom's own, only
+     `react/jsx-runtime` and `react-grid-layout`, and a build test keeps it that way, so no
+     module moves into a `chunk-*` file of the initial load. `Dashboard.tsx` still imports
+     `useContainerWidth`, `getBreakpointFromWidth` and `verticalCompactor` from
+     react-grid-layout. They tree-shake to about 22 kB in a host's bundle, and react-draggable
+     and react-resizable are gone from it.
+     - View mode stays on the CSS grid of decision 100 after the measurement. Its tiles are
+       never mounted again, and data fetching still starts at the measurement. The design
+       checked layout parity at 1280px and 700px left to right and 420px right to left: x, width
+       and height are the same before and after the hand-over, and only y moves, by the edit
+       toolbar's height. The examples' smoke test checks the same at the first Edit, within
+       1px.
+     - At the first Edit the toolbar changes at once. The tiles stay where they are, without
+       tile controls, and the CSS grid has `aria-busy="true"` until the grid's file arrives
+       (about 19 kB gzipped). Then react-grid-layout takes over and the tile controls and
+       resize handles appear; tile controls now follow `editing && grid ready` rather than
+       `editing && measured`. From then on the grid stays for the page's life, in view mode too,
+       so later Edits and Cancels are instant.
+     - The hand-over mounts the tiles' contents again, once per page. A chart redraws from the
+       cache, a table's sort resets, and a form tile loses values typed but not sent. Data
+       whose `staleTime` has passed (TanStack Query's default is 0) is fetched again, as it is
+       when any tile mounts. Keeping the tiles mounted needs the two grids in one tree, which
+       decision 150 already rejected. Focus inside a tile is put back by decision 150.
+     - If the download fails, the toolbar's message slot shows `editLayoutFailed` ("Couldn't
+       load moving and resizing. Check your connection and try again.") as a `role="alert"`,
+       with a Try again button (`labels.retry`) described by the message. Try again requests the
+       file again; Chromium fetches a failed `import()` again, checked in the Vite example.
+       Leaving edit mode forgets the failure, so the next Edit asks again. Save, Cancel, Undo,
+       Redo, Add widget, Edit filters and Settings keep working, and the tiles have no
+       controls. The slot shows `saveFailed` first, then this message, then
+       `editFiltersFailed`; Try again shows only with this message. Focus never moves by
+       itself, so after a successful Try again it is on `<body>`, as after any button that goes
+       away.
+     - Server rendering with `defaultMode="edit"` sends the CSS grid with `aria-busy="true"` and
+       no tile controls, and hydrates without a mismatch.
+     - Measured with Brotli, unminified files as built: the initial load went from 13,137 B to
+       13,108 B of 13.25 kB, and the new edit grid chunk is 521 B under a new 0.75 kB budget.
+       `@tileloom/react (own code, wizard included)` went from 25.93 kB to 26.27 kB of 30 kB,
+       because the grid's file is measured on its own. No budget changed.
+     - Found while building this: if the wizard's file fails to download, Add widget throws
+       through `React.lazy` with no error boundary. That is a roadmap item of its own.

@@ -94,18 +94,30 @@ async function dashboardShown(page, title) {
   }, 'four tiles, none of them loading');
 }
 
-/** The three data tiles show what the server sent. */
+/**
+ * The three data tiles show what the server sent. The chart's drawing code arrives through
+ * import() after its data (decision 196), so the drawing is waited for. A bundler that drops
+ * the chart's registration of its ECharts parts leaves it without one.
+ */
 async function dataShown(page) {
   await until(async () => MONEY.test(await text(tile(page, 'Revenue'))), 'revenue as money');
   await tile(page, 'Top products').getByRole('listitem').first().waitFor();
-  const widths = await tile(page, 'Items sold per day')
-    .locator('canvas, svg')
-    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
-  assert.ok(
-    widths.some((width) => width > 100),
-    'the chart tile has no drawing wider than 100px',
-  );
+  await until(async () => {
+    const widths = await tile(page, 'Items sold per day')
+      .locator('canvas, svg')
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+    return widths.some((width) => width > 100);
+  }, 'a chart drawing wider than 100px');
 }
+
+/** Where each tile is on the page, by title. */
+const tileRects = (page) =>
+  page.getByRole('article').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { name: node.querySelector('h3')?.textContent, x, y, width, height };
+    }),
+  );
 
 /** Whether a request is for data: `/api/` is the one address every example serves it from. */
 const forData = (request) => new URL(request.url()).pathname.startsWith('/api/');
@@ -633,10 +645,36 @@ async function manager({
 
   step('Edit is reachable with the keyboard');
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  const viewed = await tileRects(page);
   await tabTo(page, edit);
   await page.keyboard.press('Enter');
   const save = page.getByRole('button', { name: 'Save', exact: true });
   await save.waitFor();
+
+  step('the first Edit brings the drag-and-resize grid, with the tiles where they were');
+  // The grid's code is downloaded now (decision 197). The tiles only move down by the
+  // difference in toolbar height.
+  await page.getByRole('button', { name: 'Move Revenue', exact: true }).waitFor();
+  const edited = await tileRects(page);
+  assert.deepEqual(
+    edited.map(({ name }) => name),
+    viewed.map(({ name }) => name),
+  );
+  const shift = edited[0].y - viewed[0].y;
+  for (const [index, before] of viewed.entries()) {
+    const after = edited[index];
+    for (const [what, moved] of [
+      ['x', after.x - before.x],
+      ['width', after.width - before.width],
+      ['height', after.height - before.height],
+      ['y, apart from the toolbar', after.y - before.y - shift],
+    ]) {
+      assert.ok(
+        Math.abs(moved) <= 1,
+        `${before.name} moved ${moved}px in ${what} at the first Edit`,
+      );
+    }
+  }
 
   step("the page's text-align doesn't reach the dashboard's text");
   // The Vite starter centers everything in #root. The style is gone after the reload below.
