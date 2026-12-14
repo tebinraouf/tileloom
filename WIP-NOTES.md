@@ -1,6 +1,6 @@
 # WIP: Host element CSS loose ends (decision 194)
 
-Status: engineer round 1 done (deviation: Dashboard.tsx passes resizeConfig { enabled: false, handles: [] } outside edit mode so view-mode RGL handle spans are not rendered). Next: review round 1.
+Status: review round 1 PASS (non-blocking nits only). Next: squash to main.
 
 ## Design spec
 
