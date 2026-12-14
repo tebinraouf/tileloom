@@ -395,6 +395,7 @@ function FilterCard({
               'type',
               text.type,
               (value) =>
+                value !== type &&
                 onChange({ type: value as FilterRow['type'], value: '', from: '', to: '' }),
               Object.entries(TYPES).map(([value, key]) => [value, text[key]]),
             )}

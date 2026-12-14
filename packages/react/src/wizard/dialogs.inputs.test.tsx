@@ -290,6 +290,26 @@ describe('the dropdowns and dates of Edit filters with inputComponents', () => {
     );
   });
 
+  it('keep the Default when the type already chosen is picked again', async () => {
+    const dated = { ...span, default: { from: '2026-01-01', to: '2026-01-31' } };
+    const { user, onChange } = await renderEditor({
+      dashboard: { ...dashboard, variables: [region, top, dated, search] },
+    });
+    const dialog = within(await openFilters(user));
+    const [, topCard, spanCard] = dialog.getAllByRole('group').map((card) => within(card));
+    const number = topCard!.getByRole('radio', { name: 'Number' });
+    expect(number).toHaveAttribute('aria-checked', 'true');
+    await user.click(number);
+    expect(topCard!.getByLabelText('Default')).toHaveValue('5');
+    const range = spanCard!.getByRole('radio', { name: 'Date range' });
+    expect(range).toHaveAttribute('aria-checked', 'true');
+    await user.click(range);
+    expect(spanCard!.getByLabelText('Default, from')).toHaveValue('2026-01-01');
+    expect(spanCard!.getByLabelText('Default, to')).toHaveValue('2026-01-31');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('use the translated type names', async () => {
     const { last, Select } = spySelect();
     const { user } = await renderEditor({
