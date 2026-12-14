@@ -249,6 +249,12 @@ skips this list:
       with a `tl:` class back to tileloom's layers; custom widgets, input components and text
       links keep the page's styles, and the smoke tests add the starter's rules and compare
       (decision 194)
+- [ ] Host element CSS loose ends found in review (decision 194): `@tileloom/app`'s nav links
+      now show the browser's default link style (blue, underlined) because the page's `a {}` rule
+      no longer reaches them; give them `tl:text-inherit tl:no-underline` and make the CRM smoke
+      assert it. Decision 194 says host react-grid-layout CSS reaches the resize handles, but they
+      carry a `tl:` class; say "the grid and the drop placeholder" and drop the handle from the
+      `unmarked()` allowlist in `scripts/examples/host-css.mjs`
 - [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs
