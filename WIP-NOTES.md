@@ -20,3 +20,10 @@ Round 1 (completed every check; titles, hash links, nav, 360px, XSS, secrets all
 "Not Found" for unknown paths outside /docs (site-plan item); canonical + sitemap (site-plan
 item); docs not-found page's raw head is the landing page's (status is 404, fine); React useId
 ids on demo headings (tileloom's own widgets, not docs headings); slash vs no-slash links.
+
+Round 2 (completed every check; demo, links, 360px, XSS, secrets fine). Fixed: `.../index.html`
+URLs (which GitHub Pages serves) showed the router's "Not Found" -> main.tsx swaps them for the
+folder's URL before the router starts. ROADMAP: int fields use inputmode=decimal; sideways
+table scroll box not keyboard-reachable. Left: playground has the site's title (no own page
+title), 404 dead end outside /docs and canonical/sitemap (site-plan items), focus after in-page
+links at 360px.
