@@ -4,6 +4,10 @@
 //   node scripts/examples/test.mjs           every example
 //   node scripts/examples/test.mjs vite      only the named ones
 //   node scripts/examples/test.mjs --keep    leave the temporary folder for a look afterwards
+//   node scripts/examples/test.mjs stories   only the right-to-left stories (stories.mjs)
+//
+// After the examples it builds Storybook and measures the widgets' Right to left stories in the
+// same browser (stories.mjs), so CI's examples job runs that check too.
 //
 // The folder in examples/ is never changed: each example is copied to a temporary folder, and
 // only the copy's package.json is pointed at the packed tarballs.
@@ -15,13 +19,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { chromium } from 'playwright';
 import { listExamples, workspaceVersions } from './check.mjs';
 import { smoke } from './smoke.mjs';
+import { rightToLeftStories } from './stories.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const args = process.argv.slice(2);
 const keep = args.includes('--keep');
 const named = args.filter((arg) => !arg.startsWith('--'));
+// Not an example: the Storybook check that runs after them.
+const STORIES = 'stories';
 // Matched by name at any depth, so an example can't have a source folder with one of these names.
 const NOT_COPIED = [
   'node_modules',
@@ -240,9 +248,30 @@ async function testExample(name, tmp, tarballs) {
   }
 }
 
+/** Builds Storybook from the sources and measures its Right to left stories in Chromium. */
+async function testStories(tmp) {
+  const log = (step) => console.log(`${STORIES} › ${step}`);
+  let browser;
+  try {
+    log('build');
+    const dir = path.join(tmp, 'storybook');
+    await run('pnpm', ['build-storybook', '--quiet', '--output-dir', dir], root);
+    browser = await chromium.launch(
+      process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
+    );
+    await rightToLeftStories({ browser, dir, log });
+    return true;
+  } catch (error) {
+    console.error(`\n${STORIES} failed\n${error.stack ?? error}\n`);
+    return false;
+  } finally {
+    await browser?.close();
+  }
+}
+
 async function main() {
   const all = listExamples();
-  const unknown = named.filter((name) => !all.includes(name));
+  const unknown = named.filter((name) => name !== STORIES && !all.includes(name));
   if (unknown.length > 0) {
     throw new Error(`No such example: ${unknown.join(', ')}. There are: ${all.join(', ')}`);
   }
@@ -250,15 +279,19 @@ async function main() {
   if (missing.length > 0) {
     throw new Error(`PREFETCHING names ${missing.join(', ')}, which isn't under examples/.`);
   }
-  const examples = named.length > 0 ? named : all;
+  const examples = named.length > 0 ? named.filter((name) => name !== STORIES) : all;
+  const stories = named.length === 0 || named.includes(STORIES);
   const tmp = await mkdtemp(path.join(tmpdir(), 'tileloom-examples-'));
   const failed = [];
   try {
-    console.log('packages › pack');
-    const tarballs = await pack(tmp);
-    for (const name of examples) {
-      if (!(await testExample(name, tmp, tarballs))) failed.push(name);
+    if (examples.length > 0) {
+      console.log('packages › pack');
+      const tarballs = await pack(tmp);
+      for (const name of examples) {
+        if (!(await testExample(name, tmp, tarballs))) failed.push(name);
+      }
     }
+    if (stories && !(await testStories(tmp))) failed.push(STORIES);
   } finally {
     // After a failure the folder stays, because it holds the screenshot.
     if (keep || failed.length > 0) console.log(`Left for a look: ${tmp}`);
@@ -266,11 +299,11 @@ async function main() {
   }
   if (failed.length > 0) {
     console.error(
-      `examples: ${failed.length} failed (${failed.join(', ')}), ${examples.length - failed.length} passed`,
+      `examples: ${failed.length} failed (${failed.join(', ')}), ${examples.length + Number(stories) - failed.length} passed`,
     );
     process.exit(1);
   }
-  console.log(`examples: ${examples.length} passed`);
+  console.log(`examples: ${examples.length + Number(stories)} passed`);
 }
 
 // Not when a test imports this file for `secondCopy` and `PREFETCHING`. Node gives this file's

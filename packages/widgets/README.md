@@ -27,9 +27,11 @@ import '@tileloom/react/styles.css'; // also styles the built-in widgets
   arrow and screen-reader text, so color isn't the only signal.
 - In a right-to-left page (`dir="rtl"` on `<html>` or any wrapper) the card follows the page, and
   each number keeps its own direction: `-1,200` and `+7.4%` keep the sign before the digits, and
-  `42 errors` keeps the unit after the number. Each number is in a `<bdi>`, including the ones
-  your `comparedTo` and `ofTarget` labels place, so the text is unchanged. A test that looks for
-  `getByText('vs 1,000 orders')` should use `toHaveTextContent` on its element instead.
+  `42 errors` keeps the unit after the number. Each number is in a `<bdi>`, and so is the text
+  from your `comparedTo` and `ofTarget` labels, with the numbers they place in a `<bdi>` inside
+  it. `vs $55,210` keeps its order, and so does `$55,210 مقابل`. The text is unchanged, but a
+  test that looks for `getByText('vs 1,000 orders')` should use `toHaveTextContent` on its
+  element instead.
 
 To translate its text or fix the number locale, build your own copy:
 
@@ -128,8 +130,5 @@ import { bar } from '@tileloom/widgets/bar';
   bars keep their categories on the left.
 
 `createBarWidget({ labels, locale })` works like `createKpiWidget`.
-
-In a right-to-left page, numbers keep their own direction and charts keep time running left to
-right. Pass translated `labels` and a `locale` such as `ar-EG` or `he-IL` to match your app.
 
 Questions go to [GitHub Discussions](https://github.com/tebinraouf/tileloom/discussions).

@@ -9,7 +9,7 @@ chart's first y-axis label overlaps the first data point..."
 - [x] Design spec (below), run of 2026-12-14 06:05 UTC
 - [x] Engineer (built to spec; pnpm verify passes; deviations: RTL legend at right: 0 keeps ECharts 5px padding, bdi has tl:inline for decision 194, only string bar categories isolated)
 - [x] Review round 1: CHANGES REQUIRED (2 blocking)
-- [ ] Engineer pass 2
+- [x] Engineer pass 2 (all 8 findings addressed; new CI browser check scripts/examples/stories.mjs run by test:examples)
 - [ ] Review round 2
 
 Review rounds used: 1 of 3.

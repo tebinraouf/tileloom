@@ -61,5 +61,7 @@ temporary folder, installs the tarballs there with npm, checks that one copy of 
 `@tileloom/*` package and of TanStack Query was installed, runs `npm audit` and `npm run build`,
 then starts the app, waits until it answers `GET /`, and runs the smoke test in Chromium. It
 needs a browser for Playwright: `pnpm exec playwright install chromium`. Pass names to test only
-some (`pnpm test:examples vite`), and `--keep` to keep the temporary folder. CI runs it on every
-push.
+some (`pnpm test:examples vite`), and `--keep` to keep the temporary folder. After the examples
+it builds Storybook and measures the widgets' Right to left stories in the same browser
+(`scripts/examples/stories.mjs`, decision 195); `pnpm test:examples stories` runs only that. CI
+runs it on every push.

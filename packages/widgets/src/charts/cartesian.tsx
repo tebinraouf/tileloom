@@ -103,7 +103,9 @@ export function baseOption(
       show: showLegend,
       top: 0,
       // At the start of the line: top right in a right-to-left page, swatch right of its name.
-      ...(theme.rtl ? { right: 0, align: 'right' as const } : { left: 0 }),
+      // 11 is the grid's right (16) less the legend's own padding (5), so the last name ends
+      // where the plot does. Items keep the series order, left to right, as the plot does.
+      ...(theme.rtl ? { right: 11, align: 'right' as const } : { left: 0 }),
       icon: 'roundRect',
       itemWidth: 12,
       itemHeight: 4,

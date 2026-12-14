@@ -141,7 +141,7 @@ describe('barChartOption', () => {
     const { left: _left, ...rest } = today;
     expect(barChartOption([byRegion], options(), { ...theme, rtl: true }).legend).toEqual({
       ...rest,
-      right: 0,
+      right: 11,
       align: 'right',
     });
   });

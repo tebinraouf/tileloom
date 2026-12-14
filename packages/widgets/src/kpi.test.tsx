@@ -94,7 +94,7 @@ describe('KPI card', () => {
     expect(screen.getByText('Hoch').parentElement).toHaveTextContent('Hoch+20 %');
   });
 
-  describe('in a right-to-left page', () => {
+  describe('isolates numbers', () => {
     // The change line is the paragraph that starts with the arrow and the spoken direction.
     const changeLine = (container: HTMLElement) => container.querySelector('p:has(> span)')!;
     const card = (locale: string, labels = {}) =>
@@ -131,6 +131,21 @@ describe('KPI card', () => {
       expect(screen.getByText('60%').tagName).toBe('BDI');
       expect(screen.getByText('2,000').tagName).toBe('BDI');
       expect(screen.getByText('60%').parentElement).toHaveTextContent('60% of 2,000');
+    });
+
+    // A label is a first-strong isolate of its own, so in a right-to-left page `vs 1,000` keeps
+    // its left-to-right order instead of taking the paragraph's.
+    it('puts each label in a <bdi> of its own, inside its span or paragraph', () => {
+      card('en-US');
+      for (const [text, parent] of [
+        ['vs 1,000', 'SPAN'],
+        ['60% of 2,000', 'P'],
+      ] as const) {
+        const outer = [...document.querySelectorAll('bdi')].find((b) => b.textContent === text)!;
+        expect(outer.parentElement!.tagName).toBe(parent);
+        expect(outer.parentElement!.childNodes).toHaveLength(1);
+        expect(outer.parentElement).not.toHaveAttribute('dir');
+      }
     });
 
     it('shows a label that leaves out or repeats its number as plain text', () => {

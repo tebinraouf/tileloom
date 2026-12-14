@@ -111,8 +111,9 @@ const hebrew: Partial<KpiLabels> = {
 };
 
 /**
- * The same cards, a balance below zero, and revenue in full in a 2×2 tile, where the change line
- * wraps.
+ * The same cards, a balance below zero, and revenue in full in a tile two columns wide, where the
+ * change line wraps. The narrow tiles are three rows high: at the minimum 2×2 the card is cut off
+ * (see ROADMAP.md).
  */
 const rtlDashboard = (title: string, names: [string, string, string]): DashboardJson => ({
   ...dashboard,
@@ -121,8 +122,8 @@ const rtlDashboard = (title: string, names: [string, string, string]): Dashboard
     lg: [
       { i: 'revenue', x: 0, y: 0, w: 4, h: 3 },
       { i: 'errors', x: 4, y: 0, w: 4, h: 3 },
-      { i: 'balance', x: 8, y: 0, w: 2, h: 2 },
-      { i: 'narrow', x: 10, y: 0, w: 2, h: 2 },
+      { i: 'balance', x: 8, y: 0, w: 2, h: 3 },
+      { i: 'narrow', x: 10, y: 0, w: 2, h: 3 },
     ],
   },
   widgets: [

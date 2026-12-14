@@ -139,7 +139,7 @@ describe('lineChartOption', () => {
       itemHeight: 4,
       textStyle: { color: theme.text },
     });
-    expect(rtl.legend).toMatchObject({ right: 0, align: 'right' });
+    expect(rtl.legend).toMatchObject({ right: 11, align: 'right' });
     expect(rtl.legend).not.toHaveProperty('left');
     expect(JSON.stringify(rtl.xAxis)).toBe(JSON.stringify(plain.xAxis));
     expect(JSON.stringify(rtl.yAxis)).toBe(JSON.stringify(plain.yAxis));
@@ -254,7 +254,7 @@ describe('line chart widget', () => {
     const legend = () => (chart.setOption.mock.lastCall![0] as { legend: object }).legend;
     expect(legend()).toMatchObject({ left: 0 });
     document.documentElement.dir = 'rtl';
-    await waitFor(() => expect(legend()).toMatchObject({ right: 0, align: 'right' }));
+    await waitFor(() => expect(legend()).toMatchObject({ right: 11, align: 'right' }));
     document.documentElement.removeAttribute('dir');
     await waitFor(() => expect(legend()).toMatchObject({ left: 0 }));
   });

@@ -2056,7 +2056,12 @@ right-to-left page.
        result is split on them. The pieces must be exactly the numbers passed in, each once,
        and the text without the marks must match a plain call. If not (a label that leaves out
        or repeats a number, or a number that contains a mark), the card shows the plain string.
-       Either way the text and accessible name are the same as before, character for character,
+       Either way the whole label is in a `<bdi>` of its own too. A `<bdi>` counts as a neutral
+       in the text around it, so without the outer one `vs $55,210` took the paragraph's
+       direction in a right-to-left page and drew as `$55,210 vs`, and `77% of $80,000` as
+       `$80,000 of 77%`. The outer `<bdi>` takes its direction from the label's first letter,
+       so English labels read left to right and Arabic ones (`$55,210 مقابل`) right to left.
+       The text and accessible name are the same as before, character for character,
        and the label's output is only ever rendered as text. The rejected alternative, FSI and
        PDI characters around each number, would have put invisible characters into accessible
        names and copied text. `formatValue`, `formatRatio` and `changeFrom` are unchanged.
@@ -2081,8 +2086,15 @@ right-to-left page.
        right-to-left pages, and the dashboard grid already keeps its columns left to right
        (decisions 21 and 29). Material, Mozilla and Datawrapper do mirror time axes, so a
        `mirror` option could be added later, but not as a silent default.
-     - The legend goes where reading starts: top right in a right-to-left page (`right: 0`,
-       `align: 'right'`, swatch to the right of its name), top left otherwise. `ChartTheme` gets
+     - The legend goes where reading starts: top right in a right-to-left page (`right: 11`,
+       `align: 'right'`, swatch to the right of its name), top left otherwise. 11 is the grid's
+       right margin (16) less the legend's own 5px padding, so the last name ends at the grid's
+       right edge, where the plot ends. (A line chart with categories pulls its plot in by half
+       the last x-axis label, about 16px in the story, and the legend stays at the grid's
+       edge.) The items keep the series order from left to right, so the first series is the
+       furthest from where reading starts. That is on purpose: the legend belongs to the
+       left-to-right chart, its order matches the plot's colors and the tooltip, and only its
+       place moves. `ChartTheme` gets
        an optional `rtl`, which `readChartTheme` reads from the chart element's parent. A theme
        without it gives the same legend as before, because `lineChartOption` and
        `barChartOption` are public and take a `ChartTheme`. A `dir` change on `<html>` or
@@ -2094,15 +2106,25 @@ right-to-left page.
        properties cover label output and numbers containing the marks (the text always equals
        the plain call, and only the given numbers are isolated), and any series names and
        categories (always isolated, points matching their categories, the table unchanged).
-       Measured in Chromium on the new Right to left stories: sign and unit order, the arrow's
-       side, CLDR strings drawn as Intl draws them alone, a wrapped change line with no number
-       split, y labels and horizontal-bar categories left of the plot, the legend 5px (ECharts'
-       legend padding) from the right edge, as it is from the left edge in left-to-right pages,
-       and `-500` on a Latin axis. Left-to-right KPI and bar screenshots are pixel-identical to
+       Measured in Chromium on the new Right to left stories, by `scripts/examples/stories.mjs`,
+       which `pnpm test:examples` runs after the examples on a Storybook build, so CI's
+       examples job runs it on every push: sign and unit order (`+12.2%`, `-1,200`,
+       `42 errors`), English labels in order (`vs $55,210`, `77% of $80,000`), each number
+       after (left of) the Arabic word before it (`-1,290 مقابل`, `$80,000 من 77%`), the
+       arrow right of the amount (left of it on the left-to-right Cards story), ar-EG and he-IL
+       numbers drawn as their Intl string draws alone in a right-to-left paragraph, a wrapped
+       change line with no number split and no card cut off at the bottom, y labels and
+       horizontal-bar categories left of the plot, the chart element `dir="ltr"` and its table
+       right to left, the legend ending within 1px of the grid's right edge with each swatch
+       right of its name and no items overlapping, the legend moving there when `<html>` turns
+       right to left, and `-500` on a Latin axis. Before the outer `<bdi>` and `right: 11` it
+       failed on `$55,210 vs`; with only the outer `<bdi>`, on a legend 11px past the plot.
+       The KPI story's narrow tiles are three rows high: at the minimum 2×2 a card with a label
+       and a wrapped change line is cut off, in left-to-right pages too (a roadmap item now). Left-to-right KPI and bar screenshots are pixel-identical to
        before. The line chart's SVG is identical except for the invisible FSI and PDI. Its
        screenshots differ by about 200 pixels between any two runs, before and after alike.
-     - Measured with brotli, before and after: KPI 1,775 B to 1,935 B of 3 kB, line 3,603 B to
-       3,690 B of 4 kB, bar 3,234 B to 3,319 B of 4 kB, styles.css 4,127 B to 4,134 B of 12 kB.
+     - Measured with brotli, before and after: KPI 1,775 B to 1,943 B of 3 kB, line 3,603 B to
+       3,689 B of 4 kB, bar 3,234 B to 3,317 B of 4 kB, styles.css 4,127 B to 4,134 B of 12 kB.
        No budget changed.
      - Left out: a mirrored plot, mirroring the dashboard grid, mirroring the tooltip, taking
        `locale` from `lang`, ECharts' English month names on time axes, the canvas renderer,
