@@ -21,3 +21,9 @@ heading says "right edge" since step 2 has no Edit); Try it notes the gap; "cent
 narrowed to tile titles and numbers; dropped the `dir="rtl"` claim. ROADMAP: RTL KPI change line
 garbled and chart axis overlap. Left: deep links answer 404 (shell item in site-plan.md);
 ECharts message is console.log not warn (minor, not ours).
+
+Round 2 (completed all pages; snippets, copy buttons, links, XSS, secrets all fine). Fixed:
+short-row entry now covers the starter CSS (every window above ~1130px) and the example;
+"24px" -> "enlarge" (starter's h2 is 20px at 1024px and below); "center the text in every tile"
+-> "titles and numbers" (KPI change line stays left); Try it and Variables say to skip the
+index.css step in an app with its own styles. Left: ECharts message is console.log (not ours).

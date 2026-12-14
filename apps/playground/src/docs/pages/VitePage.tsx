@@ -143,9 +143,9 @@ export default function VitePage() {
       <Code code={CREATE} label="terminal" />
       <P>
         Replace everything in <C>src/index.css</C> with the line below. The starter’s styles narrow
-        the page, center your own text and make the dashboard’s title 24px. With tileloom 0.10.0,
-        the version on npm today, they also center the text in every tile. Skip this in an app that
-        has its own styles.
+        the page, center your own text and enlarge the dashboard’s title. With tileloom 0.10.0, the
+        version on npm today, they also center the titles and numbers in every tile. Skip this in an
+        app that has its own styles.
       </P>
       <Code code={STARTER_CSS} label="src/index.css" />
 
@@ -374,20 +374,22 @@ export default function VitePage() {
       <H3 id="short-row">A row of tiles stops short of the right edge</H3>
       <P>
         That can happen in tileloom 0.10.0 when the dashboard itself is between 997 and 1200 pixels
-        wide. With the CSS from <A href="#install">step 1</A> that is a window about 1060 to 1260
-        pixels wide. At that width the dashboard uses a 10-column grid, and 0.10.0 rounds each
-        tile’s width down, so a row can end a column before the toolbar does. Make the window wider
-        or narrower and the row fills again. 0.11.0 fills the row at every width. Your saved
+        wide. With the Vite starter’s <C>src/index.css</C>, which makes the page 1126 pixels wide,
+        and in the example, that is every window wider than about 1130 pixels. With the CSS from{' '}
+        <A href="#install">step 1</A> it is a window about 1060 to 1260 pixels wide. At that width
+        the dashboard uses a 10-column grid, and 0.10.0 rounds each tile’s width down, so a row can
+        end a column before the toolbar does. Make the window wider or narrower and the row fills
+        again, unless the page caps its width. 0.11.0 fills the row at every width. Your saved
         dashboard doesn’t change either way.
       </P>
       <H3 id="big-title">The dashboard title is larger than in the demo</H3>
       <P>
-        The Vite starter’s <C>src/index.css</C> gives every <C>h2</C> a size of 24px and a bottom
-        margin, and the dashboard’s title is an <C>h2</C>, so the title grows and sits a little
-        higher than the Edit button. Replace the file as in <A href="#install">step 1</A>. In your
-        own app, write heading rules for a class or a container of yours, such as <C>.article h2</C>
-        , so they don’t reach inside the dashboard. tileloom doesn’t protect its own elements from a
-        page’s plain element rules yet.
+        The Vite starter’s <C>src/index.css</C> gives every <C>h2</C> a larger font size and a
+        bottom margin, and the dashboard’s title is an <C>h2</C>, so the title grows and sits a
+        little higher than the Edit button. Replace the file as in <A href="#install">step 1</A>. In
+        your own app, write heading rules for a class or a container of yours, such as{' '}
+        <C>.article h2</C>, so they don’t reach inside the dashboard. tileloom doesn’t protect its
+        own elements from a page’s plain element rules yet.
       </P>
       <H3 id="chunk-size">The build warns that a chunk is larger than 500 kB</H3>
       <P>
