@@ -20,3 +20,9 @@ types your app registered" (demo registers KPI, line, list, form only); non-Reac
 dashboard or charting library for the reader's framework first. ROADMAP: examples' `>=0.8.2 <1`
 range contradicts the Stability promise; wizard starts a context-provided param on "A value set
 here". Left: comparison table is cramped at 360px (scrolls inside, like every table).
+
+Round 2 (completed the page; command, links, claims vs npm, XSS, axe all fine). Fixed: lead
+says the three things to try are under the demo; step 2 says the demo keeps saves in memory;
+context bullet warns the wizard starts on a fixed value (ROADMAP item from round 1); stability
+bullet says to ask for `^0.10.0` and that the examples accept any 0.x; sizes 163/344 kB as
+measured; @tileloom/react brings core. No round 3: round 2 found no errors that stopped it.

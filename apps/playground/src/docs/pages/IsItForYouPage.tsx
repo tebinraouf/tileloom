@@ -30,7 +30,7 @@ export default function IsItForYouPage() {
         <p className="max-w-prose">
           tileloom puts a dashboard inside your React app that your users can change: they add
           tiles, pick the data each one shows, move them around and save. The data comes from
-          functions you write. Below is one running. Try it, then read the two lists after it.
+          functions you write. Below is one running, with three things to try under it.
         </p>
       }
     >
@@ -47,7 +47,8 @@ export default function IsItForYouPage() {
         <li>
           <strong>Press Edit, then Add widget.</strong> This is what your users get: they pick one
           of the widget types your app registered, then one of your data sources, then its settings.
-          Press Cancel in the dialog, then Save in the toolbar.
+          Press Cancel in the dialog, then Save in the toolbar. This demo keeps what you save in
+          memory until you reload the page.
         </li>
         <li>
           <strong>Switch to Demo Viewer.</strong> Edit is gone and the form tile says this account
@@ -67,7 +68,8 @@ export default function IsItForYouPage() {
         </li>
         <li>
           One saved dashboard should work for every customer. A tile reads values like the customer
-          id from your page’s <C>context</C>, so the saved JSON names no customer.
+          id from your page’s <C>context</C>, so the saved JSON names no customer. (In the wizard,
+          choose the page’s value under “Where … comes from”; it starts on a fixed value for now.)
         </li>
         <li>
           You want to keep dashboards where you keep everything else. A dashboard is plain JSON with
@@ -139,7 +141,9 @@ export default function IsItForYouPage() {
         </li>
         <li>
           <strong>It isn’t at 1.0.</strong> A minor version can change the API, and the changelog
-          says how to move your code. Saved dashboards always load in newer versions. The{' '}
+          says how to move your code. To choose when that happens, ask for a range like{' '}
+          <C>^0.10.0</C>; the examples’ <C>package.json</C> files accept any 0.x version. Saved
+          dashboards always load in newer versions. The{' '}
           <A href={`${REPO}#stability`}>stability policy</A> says what 1.0 waits for.
         </li>
       </ul>
@@ -149,11 +153,12 @@ export default function IsItForYouPage() {
         <li>
           Three packages to install: <C>@tileloom/react</C>, <C>@tileloom/widgets</C> and <C>zod</C>
           , which your data sources use to describe their params. Apart from each other, their only
-          peer dependencies are <C>react</C> and <C>react-dom</C>, version 18.2 or 19. MIT licensed.
+          peer dependencies are <C>react</C> and <C>react-dom</C>, version 18.2 or 19.{' '}
+          <C>@tileloom/react</C> brings <C>@tileloom/core</C> with it. MIT licensed.
         </li>
         <li>
           Download size, measured in a new Vite app. A dashboard with one KPI tile builds to about
-          165 kB of JavaScript gzipped, React included. With a line or bar chart it is about 345 kB,
+          163 kB of JavaScript gzipped, React included. With a line or bar chart it is about 344 kB,
           because of the charting library. The wizard and the other editing dialogs are separate
           files, downloaded the first time someone opens one. The{' '}
           <Doc slug="vite" hash="chunk-size">
