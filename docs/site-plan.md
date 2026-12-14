@@ -18,8 +18,16 @@ exists, what comes next and the rules every page keeps.
   (heading with a link to itself), `Code` (copy button), `Demo`, `Steps`, `Table`, `Next`.
 - An example with more than one file gets a folder in `docs/examples`, and its files import each
   other with the same relative paths a reader's `src/` would use (`./orders`, `./dashboard`).
-- Deep links rely on `dist/404.html`, a copy of `index.html` that GitHub Pages serves for any
-  unknown path.
+- Each page's title, summary and slug live in `docs/meta.ts`, which imports nothing; its
+  component is in `PAGES` in `docs/registry.ts`. Adding a page is an entry in both.
+- The build writes `dist/docs/<slug>/index.html` for every page in `meta.ts` (the
+  `docsPages` plugin in `vite.config.ts`, using `docs/static-html.ts`): the built
+  `index.html` with the page's own title and description. GitHub Pages answers a deep link with
+  200 from that file, after redirecting `/docs/<slug>` to `/docs/<slug>/`. The router accepts
+  both. `dist/404.html`, a copy of `index.html`, still catches every other path.
+  `tests/docs-html.test.ts` checks the head each file gets.
+- `DocsLayout` keeps the tab's title and the meta description in step with the page as the
+  reader moves around, and puts the site's own back when they leave the docs.
 
 ## Patterns taken from other docs
 
@@ -219,9 +227,9 @@ Changelog and roadmap stay on GitHub; the sidebar links to them.
 
 Do one of these in a run when it matters more than the next page.
 
-- [ ] (Do this one next: decision 97.) Write `dist/docs/<slug>/index.html` for each page at build time, so deep links answer with
-      200 instead of the 404 fallback (search engines skip 404 pages) and each has its own
-      title and description.
+- [ ] A `sitemap.xml` and `<link rel="canonical">` for the docs pages (decision 97). The page
+      files exist since 2026-12-14; GitHub Pages answers `/docs/vite` with a redirect to
+      `/docs/vite/`, so a canonical URL would tell search engines which one to keep.
 - [ ] A social preview image and Open Graph tags for the site (decision 97).
 - [ ] Link GitHub Discussions from the docs sidebar as the place to ask questions (decision 98).
 - [ ] Syntax colors in code blocks, without `dangerouslySetInnerHTML` (the lint rule forbids it)
@@ -286,3 +294,6 @@ Do one of these in a run when it matters more than the next page.
   rules): the four pages that replace the Vite starter's `src/index.css` give the reasons that
   still hold, and the Vite guide's troubleshooting covers centered tiles and the short row on
   0.10.0 and the starter's `h2` rule on both versions.
+- 2026-12-14: Each docs page is a real HTML file in the build (`docs/<slug>/index.html`) with
+  its own title and description, so a deep link answers 200 instead of the 404 fallback, and the
+  tab's title follows the page as you move around the docs.

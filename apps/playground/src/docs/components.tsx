@@ -27,14 +27,6 @@ export function DocPage({
   const [toc, setToc] = useState<TocItem[]>([]);
 
   useEffect(() => {
-    const previous = document.title;
-    document.title = `${entry.title} · tileloom docs`;
-    return () => {
-      document.title = previous;
-    };
-  }, [entry.title]);
-
-  useEffect(() => {
     const headings = article.current?.querySelectorAll<HTMLElement>('h2[id]') ?? [];
     setToc(Array.from(headings, (h) => ({ id: h.id, text: h.dataset.title ?? '' })));
     // The page is loaded lazily, so the browser's own jump to #heading ran before it existed.
