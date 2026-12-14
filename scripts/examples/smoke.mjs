@@ -644,6 +644,11 @@ async function manager({
   await hostElementCss(page);
 
   step('Edit is reachable with the keyboard');
+  // Something typed and not sent, which the first Edit must keep (decision 197).
+  const quantity = form.getByLabel(/^Quantity/);
+  await quantity.fill('7');
+  await quiet(open, 'the first Edit');
+  const beforeEdit = requests.length;
   const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const viewed = await tileRects(page);
   await tabTo(page, edit);
@@ -655,6 +660,16 @@ async function manager({
   // The grid's code is downloaded now (decision 197). The tiles only move down by the
   // difference in toolbar height.
   await page.getByRole('button', { name: 'Move Revenue', exact: true }).waitFor();
+  assert.ok(
+    await page.locator('.react-grid-layout').isVisible(),
+    "react-grid-layout's grid didn't take over",
+  );
+
+  step('the tiles stayed mounted: the typed quantity is kept and no data is fetched again');
+  assert.equal(await quantity.inputValue(), '7', 'the first Edit lost what was typed in the form');
+  await quiet(open, 'counting the requests of the first Edit');
+  const refetched = requests.slice(beforeEdit).filter(forData).map(sent);
+  assert.deepEqual(refetched, [], `the first Edit fetched data again: ${refetched.join(', ')}`);
   const edited = await tileRects(page);
   assert.deepEqual(
     edited.map(({ name }) => name),

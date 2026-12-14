@@ -280,9 +280,10 @@ if (container('edit').querySelectorAll('.tl-drag-handle').length !== 2) {
 const received = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
 hydrate(received, handedOver);
 const ran = calls.revenue;
-// A viewer can reach the widget's button with Tab before the scripts arrive. View mode keeps the
-// tile, so focus stays on that button. The first Edit's grid mounts the tile again, and focus
-// has to end up on the same button of the new tile (decisions 150 and 197).
+// A viewer can reach the widget's button with Tab before the scripts arrive. The tile is mounted
+// again at the measurement, when it moves into its own element, and focus has to end up on the
+// same button of the new tile (decision 150). The first Edit's grid keeps the tile mounted, so
+// focus stays on that very button (decision 197).
 const details = () => container('data').querySelector('[data-tl-widget="revenue"] p + button');
 const reached = details();
 reached.focus();
@@ -296,21 +297,23 @@ await until(
   'the measurement, the data and the form in "data"',
 );
 await settle(50);
-if (!reached.isConnected || dom.window.document.activeElement !== reached) {
-  problems.push('data: view mode mounted the tile again or lost focus');
+if (reached.isConnected)
+  problems.push('data: the tile was not mounted again, so focus proves nothing');
+if (dom.window.document.activeElement !== details()) {
+  problems.push("data: focus left the widget's button at the measurement");
 }
+const again = details();
 const editButton = [...container('data').querySelectorAll('button')].find(
   (button) => button.textContent === 'Edit',
 );
 editButton.click();
-const again = details();
 again.focus();
 await until(() => container('data').querySelector('.react-grid-layout'), 'the grid in "data"');
 await settle(50);
-if (again.isConnected) {
-  problems.push('data: the tile was not mounted again at the first Edit, so focus proves nothing');
+if (!again.isConnected || details() !== again) {
+  problems.push('data: the first Edit mounted the tile again');
 }
-if (dom.window.document.activeElement !== details()) {
+if (dom.window.document.activeElement !== again) {
   problems.push("data: focus left the widget's button when the grid took over");
 }
 if (calls.revenue !== ran) problems.push('data: the browser fetched what the server had sent');

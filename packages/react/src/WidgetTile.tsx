@@ -59,7 +59,11 @@ function TileFrame({
 }
 
 interface EditProps {
-  editing?: boolean;
+  /**
+   * True once react-grid-layout's grid has arrived (decision 197). The tile controls show only
+   * then, in edit mode, and the refresh button never shows in edit mode.
+   */
+  gridReady?: boolean;
   onRemove?: () => void;
   /** Opens the wizard for this widget. Not offered for a type that isn't registered. */
   onEdit?: () => void;
@@ -76,7 +80,7 @@ function EditControls({
   onRemove,
   onNudge,
   keyboardHintId,
-}: { title: string } & Omit<EditProps, 'editing'>) {
+}: { title: string } & Omit<EditProps, 'gridReady'>) {
   const { labels } = useDashboardContext();
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     // Which arrow it is, and what it does, is worked out with the wizard's code (decision 14).
@@ -146,10 +150,9 @@ function isAllEmpty(data: Record<string, ShapedResult[]>): boolean {
 function KnownWidget({
   widget,
   type,
-  editing,
   ...editProps
 }: { widget: WidgetInstance; type: ReactWidgetType } & EditProps) {
-  const { labels, live } = useDashboardContext();
+  const { labels, live, editing } = useDashboardContext();
   const state = useWidgetData(widget);
   // Memoized so widgets get the same options object until the options change, which keeps
   // their own memos (a chart's option, say) from rebuilding on every render.
@@ -170,7 +173,7 @@ function KnownWidget({
     (state.status === 'success' || state.status === 'error');
   const title = widget.title ?? type.name;
   const refreshButton = editing ? (
-    <EditControls title={title} {...editProps} />
+    editProps.gridReady && <EditControls title={title} {...editProps} />
   ) : canRefresh ? (
     <button
       type="button"
@@ -253,19 +256,15 @@ function KnownWidget({
 }
 
 /** One tile: the widget's component with its data, or a placeholder when its type is unknown. */
-export function WidgetTile({
-  widget,
-  editing,
-  ...editProps
-}: { widget: WidgetInstance } & EditProps) {
-  const { widgetTypes, labels } = useDashboardContext();
+export function WidgetTile({ widget, ...editProps }: { widget: WidgetInstance } & EditProps) {
+  const { widgetTypes, labels, editing } = useDashboardContext();
   const type = widgetTypes.get(widget.type);
   if (!type) {
     return (
       <TileFrame
         title={widget.title}
         actions={
-          editing ? (
+          editing && editProps.gridReady ? (
             <EditControls title={widget.title ?? widget.type} {...editProps} onEdit={undefined} />
           ) : null
         }
@@ -276,5 +275,5 @@ export function WidgetTile({
       </TileFrame>
     );
   }
-  return <KnownWidget widget={widget} type={type} editing={editing} {...editProps} />;
+  return <KnownWidget widget={widget} type={type} {...editProps} />;
 }

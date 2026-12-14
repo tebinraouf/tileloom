@@ -832,7 +832,11 @@ describe('@tileloom/react loads the drag-and-resize grid on the first Edit', () 
   it('keeps the EditGrid chunk free of other tileloom files', () => {
     const [chunk] = files.filter((file) => file.startsWith('EditGrid-'));
     const source = read(`${dist}/${chunk}`);
-    expect(packagesImported(source).sort()).toEqual(['react-grid-layout', 'react/jsx-runtime']);
+    expect(packagesImported(source).sort()).toEqual([
+      'react',
+      'react-grid-layout',
+      'react/jsx-runtime',
+    ]);
     expect(source).not.toMatch(/from\s*['"]\.|import\(/);
   });
 });

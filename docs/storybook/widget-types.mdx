@@ -92,19 +92,22 @@ came with its data:
 
 - The controls are in the server's HTML. A viewer can reach them with Tab before your code has
   loaded, and they do nothing until it has, like any server-rendered button.
-- Your component stays mounted in view mode. `<Dashboard>` draws the tiles in a plain CSS grid,
-  on the server and in the browser, and keeps them there.
-- It is mounted again once, the first time someone presses Edit, when the grid that moves and
-  resizes tiles has downloaded and takes over. Effects run, clean up and run again, and state
-  from the first mount is gone. A dashboard that starts in edit mode does this right after
-  hydration.
+- Your component is mounted twice. `<Dashboard>` first draws the tiles in a plain CSS grid, and
+  mounts them again when it has measured its width, each into an element of its own. That
+  happens right after hydration, and also on the first render of an app that only renders in
+  the browser. Effects run, clean up and run again, and state from the first mount is gone.
 - Focus is carried over. If one of your controls has focus at that moment, `<Dashboard>`
   focuses the element at the same place in the new tile: the same position among the elements
   your component renders. Render the same elements in the same order for the same data and the
   viewer stays on the same control. If the element isn't there after ten frames, focus is left
   where it is.
+- After that it stays mounted. When someone first presses Edit, the grid that moves and resizes
+  tiles downloads and takes over, and each tile's element moves into one of its cells. Your
+  component keeps its state and its data, and the control that had focus gets it back. The
+  element leaves the page for a moment, so a scrolled area inside it goes back to the top.
 - tileloom's own tile buttons are not in the server's HTML. Refresh appears when the dashboard
-  has measured its width, and move, edit and remove when the editing grid takes over.
+  has measured its width, and move, edit and remove when the editing grid takes over. Refresh
+  is hidden while editing.
 
 ## Loading a large library
 

@@ -211,7 +211,7 @@ charts' `chartFailed`."
    unsent form-tile input lost, an in-flight form run aborted (so `invalidateDataSources` never runs), all
    data refetched (default staleTime 0). Seen in the built vite example. The FormTile tests were changed
    to hide it (`editOnce(rerender)`, `staleTime: Infinity` in `FormTile.test.tsx:116-124, 646, 676-682,
-   705, 733`). Cancel during the download still hands over later, remounting in view mode. Decision 197's
+705, 733`). Cancel during the download still hands over later, remounting in view mode. Decision 197's
    claim that decision 150 rejected two grids in one tree is wrong (150 was about SSR before measurement).
    Fix: restore FormTile tests to origin/main form; keep tile subtrees stable across the hand-over.
    Coordinator choice: option (a), render each tile body after mount through a portal into a stable
@@ -234,3 +234,13 @@ charts' `chartFailed`."
    examples/tanstack-start/README.md.
 
 Security: no issues. pnpm verify PASS, pnpm audit clean.
+
+## Engineer round 2 (2026-12-14)
+
+All six findings addressed. Finding 1 via option (a): per-widget host divs + createPortal after
+measurement; EditGrid's `Cell` adopts the host in a layout effect and forwards RGL's mousedown natively.
+FormTile.test.tsx restored to origin/main (one test waits for the async "Edit New order" control).
+Deviations: header-button focus not restored if the grid arrives after Cancel (budget); two kept
+comments moved (88 B) to fit initial load (13,240 / 13,250 B); EditGrid now imports `react`.
+Known limits: scroll inside a tile resets at the hand-over; removed widgets keep an empty host until
+unmount. pnpm verify passed (WIP-NOTES formatting aside, now fixed); examples smoke passed for all four.

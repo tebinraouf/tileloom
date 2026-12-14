@@ -75,8 +75,6 @@ describe('hydrating a server-rendered <Dashboard>', () => {
     const served = container.innerHTML;
     expect(served).toContain('tl-root');
 
-    const articles = [...container.querySelectorAll('[data-tl-widget] > article')];
-
     // The browser draws exactly what the server sent, and asks for nothing yet.
     expect(await hydrate(container, page)).toBe(served);
 
@@ -85,19 +83,19 @@ describe('hydrating a server-rendered <Dashboard>', () => {
     const editing = state.props.defaultMode === 'edit' || state.props.mode === 'edit';
     const grid = editing ? '.react-grid-layout' : '.tl-grid';
     const tiles = state.tiles ?? [];
+    // From the measurement on, each tile is drawn into an element of its own, which its cell
+    // holds, so the tiles stay mounted when react-grid-layout takes over (decision 197).
+    const drawn = `${grid} > [data-tl-widget] > .tl\\:h-full > article`;
     await vi.waitFor(() => {
       for (const text of state.loaded ?? state.text) expect(container.textContent).toContain(text);
       expect(container.textContent).not.toContain('Loading');
+      expect(container.querySelectorAll(drawn)).toHaveLength(tiles.length);
       if (tiles.length) expect(container.querySelector(grid)).not.toBeNull();
     });
     expect(container.querySelector(editing ? '.tl-grid' : '.react-grid-layout')).toBeNull();
-    expect(container.querySelectorAll(`${grid} [data-tl-widget] > article`)).toHaveLength(
+    expect(container.querySelectorAll('[data-tl-widget] > .tl\\:h-full')).toHaveLength(
       tiles.length,
     );
-    // In view mode the tiles are the ones the server sent, never mounted again.
-    if (!editing) {
-      expect([...container.querySelectorAll('[data-tl-widget] > article')]).toEqual(articles);
-    }
     // In edit mode the tile controls arrive with the grid.
     expect(container.querySelectorAll('.tl-drag-handle')).toHaveLength(editing ? tiles.length : 0);
     // Resize handles only in edit mode, and with a `tl:` class, out of the page's CSS (decision 194).
@@ -300,20 +298,14 @@ describe('hydrating a server-rendered <Dashboard>', () => {
         );
       const toolbarButton = (container: Element, name: string) =>
         [...container.querySelectorAll('button')].find((found) => found.textContent === name)!;
-
-      /**
-       * Hydrates, waits for the measurement, then presses Edit in `dashboard`. Focus is then on
-       * `<body>`, as the Edit button is gone.
-       */
-      async function edit(container: HTMLElement, page: ReactNode, dashboard: Element = container) {
-        await hydrate(container, page);
-        await vi.waitFor(() =>
-          expect(dashboard.querySelector('button[aria-label="Refresh"]')).not.toBeNull(),
+      // The refresh buttons arrive with the measurement, when the tiles are drawn again into
+      // their own elements (decision 197).
+      const measured = (within: Element) =>
+        vi.waitFor(() =>
+          expect(within.querySelector('button[aria-label="Refresh"]')).not.toBeNull(),
         );
-        toolbarButton(dashboard, 'Edit').click();
-      }
 
-      it('keeps the control a viewer reached before the scripts arrived, the same element', async () => {
+      it('keeps focus on the control a viewer reached before the scripts arrived', async () => {
         const { container, page } = await served();
         // Tab reaches it: the server's HTML has the widget's buttons, though none of tileloom's.
         const before = button(container, 'orders', 'By score')!;
@@ -321,44 +313,25 @@ describe('hydrating a server-rendered <Dashboard>', () => {
         expect(document.activeElement).toBe(before);
 
         expect(await hydrate(container, page)).toBe(container.innerHTML);
-        await vi.waitFor(() =>
-          expect(container.querySelector('button[aria-label="Refresh"]')).not.toBeNull(),
-        );
-        // View mode keeps the CSS grid, so nothing is mounted again (decision 197).
-        expect(container.querySelector('.react-grid-layout')).toBeNull();
-        expect(before.isConnected).toBe(true);
-        expect(document.activeElement).toBe(before);
+        await measured(container);
+        await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
+
+        // The tile was mounted again, so it is a new button: the same one of the same tile.
+        const after = button(container.querySelector('.tl-grid')!, 'orders', 'By score');
+        expect(before.isConnected).toBe(false);
+        expect(document.activeElement).toBe(after);
         expect(onRecoverableError).not.toHaveBeenCalled();
         expect(error).not.toHaveBeenCalled();
         expect(warn).not.toHaveBeenCalled();
         expect(live(container).textContent).toBe('');
       });
 
-      it('keeps focus on a control reached while the grid of the first Edit downloads', async () => {
-        const { container, page } = await served();
-        await edit(container, page);
-        const before = button(container, 'orders', 'By score')!;
-        before.focus();
-        await vi.waitFor(() =>
-          expect(container.querySelector('.react-grid-layout')).not.toBeNull(),
-        );
-        await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
-
-        // The grid mounted the tile again, so it is a new button: the same one of the same tile.
-        const after = button(container.querySelector('.react-grid-layout')!, 'orders', 'By score');
-        expect(before.isConnected).toBe(false);
-        expect(document.activeElement).toBe(after);
-        expect(onRecoverableError).not.toHaveBeenCalled();
-        expect(error).not.toHaveBeenCalled();
-        expect(warn).not.toHaveBeenCalled();
-      });
-
       it('keeps it in the right dashboard when two on a page have the same widgets', async () => {
         const { container, page } = await served(sorter(), ['one', 'two']);
         const two = container.querySelector('#two')!;
-        await edit(container, page, two);
         button(two, 'revenue', 'By name')!.focus();
-        await vi.waitFor(() => expect(two.querySelector('.react-grid-layout')).not.toBeNull());
+        await hydrate(container, page);
+        await measured(two);
         await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
         expect(document.activeElement).toBe(button(two, 'revenue', 'By name'));
         expect(onRecoverableError).not.toHaveBeenCalled();
@@ -367,26 +340,22 @@ describe('hydrating a server-rendered <Dashboard>', () => {
 
       it('leaves focus alone when it is not in a tile', async () => {
         const { container, page } = await served();
-        await edit(container, page);
-        const save = toolbarButton(container, 'Save');
-        save.focus();
-        await vi.waitFor(() =>
-          expect(container.querySelector('.react-grid-layout')).not.toBeNull(),
-        );
+        const edit = toolbarButton(container, 'Edit');
+        edit.focus();
+        await hydrate(container, page);
+        await measured(container);
         await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(document.activeElement).toBe(save);
+        expect(document.activeElement).toBe(edit);
       });
 
       it('gives up on a control that is gone, and takes focus from nowhere later', async () => {
         let shown = true;
         const { container, page } = await served(sorter(() => shown));
-        await edit(container, page);
         button(container, 'orders', 'By score')!.focus();
-        // The widget draws no buttons when the grid mounts it.
+        await hydrate(container, page);
+        // The widget draws no buttons when it is mounted again.
         shown = false;
-        await vi.waitFor(() =>
-          expect(container.querySelector('.react-grid-layout')).not.toBeNull(),
-        );
+        await measured(container);
         expect(button(container, 'orders', 'By score')).toBeUndefined();
         // More frames than the dashboard looks for the control.
         for (let frame = 0; frame < 12; frame++) {
@@ -396,12 +365,33 @@ describe('hydrating a server-rendered <Dashboard>', () => {
 
         // The viewer has moved on, and the next render of the dashboard draws the buttons again.
         shown = true;
-        const cancel = toolbarButton(container, 'Cancel');
-        cancel.focus();
-        cancel.click();
+        const edit = toolbarButton(container, 'Edit');
+        edit.focus();
+        edit.click();
         await vi.waitFor(() => expect(button(container, 'orders', 'By score')).toBeDefined());
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(document.activeElement!.closest('[data-tl-widget]')).toBeNull();
+      });
+
+      it('keeps the same control, with focus, when the grid of the first Edit arrives', async () => {
+        const { container, page } = await served(sorter(), ['one', 'two']);
+        const two = container.querySelector('#two')!;
+        await hydrate(container, page);
+        await measured(two);
+        toolbarButton(two, 'Edit').click();
+        const before = button(two, 'revenue', 'By name')!;
+        before.focus();
+        await vi.waitFor(() => expect(two.querySelector('.react-grid-layout')).not.toBeNull());
+        await vi.waitFor(() => expect(document.activeElement).not.toBe(document.body));
+
+        // The tiles stayed mounted (decision 197): the same button, in react-grid-layout's cell.
+        expect(before.isConnected).toBe(true);
+        expect(before.closest('.react-grid-layout')).not.toBeNull();
+        expect(document.activeElement).toBe(before);
+        expect(container.querySelector('#one .react-grid-layout')).toBeNull();
+        expect(onRecoverableError).not.toHaveBeenCalled();
+        expect(error).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
       });
     });
 

@@ -1,23 +1,45 @@
+import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import type { Dashboard as DashboardJson } from '@tileloom/core';
-import { defineWidgetType } from './widget-type';
+import { defineDataSource, type Dashboard as DashboardJson } from '@tileloom/core';
+import { defineWidgetType, type WidgetProps } from './widget-type';
 
 // react-grid-layout's drag-and-resize grid is its own file, downloaded the first time someone
 // presses Edit (decision 197). These tests count, hold back or fail that download, which a test
 // that shares the module can't do.
 
+/** How many times a tile's contents have been mounted. */
+let mounts = 0;
+function Note({ data }: WidgetProps) {
+  useEffect(() => {
+    mounts++;
+  }, []);
+  const result = data.primary?.[0];
+  return result?.shape === 'scalar' ? (
+    <button type="button">Value {String(result.data.value)}</button>
+  ) : (
+    <p>Note text</p>
+  );
+}
 const note = defineWidgetType({
   type: 'note',
   name: 'Note',
-  inputs: {},
-  component: () => <p>Note text</p>,
+  inputs: { primary: { shapes: ['scalar'], required: false } },
+  component: Note,
 });
 const dashboard: DashboardJson = {
   version: 2,
   title: 'Sales',
-  layout: { lg: [{ i: 'a', x: 0, y: 0, w: 4, h: 2 }] },
-  widgets: [{ id: 'a', type: 'note', title: 'Alpha', queries: [] }],
+  layout: {
+    lg: [
+      { i: 'a', x: 0, y: 0, w: 4, h: 2 },
+      { i: 'b', x: 4, y: 0, w: 4, h: 2 },
+    ],
+  },
+  widgets: [
+    { id: 'a', type: 'note', title: 'Alpha', queries: [] },
+    { id: 'b', type: 'note', title: 'Beta', queries: [{ slot: 'primary', dataSourceId: 'sales' }] },
+  ],
 };
 
 /** A grid file that stays on its way until `arrive` is called, or fails with `fail`. */
@@ -49,16 +71,20 @@ async function setup(chunk: () => Promise<unknown>, props: Record<string, unknow
   const { Dashboard } = await import('./Dashboard');
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280);
   const onSave = vi.fn();
+  const query = vi.fn(async () => ({ value: 7 }));
+  const sales = defineDataSource({ id: 'sales', name: 'Sales', returns: 'scalar', query });
+  mounts = 0;
   const view = render(
     <Dashboard
       dashboard={dashboard}
       widgetTypes={[note]}
-      dataSources={[]}
+      dataSources={[sales]}
       onSave={onSave}
       {...props}
     />,
   );
-  return { ...view, requested, onSave };
+  await screen.findByText('Value 7');
+  return { ...view, requested, onSave, query };
 }
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
@@ -72,15 +98,20 @@ afterEach(() => {
 describe('a dashboard nobody edits', () => {
   it('never asks for the grid, and keeps its tiles in the CSS grid', async () => {
     const { container, requested } = await setup(() => vi.importActual('./EditGrid'));
-    const article = container.querySelector('[data-tl-widget="a"] > article');
     await settle();
     expect(requested).not.toHaveBeenCalled();
     expect(container.querySelector('.react-grid-layout')).toBeNull();
     const grid = container.querySelector('.tl-grid')!;
     expect(grid).not.toHaveAttribute('aria-busy');
-    // The same tile, never mounted again, now that the width is known.
-    expect(container.querySelector('[data-tl-widget="a"] > article')).toBe(article);
+    // Each tile is drawn into an element of its own, which the CSS grid's cell holds.
+    const cells = [...grid.children];
+    expect(cells.map((cell) => cell.getAttribute('data-tl-widget'))).toEqual(['a', 'b']);
+    for (const cell of cells) {
+      expect([...cell.children].map((child) => child.className)).toEqual(['tl:h-full']);
+      expect(cell.firstElementChild!.firstElementChild!.tagName).toBe('ARTICLE');
+    }
     expect(screen.getByText('Note text')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move Alpha' })).not.toBeInTheDocument();
   });
 });
@@ -88,31 +119,96 @@ describe('a dashboard nobody edits', () => {
 describe('the first Edit', () => {
   it('asks once, shows the tile controls when the grid arrives, and keeps the grid after', async () => {
     const { chunk, arrive } = heldBack();
-    const { container, requested } = await setup(chunk);
+    const { container, requested, query } = await setup(chunk);
     await settle();
+    const articles = screen.getAllByRole('article');
+    const seen = mounts;
     fireEvent.click(button('Edit'));
-    // The toolbar changes at once; the tiles stay put without controls, and the grid says it's busy.
+    // The toolbar changes at once; the tiles stay put without controls or the refresh button,
+    // and the grid says it's busy.
     expect(button('Save')).toBeInTheDocument();
     await vi.waitFor(() => expect(requested).toHaveBeenCalledTimes(1));
     expect(container.querySelector('.tl-grid')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('button', { name: 'Move Alpha' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
 
     arrive();
     expect(await screen.findByRole('button', { name: 'Move Alpha' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove Alpha' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
     expect(container.querySelector('.tl-grid')).toBeNull();
     expect(container.querySelector('.react-grid-layout')).not.toBeNull();
-    expect(container.querySelectorAll('.react-resizable-handle')).toHaveLength(1);
+    expect(container.querySelectorAll('.react-resizable-handle')).toHaveLength(2);
+    // The tiles were not mounted again: the same elements, now in react-grid-layout's cells, in
+    // the same order, and no new request for data.
+    expect(screen.getAllByRole('article')).toEqual(articles);
+    expect(articles.every((article) => article.closest('.react-grid-item'))).toBe(true);
+    expect(mounts).toBe(seen);
+    await settle();
+    expect(query).toHaveBeenCalledTimes(1);
 
     // View mode keeps the grid, without controls or handles, and the next Edit is instant.
     fireEvent.click(button('Cancel'));
     expect(container.querySelector('.react-grid-layout')).not.toBeNull();
     expect(container.querySelectorAll('.react-resizable-handle')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Move Alpha' })).not.toBeInTheDocument();
+    expect(button('Refresh')).toBeInTheDocument();
     fireEvent.click(button('Edit'));
     expect(button('Move Alpha')).toBeInTheDocument();
     await settle();
     expect(requested).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('article')).toEqual(articles);
+    expect(mounts).toBe(seen);
+  });
+
+  it('hands over without mounting the tiles again when the grid arrives after Cancel', async () => {
+    const { chunk, arrive } = heldBack();
+    const { container, query } = await setup(chunk);
+    await settle();
+    const articles = screen.getAllByRole('article');
+    const seen = mounts;
+    fireEvent.click(button('Edit'));
+    fireEvent.click(button('Cancel'));
+    expect(container.querySelector('.tl-grid')).not.toHaveAttribute('aria-busy');
+    // Focus on a control of the widget's own.
+    const value = button('Value 7');
+    value.focus();
+
+    arrive();
+    await vi.waitFor(() => expect(container.querySelector('.react-grid-layout')).not.toBeNull());
+    expect(screen.getAllByRole('article')).toEqual(articles);
+    expect(mounts).toBe(seen);
+    expect(screen.queryByRole('button', { name: 'Move Alpha' })).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.react-resizable-handle')).toHaveLength(0);
+    // The element left the document for a moment, and focus is put back on it.
+    await vi.waitFor(() => expect(value).toHaveFocus());
+    expect(button('Value 7')).toBe(value);
+    await settle();
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('drags a tile by its handle, whose events come from a portal', async () => {
+    const onChange = vi.fn();
+    // jsdom has no layout: react-grid-layout measures a drag from the cell's offset parent.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    await setup(() => vi.importActual('./EditGrid'), { onChange, defaultMode: 'edit' });
+    const handle = await screen.findByRole('button', { name: 'Move Alpha' });
+    // React draws between the browser's events, as it would in a real drag.
+    const step = async (event: () => void) => {
+      event();
+      await settle();
+    };
+    await step(() => fireEvent.mouseDown(handle, { button: 0, clientX: 10, clientY: 10 }));
+    expect(document.querySelector('.react-draggable-dragging')).toBe(
+      handle.closest('[data-tl-widget]'),
+    );
+    // Two thirds of the 1280px grid to the right: from column 0 to column 8 of 12.
+    await step(() => fireEvent.mouseMove(document, { clientX: 400, clientY: 10 }));
+    await step(() => fireEvent.mouseMove(document, { clientX: 865, clientY: 10 }));
+    await step(() => fireEvent.mouseUp(document, { clientX: 865, clientY: 10 }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const moved = onChange.mock.lastCall![0] as DashboardJson;
+    expect(moved.layout.lg.find((item) => item.i === 'a')).toMatchObject({ x: 8, y: 0 });
   });
 
   it('keeps the toolbar working while the grid is on its way', async () => {
@@ -151,6 +247,8 @@ describe('a grid download that fails', () => {
       expect(retry).not.toHaveFocus();
       expect(container.querySelector('.tl-grid')).not.toHaveAttribute('aria-busy');
       expect(screen.queryByRole('button', { name: 'Move Alpha' })).not.toBeInTheDocument();
+      // No refresh button in edit mode, with or without the grid.
+      expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
       // The rest of the toolbar works.
       expect(button('Undo')).toBeDisabled();
       expect(button('Add widget')).toBeEnabled();
@@ -168,6 +266,63 @@ describe('a grid download that fails', () => {
     } finally {
       process.off('unhandledRejection', unhandled);
     }
+  });
+
+  it('keeps Try again, and focus on it, while it asks again', async () => {
+    const attempts: (() => void)[] = [];
+    const { container, requested } = await setup(
+      () =>
+        new Promise((_, reject) => {
+          attempts.push(() => reject(new Error('offline')));
+        }),
+    );
+    await settle();
+    fireEvent.click(button('Edit'));
+    await vi.waitFor(() => expect(attempts).toHaveLength(1));
+    act(() => attempts[0]!());
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    retry.focus();
+    expect(retry).not.toHaveAttribute('aria-disabled');
+
+    fireEvent.click(retry);
+    await vi.waitFor(() => expect(attempts).toHaveLength(2));
+    // Still there while the download is on its way, with focus, and pressing it does nothing.
+    expect(button('Try again')).toBe(retry);
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
+    expect(container.querySelector('.tl-grid')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    await settle();
+    expect(requested).toHaveBeenCalledTimes(2);
+
+    // Still offline: the message comes back, and focus is still on the button.
+    act(() => attempts[1]!());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Couldn't load moving and resizing.",
+    );
+    expect(button('Try again')).toBe(retry);
+    expect(retry).not.toHaveAttribute('aria-disabled');
+    expect(retry).toHaveFocus();
+  });
+
+  it('forgets a failure that lands after Cancel, and asks again at the next Edit', async () => {
+    const { chunk, fail } = heldBack();
+    let attempt = 0;
+    // The second download stays on its way.
+    const { requested } = await setup(() => (++attempt === 1 ? chunk() : new Promise(() => {})));
+    await settle();
+    fireEvent.click(button('Edit'));
+    await vi.waitFor(() => expect(requested).toHaveBeenCalledTimes(1));
+    fireEvent.click(button('Cancel'));
+    fail();
+    await settle();
+
+    fireEvent.click(button('Edit'));
+    await settle();
+    expect(requested).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('asks again at the next Edit, and puts a failed save first', async () => {

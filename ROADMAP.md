@@ -267,7 +267,7 @@ skips this list:
       what is in that file, or make a KPI-only dashboard smaller (found writing the Vite guide,
       2026-12-12). Line and bar charts now download ECharts when the first one draws, and view
       mode no longer downloads react-grid-layout's drag-and-resize grid: the KPI-only file is
-      468 kB (145 kB gzipped) with no warning, and with a line chart the first file is 477 kB.
+      470 kB (146 kB gzipped) with no warning, and with a line chart the first file is 478 kB.
       The README says what is in it (decisions 196 and 197)
 - [ ] Zod's classic API in the built-in widgets' option schemas is about 92 kB of a KPI-only
       app's first file, because it doesn't tree-shake. `zod/mini` would save most of it, but it

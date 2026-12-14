@@ -1,4 +1,12 @@
-import type { ComponentProps, ReactNode, Ref } from 'react';
+import {
+  forwardRef,
+  useLayoutEffect,
+  type ComponentProps,
+  type HTMLAttributes,
+  type ReactElement,
+  type Ref,
+  type RefObject,
+} from 'react';
 import { Responsive, type Layout, type ResizeHandleAxis } from 'react-grid-layout';
 
 // react-grid-layout's drag-and-resize grid, downloaded the first time someone presses Edit and
@@ -24,6 +32,27 @@ function resizeHandle(axis: ResizeHandleAxis, ref: Ref<HTMLElement>) {
   );
 }
 
+/**
+ * A tile's cell. react-grid-layout replaces the cell's ref with its own, so the cell takes in
+ * the element its tile is drawn into here (`adopt`). react-grid-layout also starts a drag from a
+ * React `mousedown` handler on the cell. The tile is drawn through a portal (decision 197),
+ * whose React events go to where the portal is rendered and never reach this cell, so the
+ * handler listens to the browser's own event instead, which bubbles up from the tile.
+ */
+const Cell = forwardRef<
+  HTMLDivElement,
+  HTMLAttributes<HTMLDivElement> & { adopt: (cell: HTMLElement) => void }
+>(function Cell({ adopt, onMouseDown, ...props }, ref) {
+  useLayoutEffect(() => {
+    const cell = (ref as RefObject<HTMLDivElement>).current!;
+    adopt(cell);
+    cell.addEventListener('mousedown', onMouseDown as unknown as EventListener);
+    // The handler is the same function for the cell's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <div ref={ref} {...props} />;
+});
+
 export default function EditGrid({
   editing,
   width,
@@ -32,6 +61,7 @@ export default function EditGrid({
   cols,
   rowHeight,
   onEdited,
+  adopt,
   children,
 }: {
   editing: boolean;
@@ -42,7 +72,10 @@ export default function EditGrid({
   rowHeight: number;
   /** Called with the breakpoint's layout when a drag or resize ends. */
   onEdited: (items: Layout) => void;
-  children: ReactNode;
+  /** Puts a tile's own element, which holds its contents, into its cell. */
+  adopt: (cell: HTMLElement) => void;
+  /** The cells, keyed by widget id. */
+  children: ReactElement<HTMLAttributes<HTMLDivElement>>[];
 }) {
   return (
     <Responsive
@@ -58,7 +91,9 @@ export default function EditGrid({
       onDragStop={onEdited}
       onResizeStop={onEdited}
     >
-      {children}
+      {children.map((cell) => (
+        <Cell key={cell.key} {...cell.props} adopt={adopt} />
+      ))}
     </Responsive>
   );
 }

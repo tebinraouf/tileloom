@@ -18,7 +18,7 @@ Open the address Vite prints. You need Node 22.18 or newer.
 
 `npm run build` and `npm start` run the production build on http://127.0.0.1:3000. The build
 prints Vite's warning about chunks larger than 500 kB, and it is expected. It names two files.
-The main one (about 526 kB) holds React, Zod, TanStack Query, tileloom and the widgets this
+The main one (about 527 kB) holds React, Zod, TanStack Query, tileloom and the widgets this
 app uses. The `echarts-line` one (about 518 kB) is ECharts, which the browser downloads only
 when the line chart draws.
 

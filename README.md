@@ -119,8 +119,8 @@ them:
 
 | App                         | First JavaScript file   | Downloaded when a chart draws    |
 | --------------------------- | ----------------------- | -------------------------------- |
-| One KPI tile                | 468 kB (145 kB gzipped) | nothing                          |
-| A KPI tile and a line chart | 477 kB (149 kB gzipped) | ECharts, 518 kB (176 kB gzipped) |
+| One KPI tile                | 470 kB (146 kB gzipped) | nothing                          |
+| A KPI tile and a line chart | 478 kB (149 kB gzipped) | ECharts, 518 kB (176 kB gzipped) |
 
 Most of the first file is React and React DOM (about 218 kB), Zod (92 kB), TanStack Query
 (36 kB) and tailwind-merge (30 kB). tileloom's own code is about 50 kB of it, with the KPI card.
