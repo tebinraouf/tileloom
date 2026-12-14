@@ -2464,3 +2464,77 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
        root; lowering any limit; the button classes of `@tileloom/app`, which have clashes of
        their own; removing the unused `class-variance-authority` dependency; any change to how
        things look.
+
+## Host input components for the rest of Edit filters
+
+Decided on 2026-12-14, from the roadmap item that decision 191 left open.
+
+200. In Edit filters, the Type and Default dropdowns now use the host's `select` component and
+     the default dates its `date` component. There is no new prop, type, `labels` key or format
+     name, and a component written for form tiles or the filter bar works unchanged. This
+     replaces decision 191's sentence that the Type and Default dropdowns and the default
+     dates stay built-in. Choices and Auto-refresh still do.
+     - Type, for a filter not in use, is a required `select` whose `field.choices` are the four
+       type names from `labels.filterEditor` (`typeText`, `typeNumber`, `typeSelect`,
+       `typeDateRange`), so they follow the host's translation. tileloom maps the text back to
+       the type. A `null` from it is ignored, as the filter bar ignores one from a dropdown with
+       a default, and so is the type already chosen: a host select may report a click on the
+       option already shown (the tests' `Radios` and the story's `HostSelect` do), and a type
+       change clears the default. Ignoring it costs 11 B. A filter in use keeps its read-only
+       `text` Type.
+     - Default, for a dropdown filter, is a `select` with `required: false`, the choices' texts
+       (label, or else value) from the current Choices, and `defaultHelp` as its description.
+       It gets no "No default" entry: per the README, a select that isn't required offers "no
+       choice" by sending `null`, which clears the default. `noDefault` is used by the built-in
+       dropdown only. Every Choices edit rebuilds `field.choices`.
+     - While two choices show the same text or one shows none, Default keeps the built-in
+       dropdown, as the filter bar does, and with no console message. So while an author types
+       Choices, Default may switch between the host's control and the built-in one. The same
+       goes for Type when a translation gives two types the same name.
+     - Each date is `date` only, never `text` (as in decision 191), with `kind: 'text'`,
+       `format: 'date'`, `required: false` and a `YYYY-MM-DD` string or `''`. "Default, to"
+       carries `defaultHelp`. A date error shows under both ends, with `aria-invalid` from
+       `controlProps`. A value that isn't a date is stored as sent, and Save refuses it with the
+       existing message.
+     - Choices stays a textarea. A host `text` component is a single line and would lose the
+       newlines that separate the choices. A multi-line format or a row editor is a new item.
+     - Wherever the host's component isn't used, the dialog shows its own control: when the map
+       has no key for it, when the component throws (through `HostField`'s `fallback`), and
+       when the card was mounted before the wizard's chunk handed the dialog its `Field`.
+       `FieldInput` never stands in, since it has no "No default" entry and draws a date as a
+       text box.
+     - How: `wizard/Field.tsx` takes two internal props. `fallback` replaces `FieldInput` and
+       makes the lookup use the format alone when the field has one. `values` gives the stored
+       value behind each text of `field.choices`, and `byText` maps between them. The mapping
+       is a copy of the one in `HostFilter.tsx` rather than a shared module, which would be a
+       new counted `chunk-*` file, and `HostField.tsx` and `HostFilter.tsx` still import nothing
+       from tileloom (decisions 158 and 191). `DashboardContextValue.Field` is now typed as
+       that `Field`. In `EditFiltersDialog.tsx` one builder makes the Type select, the Default
+       select and both dates, in place of two `select()` calls and a date map. The pins that
+       keep a field's input while it is on screen are unchanged and tested for Type: a card
+       added after a late download gets the host's controls, one already on screen doesn't.
+     - Size. Trimmed first: the one builder, one field object for both kinds, and no check that
+       the select's value is among its options (a controlled `<select>` shows its first option,
+       "No default", for a value it doesn't have). The Edit filters chunk went from 4,484 B to
+       4,612 B, over its 4.5 kB budget, so the budget goes to 4.75 kB under decision 198. The
+       reason: with `inputComponents`, Edit filters no longer mixes the host's controls with
+       tileloom's dropdowns and date inputs. The code is edit-only and sits in lazy chunks.
+       Brotli, files as built, before and after: Edit filters chunk 4,484 B to 4,612 B (limit
+       4.5 kB to 4.75 kB), wizard chunk 7,324 B to 7,470 B of 8 kB, own code 26,748 B to
+       26,944 B of 30 kB. The initial load (13,117 B to 13,125 B), shared lazy chunks (1,213 B
+       to 1,212 B) and form tile chunk (3,707 B to 3,701 B) moved only with chunk names
+       (decision 168). The host input and host filter chunks are unchanged. A KPI-only Vite
+       app's first file is 438,084 B before and after, and the README's "What your app
+       downloads" numbers don't change. The stop rule (ship Type and Default only above
+       4.75 kB) didn't apply.
+     - Checked in Chromium on the "Host inputs in Edit filters" story, with the mouse and with
+       the keyboard alone, at 1200px and at 360px with `dir="rtl"`: tab order, focus staying on
+       Type after a type change, focus on the first invalid date after a failed Save, focus
+       back on Edit filters after Save, no horizontal scroll and no console errors.
+     - Left out, as in the design: a host input for Choices, Auto-refresh, focus restore after
+       a later throw, developer warnings in this dialog, a configurable "No default" text, a
+       single date error, a range picker component, an opt-out prop and `choiceLabels`. Also
+       left out: after a failed Save, focus looks for `[aria-invalid]` only, not also for
+       `[data-tl-invalid]` as the form tile does. A short version measured 67 B, about half
+       of the 138 B left in the 4.75 kB budget, and the form tile's full lookup, which also
+       copes with a control id on an element that can't take focus, costs more.
