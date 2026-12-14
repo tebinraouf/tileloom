@@ -255,6 +255,11 @@ skips this list:
       assert it. Decision 194 says host react-grid-layout CSS reaches the resize handles, but they
       carry a `tl:` class; say "the grid and the drop placeholder" and drop the handle from the
       `unmarked()` allowlist in `scripts/examples/host-css.mjs`
+- [ ] In a right-to-left page (`dir="rtl"`) the KPI tile's change line reads "7.4%+ ↑" because
+      the sign and arrow are reordered by the bidi algorithm, and the line chart's first y-axis
+      label overlaps the first data point. The text starts at the right edge, but a reader of an
+      Arabic or Hebrew app sees a garbled change line (found by the docs review of the host
+      `text-align` fix, 2026-12-14)
 - [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs

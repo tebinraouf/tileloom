@@ -102,7 +102,9 @@ export default function VariablesPage() {
         </li>
         <li>
           Replace everything in <C>src/index.css</C> with the line below. The Vite starter’s styles
-          center all text and narrow the page, and the dashboard would inherit that.
+          narrow the page and center your own text. With tileloom 0.10.0, the version on npm today,
+          they also center most of the text in the dashboard and enlarge its title. Skip this step
+          in an app that has its own styles.
           <div className="mt-3">
             <Code code={STARTER_CSS} label="src/index.css" />
           </div>
@@ -113,7 +115,8 @@ export default function VariablesPage() {
       </Steps>
       <P>
         You should see a Region select above two tiles. With North, Orders shows 303. Switch to
-        South and it shows 151.
+        South and it shows 151. With tileloom 0.10.0 and a window about 1060 to 1260 pixels wide, a
+        row of tiles can end a column before the Edit button; 0.11.0 fixes that.
       </P>
 
       <H2 id="more-filters">Add a date range, a search box and an optional filter</H2>

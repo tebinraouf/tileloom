@@ -141,6 +141,16 @@ same day once its example was green. Notes for the guides that follow:
   `server/data-sources.ts`, the page or loader that runs `dashboardQueries`, and the View Source
   check. Vite and React Router still fetch in the browser; if React Router starts prefetching,
   update F0's two sentences about it.
+- Host CSS (c4d484d and 615728b, both 0.11.0): Try it, Filters and variables, Forms and actions
+  and the Vite guide say the starter's styles narrow the page and center the reader's own text,
+  and that 0.10.0 also centers most of the dashboard's text and enlarges its title. The Vite
+  guide's troubleshooting has "Tile titles, numbers and labels are centered" (with the
+  `.tl-root` rule for 0.10.0), "A row of tiles stops short of the right edge" (0.10.0 only) and
+  "The dashboard title is larger than in the demo" (0.10.0, plus the `:root .tl-root h2` rule
+  for 0.11.0). Try it, Variables and Actions have one sentence about the short row. Once 0.11.0
+  is on npm, drop the 0.10.0 sentences, those short-row sentences, the short-row entry and the
+  0.10.0 half of the other two entries; the index.css step can then say only that the starter
+  narrows the page and centers your text.
 - No StackBlitz links yet. Tried again for `examples/vite` on 2026-12-12 with the same result. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
@@ -222,6 +232,10 @@ Do one of these in a run when it matters more than the next page.
 - [ ] Move the landing page's "Get started" snippets to type-checked example files, or replace
       that section with a link to the Quickstart once it exists.
 - [ ] Point the Storybook MDX guides at the docs pages that replace them.
+- [ ] Make the "run it in your own project" steps match across Try it, Filters and variables,
+      Forms and actions and the Vite guide: the same words for create-vite's three questions,
+      the Node version in the Vite guide's step 1, and a folder name other than `my-dashboard`
+      for the Vite example (found by the 2026-12-14 review).
 - [ ] Storybook shows the Markdown tables in `docs/storybook/data-sources.mdx` and
       `variables.mdx` as raw pipe text, because MDX has no GFM tables without `remark-gfm`.
       Rewrite them as JSX `<table>`s, or move their content to the docs pages and link there.
@@ -268,3 +282,7 @@ Do one of these in a run when it matters more than the next page.
 - 2026-12-13: Forms and actions matches 0.11.0's form tile and input components: the first
   demo's steps click Create order after the field message clears as the value is fixed, and a
   sixth demo draws text and number fields with one component that switches on `kind`.
+- 2026-12-14: Docs match 0.11.0's host CSS changes (text alignment, the `md` row, page element
+  rules): the four pages that replace the Vite starter's `src/index.css` give the reasons that
+  still hold, and the Vite guide's troubleshooting covers centered tiles and the short row on
+  0.10.0 and the starter's `h2` rule on both versions.
