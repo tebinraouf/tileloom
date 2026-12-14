@@ -13,6 +13,13 @@ import { FIRST_DOC } from './docs/registry';
 import { Landing } from './landing/Landing';
 import './index.css';
 
+// GitHub Pages also serves each folder's index.html by its own name (/docs/vite/index.html).
+// The routes don't know that name, so show the folder's address instead.
+if (window.location.pathname.endsWith('/index.html')) {
+  const { pathname, search, hash } = window.location;
+  window.history.replaceState(null, '', pathname.slice(0, -'index.html'.length) + search + hash);
+}
+
 const rootRoute = createRootRoute({ component: Outlet });
 
 const landingRoute = createRoute({

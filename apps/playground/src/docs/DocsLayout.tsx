@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from '@tanstack/react-router';
 import { ExternalLink, Menu, X } from 'lucide-react';
 import { DOCS, FIRST_DOC, RESOURCES } from './registry';
+import { docTitle, SITE_DESCRIPTION, SITE_TITLE } from './static-html';
 
 const FOCUS =
   'rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 dark:focus-visible:outline-amber-300';
@@ -110,6 +111,19 @@ export function DocsLayout() {
   const previous = index > 0 ? DOCS[index - 1] : undefined;
   const next = index >= 0 ? DOCS[index + 1] : undefined;
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // The tab's title and the description follow the page, as in the HTML file the build writes
+  // for it. Leaving the docs puts back the site's own.
+  useEffect(() => {
+    if (!entry) return;
+    const description = document.querySelector('meta[name="description"]');
+    document.title = docTitle(entry.title);
+    description?.setAttribute('content', entry.summary);
+    return () => {
+      document.title = SITE_TITLE;
+      description?.setAttribute('content', SITE_DESCRIPTION);
+    };
+  }, [entry]);
 
   // After moving to another page, start reading from its title. Skipped on the first load,
   // and when the link points at a heading.

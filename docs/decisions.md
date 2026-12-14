@@ -2120,9 +2120,10 @@ right-to-left page.
        right to left, and `-500` on a Latin axis. Before the outer `<bdi>` and `right: 11` it
        failed on `$55,210 vs`; with only the outer `<bdi>`, on a legend 11px past the plot.
        The KPI story's narrow tiles are three rows high: at the minimum 2×2 a card with a label
-       and a wrapped change line is cut off, in left-to-right pages too (a roadmap item now). Left-to-right KPI and bar screenshots are pixel-identical to
-       before. The line chart's SVG is identical except for the invisible FSI and PDI. Its
-       screenshots differ by about 200 pixels between any two runs, before and after alike.
+       and a wrapped change line is cut off, in left-to-right pages too (a roadmap item now).
+       Left-to-right KPI and bar screenshots are pixel-identical to before. The line chart's
+       SVG is identical except for the invisible FSI and PDI. Its screenshots differ by about
+       200 pixels between any two runs, before and after alike.
      - Measured with brotli, before and after: KPI 1,775 B to 1,943 B of 3 kB, line 3,603 B to
        3,689 B of 4 kB, bar 3,234 B to 3,317 B of 4 kB, styles.css 4,127 B to 4,134 B of 12 kB.
        No budget changed.

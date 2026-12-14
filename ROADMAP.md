@@ -361,13 +361,23 @@ skips this list:
       submit, correcting the field removes its message as you type, but the status line under
       the form keeps saying "Fix 1 field to continue." until the next submit, so a screen reader
       user hears stale advice. Found by a docs reviewer following the Forms and actions page
+- [ ] A number field that only takes whole numbers (an `int()` schema) opens a decimal keypad
+      on phones, because the form tile's and filter bar's number inputs always use
+      `inputmode="decimal"`. Use `numeric` when the field can't take a fraction. Found by a docs
+      reviewer on the Forms and actions page
+- [ ] When a table tile scrolls sideways (at 360px, on the Forms and actions demos), its scroll
+      box can't be reached with the keyboard, so a keyboard user can't see the cut-off columns.
+      Found by a docs reviewer
+- [ ] A line chart's date axis that crosses into a new month shows only day numbers ("Oct 8 15
+      22 29 5 15"), so the reader can't tell where November starts. Found by a docs reviewer on
+      the Filters and variables demo
 - [ ] Fit a KPI card into its minimum 2×2 tile. A card with a label and a change line that
       wraps (revenue with `previous`, two columns wide) is 82px tall in a tile body 66px high,
       so the tile scrolls and the comparison is cut off at the bottom. It happens in a
       left-to-right page as well, on main too. Two columns are also too narrow for a long value:
       `٦١٬٩٣٠٫٠٠ US$` in `ar-EG` is 217px wide in a 193px tile body. The card could drop its
-      label, or shrink its value, when the tile is that small. Found in review of the right-to-left KPI fix
-      (decision 195), whose Storybook story uses 2×3 tiles for now
+      label, or shrink its value, when the tile is that small. Found in review of the
+      right-to-left KPI fix (decision 195), whose Storybook story uses 2×3 tiles for now
 
 ## Later
 
