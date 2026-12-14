@@ -2413,7 +2413,7 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
        published package's built files import it and no `dependencies` or `peerDependencies`
        list it, and `tests/host-bundle.test.ts` that neither test app bundles it.
        `.size-limit.mjs` no longer leaves it out of the own-code entry, so bringing it back
-       would count its 30 kB against that 30 kB limit.
+       would add about 9 kB (Brotli) to that entry and take it over its 30 kB limit.
      - Room in the initial load. Leaving the merge out saved 52 B there, but `buttonBase`,
        `buttonHover`, `primaryButtonClass` and `inputBase` sit in the same shared chunk, so the
        initial load went from 13,239 B to 13,341 B, over its 13.25 kB limit. Over 100 random
