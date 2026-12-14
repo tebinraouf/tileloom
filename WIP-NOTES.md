@@ -41,3 +41,7 @@ elements, 0.11.0). Merged origin/main; checked in the scratch app with new tarba
 20.25px under the starter CSS; `:root .tl-root h2 { font-size: 1.25rem }` gives 22.5px). Step
 sentences now say 0.10.0 also enlarges the title; big-title entry split into 0.10.0 and 0.11.0
 with the `:root .tl-root` rule. Site-plan follow-up item for the create-vite wording. Todo: squash.
+
+**DONE.** Squashed onto main as 6d2d0e0 on 2026-12-14. The branch could not be deleted from the
+scheduled run (the delete was refused). Nothing here is left to do: delete this branch, and do
+not continue it.
