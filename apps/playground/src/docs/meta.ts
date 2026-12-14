@@ -23,6 +23,15 @@ export const DOC_META = [
     keywords: 'demo json edit wizard undo vite install run example',
   },
   {
+    slug: 'is-it-for-you',
+    title: 'Is tileloom for you?',
+    summary:
+      'What tileloom fits, when a grid library, embedded BI or an internal-tool builder fits better.',
+    section: 'Get started',
+    keywords:
+      'compare comparison alternative alternatives vs versus react-grid-layout grid library embedded bi metabase superset retool appsmith internal tool builder when to use limits bundle size license mit stability',
+  },
+  {
     slug: 'frameworks',
     title: 'Frameworks',
     summary: 'Which frameworks have an example app that CI builds and tests, and how to run one.',

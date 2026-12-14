@@ -302,6 +302,16 @@ skips this list:
       dashboard's filters. Edit filters shows for everyone who gets `canEdit`, and no prop hides
       it or limits it, so an editor can remove a filter that every tile reads. Found while
       documenting the dialog
+- [ ] Copying an example gets you API-breaking minor versions without asking. The examples'
+      `package.json` files ask for `@tileloom/*` as `>=0.8.2 <1`, so `npm install` in a copied
+      example takes any 0.x release, while the README's Stability section tells readers a range
+      like `^0.9.0` keeps them on one minor version until they ask (found by the docs review of
+      "Is tileloom for you?", 2026-12-14)
+- [ ] In the wizard, a data source param that the page's `context` provides starts on "A value
+      set here" with an empty value, so pressing Next shows "Required". On the docs' example
+      dashboard, a KPI on Revenue asks "Where store comes from" although every other tile reads
+      the page's store. Start such a param on the page's value (found by the docs review of "Is
+      tileloom for you?", 2026-12-14)
 - [ ] Duplicate a widget in edit mode
 - [ ] Tile minimum and maximum sizes per widget type
 - [ ] Pie and donut chart widget
