@@ -25,6 +25,11 @@ import '@tileloom/react/styles.css'; // also styles the built-in widgets
   `USD` shows as money, and any other unit follows the number.
 - A change in the wrong direction uses the theme's `destructive` color. Every change also has an
   arrow and screen-reader text, so color isn't the only signal.
+- In a right-to-left page (`dir="rtl"` on `<html>` or any wrapper) the card follows the page, and
+  each number keeps its own direction: `-1,200` and `+7.4%` keep the sign before the digits, and
+  `42 errors` keeps the unit after the number. Each number is in a `<bdi>`, including the ones
+  your `comparedTo` and `ofTarget` labels place, so the text is unchanged. A test that looks for
+  `getByText('vs 1,000 orders')` should use `toHaveTextContent` on its element instead.
 
 To translate its text or fix the number locale, build your own copy:
 
@@ -95,6 +100,10 @@ import { line } from '@tileloom/widgets/line';
   text color and the others use a color-blind-safe palette. The shadcn presets map them to
   shadcn's `--chart-1` to `--chart-5`.
 - Screen readers get a table of the values instead of the chart.
+- In a right-to-left page the chart is not mirrored: time runs left to right and the y axis is on
+  the left, as in most charts in Arabic news outlets. The legend moves to the top right. Series
+  names, categories and the axis name from your data keep their own reading order, so
+  `مبيعات Q1` reads correctly in any page.
 
 `createLineWidget({ labels, locale })` works like `createKpiWidget`.
 
@@ -115,8 +124,12 @@ import { bar } from '@tileloom/widgets/bar';
   sorted, and dates are shown in the locale's format. The value axis always starts at zero.
 - Options: `horizontal` (bars run left to right, first category on top), `stacked`, `legend`
   (shown only with more than one series), `format`, `currency` and `decimals`.
-- Colors and the screen-reader table work as in the line chart.
+- Colors, the screen-reader table and right-to-left pages work as in the line chart. Horizontal
+  bars keep their categories on the left.
 
 `createBarWidget({ labels, locale })` works like `createKpiWidget`.
+
+In a right-to-left page, numbers keep their own direction and charts keep time running left to
+right. Pass translated `labels` and a `locale` such as `ar-EG` or `he-IL` to match your app.
 
 Questions go to [GitHub Discussions](https://github.com/tebinraouf/tileloom/discussions).

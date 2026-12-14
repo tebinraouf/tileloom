@@ -7,7 +7,7 @@ chart's first y-axis label overlaps the first data point..."
 ## Status
 
 - [x] Design spec (below), run of 2026-12-14 06:05 UTC
-- [ ] Engineer
+- [x] Engineer (built to spec; pnpm verify passes; deviations: RTL legend at right: 0 keeps ECharts 5px padding, bdi has tl:inline for decision 194, only string bar categories isolated)
 - [ ] Review round 1
 
 Review rounds used: 0 of 3.
@@ -80,6 +80,7 @@ The `<p>` elements keep the page direction (`text-align: start` still right-alig
 put `dir="auto"` on the `<p>`.
 
 Implementation guidance:
+
 - Main value and change amount: wrap the formatted text in `<bdi>` inside the existing element.
   Keep the sr-only word outside the `<bdi>`.
 - Numbers interpolated into label strings (`comparedTo`, `ofTarget`), Option A (recommended): call
@@ -152,6 +153,7 @@ custom widgets.
 ### 10. Acceptance criteria
 
 KPI unit (jsdom):
+
 1. `{value:1200, previous:1000}`, en-US: change amount inside a `<bdi>` with text `+20%`; sr-only
    "Up" outside it; the change line's `textContent` unchanged from today.
 2. The main value is inside a `<bdi>` within the same `<p>` (no `dir` on the `<p>`).
@@ -160,30 +162,16 @@ KPI unit (jsdom):
 4. Accessible name and text of change line and value identical to today's for en-US, ar-EG, he-IL.
 5. `formatValue` / `formatRatio` outputs unchanged.
 
-KPI browser (Playwright, new story `Widgets/KPI › Right to left`, en-US labels and ar-EG with Arabic labels):
-6. Measured visual order: `+12.2%`, `-1,200`, `42` left of `errors`, `-1,290` after an Arabic label.
-7. Arrow right of the amount in RTL, left in LTR.
-8. ar-EG and he-IL draw exactly as the plain Intl string.
-9. At 2×2 in RTL the change line wraps without separating sign or `%` from digits.
+KPI browser (Playwright, new story `Widgets/KPI › Right to left`, en-US labels and ar-EG with Arabic labels): 6. Measured visual order: `+12.2%`, `-1,200`, `42` left of `errors`, `-1,290` after an Arabic label. 7. Arrow right of the amount in RTL, left in LTR. 8. ar-EG and he-IL draw exactly as the plain Intl string. 9. At 2×2 in RTL the change line wraps without separating sign or `%` from digits.
 
 Charts browser (stories `Line chart › Right to left`, `Bar chart › Right to left`, incl. horizontal
-bars, Arabic categories and series names, one mixed like `مبيعات Q1`):
-10. In RTL every y-axis label lies left of the plot's first x position; horizontal-bar categories
-    lie left of the bars.
-11. The SVG host has `dir="ltr"`; the screen-reader table does not.
-12. Legend in RTL ends within 1px of the plot's right edge, swatch right of label; LTR starts left;
-    no overlap between items.
-13. Toggling `document.documentElement.dir` moves the legend without a reload; axes never change side.
-14. Latin negative axis values draw `-500`; ar-EG as CLDR intends.
-15. `lineChartOption`/`barChartOption` with a theme lacking `rtl` return today's legend options.
+bars, Arabic categories and series names, one mixed like `مبيعات Q1`): 10. In RTL every y-axis label lies left of the plot's first x position; horizontal-bar categories
+lie left of the bars. 11. The SVG host has `dir="ltr"`; the screen-reader table does not. 12. Legend in RTL ends within 1px of the plot's right edge, swatch right of label; LTR starts left;
+no overlap between items. 13. Toggling `document.documentElement.dir` moves the legend without a reload; axes never change side. 14. Latin negative axis values draw `-500`; ar-EG as CLDR intends. 15. `lineChartOption`/`barChartOption` with a theme lacking `rtl` return today's legend options.
 
-Regression:
-16. LTR screenshots of KPI, line and bar stories pixel-identical to before.
-17. SSR `renderToString` + hydrate with KPI and chart tiles: no mismatch, no console error.
-18. `pnpm verify` passes with unchanged size limits, lint, coverage, `pnpm audit`.
-19. A new decision in docs/decisions.md (numbers first-strong isolated; chart host LTR and data
-    strings isolated; plots not mirrored, with the evidence; legend at inline-start). Tick the
-    ROADMAP item.
+Regression: 16. LTR screenshots of KPI, line and bar stories pixel-identical to before. 17. SSR `renderToString` + hydrate with KPI and chart tiles: no mismatch, no console error. 18. `pnpm verify` passes with unchanged size limits, lint, coverage, `pnpm audit`. 19. A new decision in docs/decisions.md (numbers first-strong isolated; chart host LTR and data
+strings isolated; plots not mirrored, with the evidence; legend at inline-start). Tick the
+ROADMAP item.
 
 ## Review findings
 

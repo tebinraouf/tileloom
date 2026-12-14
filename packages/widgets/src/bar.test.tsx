@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import type * as EChartsCore from 'echarts/core';
 import * as z4 from 'zod/v4/core';
 import type { SeriesResult, WidgetProps } from '@tileloom/react';
+import { isolate } from './charts/cartesian';
 import type { ChartTheme } from './charts/theme';
 import { barChartOption, barOptionsSchema, createBarWidget, type BarOptions } from './bar';
 
@@ -55,13 +56,13 @@ describe('barChartOption', () => {
     const option = barChartOption([byRegion], options(), theme);
     expect(option.xAxis).toMatchObject({
       type: 'category',
-      name: 'Region',
-      data: ['North', 'South', 'West'],
+      name: isolate('Region'),
+      data: ['North', 'South', 'West'].map(isolate),
     });
     expect(option.yAxis).toMatchObject({ type: 'value' });
     expect((option.series as Bar[]).map((s) => [s.name, s.data])).toEqual([
-      ['Online', [30, 20, null]],
-      ['Stores', [null, 5, 12]],
+      [isolate('Online'), [30, 20, null]],
+      [isolate('Stores'), [null, 5, 12]],
     ]);
   });
 
@@ -123,6 +124,51 @@ describe('barChartOption', () => {
     expect(barChartOption([byRegion], options({ legend: false }), theme).legend).toMatchObject({
       show: false,
     });
+  });
+
+  it('keeps the legend at the left unless the page reads right to left', () => {
+    const today = {
+      show: true,
+      top: 0,
+      left: 0,
+      icon: 'roundRect',
+      itemWidth: 12,
+      itemHeight: 4,
+      textStyle: { color: theme.text },
+    };
+    expect(barChartOption([byRegion], options(), theme).legend).toEqual(today);
+    expect(barChartOption([byRegion], options(), { ...theme, rtl: false }).legend).toEqual(today);
+    const { left: _left, ...rest } = today;
+    expect(barChartOption([byRegion], options(), { ...theme, rtl: true }).legend).toEqual({
+      ...rest,
+      right: 0,
+      align: 'right',
+    });
+  });
+
+  it('never mirrors the plot in a right-to-left page', () => {
+    // Compared as JSON: the axis label formatters are new functions each time.
+    const rtl = { ...theme, rtl: true };
+    for (const horizontal of [false, true]) {
+      const plain = barChartOption([byRegion], options({ horizontal }), theme);
+      const mirrored = barChartOption([byRegion], options({ horizontal }), rtl);
+      expect(JSON.stringify(mirrored.xAxis)).toBe(JSON.stringify(plain.xAxis));
+      expect(JSON.stringify(mirrored.yAxis)).toBe(JSON.stringify(plain.yAxis));
+      expect(JSON.stringify(mirrored.grid)).toBe(JSON.stringify(plain.grid));
+    }
+  });
+
+  it('isolates text from the data but not formatted numbers or dates', () => {
+    const mixed: SeriesResult = {
+      x: { type: 'string', label: 'المنطقة' },
+      series: [{ key: 's', label: 'مبيعات Q1', points: [['الشمال', -500]] }],
+    };
+    const option = barChartOption([mixed], options(), theme, 'en-US');
+    expect((option.xAxis as Axis).data).toEqual(['\u2068الشمال\u2069']);
+    expect((option.xAxis as Axis).name).toBe('\u2068المنطقة\u2069');
+    expect((option.series as Bar[])[0]!.name).toBe('\u2068مبيعات Q1\u2069');
+    const axis = option.yAxis as { axisLabel: { formatter: (v: number) => string } };
+    expect(axis.axisLabel.formatter(-500)).toBe('-500');
   });
 
   it('formats value labels compactly and keeps the tooltip as rich text', () => {

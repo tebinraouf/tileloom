@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import * as z4 from 'zod/v4/core';
 import type { ScalarResult, ShapedResult, WidgetProps } from '@tileloom/react';
+import { formatRatio, formatValue } from './format';
 import { createKpiWidget, kpi, kpiOptionsSchema, type KpiOptions } from './kpi';
 
 const scalar = (data: ScalarResult): ShapedResult[] => [{ shape: 'scalar', data }];
@@ -29,21 +30,21 @@ describe('KPI card', () => {
     });
     expect(screen.getByText('1,200 orders')).toBeInTheDocument();
     expect(screen.getByText('Orders this week')).toBeInTheDocument();
-    const change = screen.getByText('+20%');
+    const change = screen.getByText('+20%').parentElement!;
     expect(change).toHaveTextContent('Up+20%');
     expect(change).not.toHaveClass('tl:text-destructive');
-    expect(screen.getByText('vs 1,000 orders')).toBeInTheDocument();
+    expect(screen.getByText('vs', { exact: false })).toHaveTextContent('vs 1,000 orders');
   });
 
   it('marks a rise as bad when lower is better', () => {
     renderKpi({ value: scalar({ value: 12, previous: 10 }) }, { higherIsBetter: false });
-    expect(screen.getByText('+20%')).toHaveClass('tl:text-destructive');
+    expect(screen.getByText('+20%').parentElement).toHaveClass('tl:text-destructive');
   });
 
   it('shows a fall and no change', () => {
     const { unmount } = renderKpi({ value: scalar({ value: 8, previous: 10 }) });
-    expect(screen.getByText('-20%')).toHaveTextContent('Down-20%');
-    expect(screen.getByText('-20%')).toHaveClass('tl:text-destructive');
+    expect(screen.getByText('-20%').parentElement).toHaveTextContent('Down-20%');
+    expect(screen.getByText('-20%').parentElement).toHaveClass('tl:text-destructive');
     unmount();
     renderKpi({ value: scalar({ value: 10, previous: 10 }) });
     expect(screen.getByText('No change')).toBeInTheDocument();
@@ -51,7 +52,7 @@ describe('KPI card', () => {
 
   it('shows the difference when the previous value was zero', () => {
     renderKpi({ value: scalar({ value: 5, previous: 0, unit: 'USD' }) }, { decimals: 0 });
-    expect(screen.getByText('$5', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByText('$5', { selector: 'p > bdi' })).toBeInTheDocument();
     expect(screen.getByText('Up').parentElement).toHaveTextContent('Up$5');
   });
 
@@ -63,7 +64,7 @@ describe('KPI card', () => {
       },
       { decimals: 0 },
     );
-    expect(screen.getByText('62% of $50,000')).toBeInTheDocument();
+    expect(screen.getByText('of', { exact: false })).toHaveTextContent('62% of $50,000');
     expect(container.querySelector('[style]')).toHaveStyle({ width: '62%' });
   });
 
@@ -89,8 +90,70 @@ describe('KPI card', () => {
       {},
       createKpiWidget({ locale: 'de-DE', labels: { up: 'Hoch', comparedTo: (p) => `ggü. ${p}` } }),
     );
-    expect(screen.getByText('ggü. 10')).toBeInTheDocument();
+    expect(screen.getByText('ggü.', { exact: false })).toHaveTextContent('ggü. 10');
     expect(screen.getByText('Hoch').parentElement).toHaveTextContent('Hoch+20 %');
+  });
+
+  describe('in a right-to-left page', () => {
+    // The change line is the paragraph that starts with the arrow and the spoken direction.
+    const changeLine = (container: HTMLElement) => container.querySelector('p:has(> span)')!;
+    const card = (locale: string, labels = {}) =>
+      renderKpi(
+        { value: scalar({ value: 1200, previous: 1000 }), target: scalar({ value: 2000 }) },
+        {},
+        createKpiWidget({ locale, labels }),
+      );
+
+    it('puts the change amount in a <bdi>, with the spoken direction outside it', () => {
+      const { container } = card('en-US');
+      const amount = screen.getByText('+20%');
+      expect(amount.tagName).toBe('BDI');
+      expect(screen.getByText('Up').closest('bdi')).toBeNull();
+      expect(changeLine(container).textContent).toBe('Up+20%vs 1,000');
+    });
+
+    it('puts the value in a <bdi> inside its paragraph, which keeps the page direction', () => {
+      card('en-US');
+      const value = screen.getByText('1,200');
+      expect(value.tagName).toBe('BDI');
+      expect(value.parentElement!.tagName).toBe('P');
+      expect(value.parentElement).not.toHaveAttribute('dir');
+    });
+
+    it('isolates a text value from the data too', () => {
+      renderKpi({ value: scalar({ value: 'مكتمل' }) });
+      expect(screen.getByText('مكتمل').tagName).toBe('BDI');
+    });
+
+    it('puts the numbers in the comparison and the target each in a <bdi>', () => {
+      card('en-US');
+      expect(screen.getByText('1,000').tagName).toBe('BDI');
+      expect(screen.getByText('60%').tagName).toBe('BDI');
+      expect(screen.getByText('2,000').tagName).toBe('BDI');
+      expect(screen.getByText('60%').parentElement).toHaveTextContent('60% of 2,000');
+    });
+
+    it('shows a label that leaves out or repeats its number as plain text', () => {
+      card('en-US', { comparedTo: () => 'vs last week', ofTarget: (s: string) => `${s} (${s})` });
+      const compared = screen.getByText('vs last week');
+      expect(compared.querySelector('bdi')).toBeNull();
+      const target = screen.getByText('60% (60%)');
+      expect(target.querySelector('bdi')).toBeNull();
+    });
+
+    // The text is what the card showed before its numbers were isolated, character for
+    // character, so screen readers and copied text don't change.
+    it.each(['en-US', 'ar-EG', 'he-IL'])('keeps the text the same in %s', (locale) => {
+      const labels = locale === 'en-US' ? {} : { comparedTo: (p: string) => `مقابل ${p}` };
+      const { container } = card(locale, labels);
+      const compared = locale === 'en-US' ? 'vs ' : 'مقابل ';
+      expect(changeLine(container).textContent).toBe(
+        `Up${formatRatio(0.2, locale)}${compared}${formatValue(1000, { locale })}`,
+      );
+      expect(container.querySelector('p')!.textContent).toBe(formatValue(1200, { locale }));
+      // CLDR's own direction marks are passed through untouched.
+      expect(screen.getByText(formatRatio(0.2, locale)).tagName).toBe('BDI');
+    });
   });
 
   it('declares its inputs, sizes and options', () => {
