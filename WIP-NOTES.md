@@ -330,3 +330,7 @@ Do not edit `VitePage.tsx` now, because the site describes the published version
 - **Splitting ECharts in two** to get under 500 kB (over the 160 kB budget); raising `chunkSizeWarningLimit`; and recommending Rolldown `advancedChunks` configuration in docs, which is version-specific.
 
 Temporary measurement scripts were removed from the repo. The fixtures and screenshots are in /tmp/claude-0/-home-user-tileloom/f61fab3d-d95e-5d2b-80a9-d562b81a960d/scratchpad/hb, /tmp/claude-0/-home-user-tileloom/f61fab3d-d95e-5d2b-80a9-d562b81a960d/scratchpad/shot-rtl-en.png (and the matching `shot-*.png` files), /tmp/claude-0/-home-user-tileloom/f61fab3d-d95e-5d2b-80a9-d562b81a960d/scratchpad/look.cjs and /tmp/claude-0/-home-user-tileloom/f61fab3d-d95e-5d2b-80a9-d562b81a960d/scratchpad/pre.cjs. The working tree is clean.
+
+## Review round 1 (2026-12-14): PASS
+
+Non-blocking nits left open: decisions.md 196 code span split across lines; README "162 kB" vs decision "about 161 kB"; line own code at 4,000/4,000 B; changeset could say a full `LineLabels` object now needs `chartFailed`. Security: clean.
