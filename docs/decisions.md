@@ -2362,3 +2362,21 @@ constructor`. The examples' smoke tests now wait for a chart drawing wider than 
        `.tl-root`: most examples render in the browser only, so that parent isn't in the HTML
        the test rewrites, and setting it from a script would come after the first paint the
        test checks. `<body>` is still an element around the dashboard that isn't `<html>`.
+
+198. The scheduled pipeline may raise a size budget when the change is worth it. Decided by the
+     owner on 2026-12-14, after confirming the 1 kB edit grid chunk budget (decision 197).
+     Before this, any raise waited for the owner.
+     - The pipeline (designer, engineer and reviewer) decides whether a raise is justified. It
+       must bring clear value to people using or embedding tileloom: a feature, an
+       accessibility or correctness fix, or a split that makes the first load smaller overall.
+       Trimming comes first; a raise is never the way to skip it.
+     - Performance must not get worse. A raise states the measured sizes before and after,
+       says what a host app downloads on first load (the README's "What your app downloads"
+       numbers), and keeps a KPI-only Vite app's first file under Vite's 500 kB warning. Code
+       that only edit mode or an optional feature needs goes in a lazy chunk, not the initial
+       load. Runtime performance (first paint, no long main-thread tasks) must hold too.
+     - The reviewer treats each raise as a finding to judge: an unjustified raise, or one
+       without measurements, is CHANGES REQUIRED. The commit message and this file record the
+       new limit, the measurements and the reason.
+     - Lowering or removing a budget entry, or loosening how size-limit measures, is still not
+       allowed. A raise is only for the limit's number.
