@@ -12,3 +12,11 @@ installs and `npm run dev` serves 200; new Vite app with packed tarballs: KPI on
 Review rounds: 0 so far.
 
 Todo: reviewer round 1, pnpm verify, site build + deep link check, squash to main.
+
+Round 1 (completed the page: demo steps, all links, terminal command, XSS escaped, axe 0
+violations light/dark, 360px OK). Fixed: peer deps sentence ("apart from each other"); widget list
+says which package has which (form tile is in @tileloom/react); demo step 2 says "the widget
+types your app registered" (demo registers KPI, line, list, form only); non-React row names a
+dashboard or charting library for the reader's framework first. ROADMAP: examples' `>=0.8.2 <1`
+range contradicts the Stability promise; wizard starts a context-provided param on "A value set
+here". Left: comparison table is cramped at 360px (scrolls inside, like every table).

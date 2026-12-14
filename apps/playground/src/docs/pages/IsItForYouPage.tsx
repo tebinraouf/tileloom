@@ -45,9 +45,9 @@ export default function IsItForYouPage() {
           The data source is a function in the app’s code, not in tileloom.
         </li>
         <li>
-          <strong>Press Edit, then Add widget.</strong> This is what your users get: they pick a
-          widget, then one of the data sources you registered, then its settings. Press Cancel in
-          the dialog, then Save in the toolbar.
+          <strong>Press Edit, then Add widget.</strong> This is what your users get: they pick one
+          of the widget types your app registered, then one of your data sources, then its settings.
+          Press Cancel in the dialog, then Save in the toolbar.
         </li>
         <li>
           <strong>Switch to Demo Viewer.</strong> Edit is gone and the form tile says this account
@@ -108,7 +108,7 @@ export default function IsItForYouPage() {
           ],
           [
             'A dashboard in an app that isn’t React',
-            'An embedded BI tool, or a charting library',
+            'A dashboard or charting library for your framework, or an embedded BI tool',
             'tileloom’s components are React components.',
           ],
           [
@@ -116,7 +116,7 @@ export default function IsItForYouPage() {
             <>
               A charting library, or a <A href={`${REPO}/blob/main/ROADMAP.md`}>roadmap</A> item
             </>,
-            'The built-in widgets are a KPI card, line and bar charts, a table, a list and a form. You can write your own widget type, but then you draw the chart.',
+            '@tileloom/widgets has a KPI card, line and bar charts, a table and a list, and @tileloom/react adds a form tile. You can write your own widget type, but then you draw the chart.',
           ],
         ]}
       />
@@ -148,8 +148,8 @@ export default function IsItForYouPage() {
       <ul className={LIST}>
         <li>
           Three packages to install: <C>@tileloom/react</C>, <C>@tileloom/widgets</C> and <C>zod</C>
-          , which your data sources use to describe their params. The only peer dependencies are{' '}
-          <C>react</C> and <C>react-dom</C>, version 18.2 or 19. MIT licensed.
+          , which your data sources use to describe their params. Apart from each other, their only
+          peer dependencies are <C>react</C> and <C>react-dom</C>, version 18.2 or 19. MIT licensed.
         </li>
         <li>
           Download size, measured in a new Vite app. A dashboard with one KPI tile builds to about
