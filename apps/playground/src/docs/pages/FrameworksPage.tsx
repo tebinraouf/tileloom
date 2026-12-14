@@ -361,8 +361,8 @@ export default function FrameworksPage() {
         <NextDoc slug="vite">
           Run the Vite example, then add a dashboard to a new Vite app step by step.
         </NextDoc>
-        <NextDoc slug="try-it">
-          The smallest dashboard, in one file, to edit on the page or paste into your own app.
+        <NextDoc slug="nextjs">
+          Run the Next.js example, then add a dashboard to a new App Router app step by step.
         </NextDoc>
         <NextLink href={`${REPO}/tree/main/examples#readme`} title="The examples on GitHub">
           Every example’s source, and the contract each one keeps so CI can test it.

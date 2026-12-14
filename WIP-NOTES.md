@@ -13,8 +13,11 @@ Done:
   add bar chart, Save, reload keeps it. Without `<Suspense>` the build fails ("uncached or
   runtime data during prerendering"); without `connection()` the page is static (starter baked in).
 
-Todo: write the page, meta + registry + FRAMEWORKS guide, site-plan, reviewer rounds, verify,
-squash. Also fold in: Is it for you's "tileloom draws its grid with react-grid-layout"
-(decision 197: only edit mode uses it now).
+- Page written (NextPage.tsx), meta + registry + FRAMEWORKS guide, Next links on Frameworks
+  and Vite, site-plan (status, note, Done). Is it for you sentence fixed. CodeBlock label wraps;
+  long H3 path wraps (page was 376px wide at 360). Built with PLAYGROUND_BASE=/tileloom/, deep
+  link 200 with own title, no console errors at 1280 light and 360 dark.
+
+Todo: reviewer round 1, pnpm verify, squash to main.
 
 Review rounds: 0 so far.

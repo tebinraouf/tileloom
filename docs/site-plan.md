@@ -104,7 +104,7 @@ Every framework guide (F1 to F4) has, in this order:
 | F0  | Frameworks (`frameworks`)              | live   | See at a glance which frameworks tileloom fits | A table of supported frameworks with the versions CI tests, what each example shows, and their links   |
 | F4  | Vite (`vite`)                          | live   | Put a dashboard in a single-page app           | `examples/vite` running against its small server, or tileloom added to a new `npm create vite` app     |
 | F5  | Is tileloom for you? (`is-it-for-you`) | live   | Decide in two minutes whether tileloom fits    | A plain comparison with a grid library, embedded BI and internal-tool builders, and the live demo      |
-| F1  | Next.js (`nextjs`)                     | todo   | Put a dashboard in an App Router app           | `examples/next` running, saving through a server action, or tileloom added to a new Next.js app        |
+| F1  | Next.js (`nextjs`)                     | live   | Put a dashboard in an App Router app           | `examples/next` running, saving through a server action, or tileloom added to a new Next.js app        |
 | F2  | TanStack Start (`tanstack-start`)      | todo   | Put a dashboard in a TanStack Start app        | `examples/tanstack-start` running, with server functions, or tileloom added to a new Start app         |
 | F3  | React Router (`react-router`)          | todo   | Put a dashboard in a React Router 7 app        | `examples/react-router` running, with loaders and actions, or tileloom added to a new React Router app |
 
@@ -150,6 +150,18 @@ same day once its example was green. Notes for the guides that follow:
   browser files with `?raw` and links to the server files on GitHub. A framework's entry in
   `FRAMEWORKS` has `guide`, the slug of its page: set it when the guide ships and the landing
   page and F0 link there. `H3`, `LINK` and `EXAMPLE_DEMO_STYLE` are shared for the guides.
+- The Next.js guide (F1) shipped on 2026-12-14. Its "Add tileloom to a Next.js app" files are in
+  `docs/examples/next` (a route handler, two data sources, then `step1/` and `step2/`, each with
+  `page.tsx` and `sales-dashboard.tsx`; step 2 adds an in-memory `dashboard-store.ts` and a
+  `save-dashboard.ts` server action). The step folders re-export `../sales` and `../dashboard`
+  so the shown imports are the reader's `./sales`. The playground doesn't install Next.js, so
+  `next-server.d.ts` declares `connection()`; the steps were run in a new
+  `create-next-app@latest --yes` app (16.5.1) with packed tarballs. That starter turns on
+  `cacheComponents`, which is why step 3 needs `<Suspense>` around `connection()`; if
+  create-next-app's defaults change, run the steps again. Server-side code imports
+  `@tileloom/core`, because `@tileloom/react` is `'use client'` (calling its `defineDataSource`
+  on the server fails). There are no live demos of the steps: their data sources fetch
+  `/api/sales`, which this site can't answer, so the page says what you should see.
 - Things the Vite guide found that the other guides should check for their starter: whether the
   starter's CSS centers text, how many requests StrictMode shows in development, and the size
   of the first build.
@@ -322,3 +334,12 @@ Do one of these in a run when it matters more than the next page.
   things to try, when tileloom fits, a table of when a grid library, an embedded BI tool or an
   internal-tool builder fits better, what tileloom doesn't do, what it adds to an app (packages,
   measured download size, tested frameworks), and the command that runs the Vite example.
+- 2026-12-14: Next.js guide (F1): the example's dashboard live, the commands that run the
+  example and what to try (the View Source check first), three steps that add a dashboard to a
+  new `create-next-app` app (a route handler and a client component, then saving through a
+  server action and reading it back in a server component under Cache Components), the example's
+  Next.js files shown from the files CI tests, and troubleshooting for the errors a reader hits
+  (missing `'use client'`, `defineDataSource` on the server, `connection()` outside
+  `<Suspense>`, a static page). The landing page, the Frameworks page and the Vite guide link to
+  it. Is tileloom for you? no longer says the grid is drawn with react-grid-layout (decision
+  197: only moving and resizing use it). Long file labels on code blocks wrap at 360px.
