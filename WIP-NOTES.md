@@ -9,7 +9,7 @@ the pipeline raise a budget when justified.
 - [x] Design spec (below)
 - [x] Engineer
 - [x] Review round 1: CHANGES REQUIRED
-- [ ] Review round 2
+- [x] Review round 2: PASS (nits: noDefault JSDoc, trimmed-text duplicates, optional [data-tl-invalid] focus)
 
 ## Design spec (summary of the designer's spec; full spec in the designer's report)
 
