@@ -145,9 +145,31 @@ await run('manager', async (page, step) => {
     async () => {
       const color = await link.evaluate((node) => getComputedStyle(node).color);
       check(color === 'rgb(100, 108, 255)', `a deal's link is ${color}, not the page's color`);
+      // Before and after above are both wrong if the nav links take the browser's link style.
+      for (const [name, weight] of [
+        ['Pipeline', '400'],
+        ['Deals', '500'],
+      ]) {
+        const nav = page.getByRole('link', { name, exact: true });
+        const found = await nav.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return {
+            color: style.color,
+            parent: getComputedStyle(node.closest('nav').parentElement).color,
+            line: style.textDecorationLine,
+            weight: style.fontWeight,
+          };
+        });
+        const text = JSON.stringify(found);
+        check(found.color === found.parent, `the ${name} nav link's color: ${text}`);
+        check(!/^rgb\((100, 108, 255|0, 0, 238)\)$/.test(found.color), `${name} is blue: ${text}`);
+        check(found.line === 'none', `the ${name} nav link is underlined: ${text}`);
+        check(found.weight === weight, `the ${name} nav link's weight: ${text}`);
+      }
     },
   );
   step("the page's element CSS doesn't reach the deals page; links keep the page's color");
+  step("nav links take the page's text color, not the page's link style");
 
   await page.getByRole('combobox', { name: 'Stage' }).selectOption('Won');
   await page.waitForURL(/stage=Won/);

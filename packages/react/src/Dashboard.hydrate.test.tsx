@@ -91,6 +91,10 @@ describe('hydrating a server-rendered <Dashboard>', () => {
     // In edit mode the tile controls arrive with the grid.
     const editing = state.props.defaultMode === 'edit' || state.props.mode === 'edit';
     expect(container.querySelectorAll('.tl-drag-handle')).toHaveLength(editing ? tiles.length : 0);
+    // Resize handles only in edit mode, and with a `tl:` class, out of the page's CSS (decision 194).
+    const handles = [...container.querySelectorAll('.react-resizable-handle')];
+    expect(handles).toHaveLength(editing ? tiles.length : 0);
+    for (const handle of handles) expect(handle.className).toContain(' tl:');
 
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();

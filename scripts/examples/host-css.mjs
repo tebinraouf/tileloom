@@ -25,7 +25,7 @@ export const middle = (locator) =>
  * in the rule in tileloom.css: a host class like `rtl:text-right` isn't one. Left out, each for
  * a reason:
  * - `option`: a browser draws it with little CSS, and its select has the class.
- * - react-grid-layout's grid and resize handles: the tiles inside have the class.
+ * - react-grid-layout's grid: the tiles inside have the class.
  * - SVG and ECharts' own nodes: the drawing, inside a container that has the class.
  * - anything hidden (`[hidden]`, or inside `tl:sr-only`): nothing on screen to restyle.
  * - the span in a status line: it only makes a repeated message new to screen readers.
@@ -39,7 +39,7 @@ export const unmarked = (page) =>
         .filter(
           (node) =>
             !node.matches('[class^="tl:"], [class*=" tl:"], option, .react-grid-layout') &&
-            !node.matches('.react-resizable-handle, [role="status"] > span') &&
+            !node.matches('[role="status"] > span') &&
             !node.closest('svg, [_echarts_instance_], [hidden], .tl\\:sr-only, [data-host]'),
         )
         .map((node) => `${node.tagName.toLowerCase()} "${node.textContent.trim().slice(0, 30)}"`),
