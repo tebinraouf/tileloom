@@ -12,4 +12,4 @@ alignment on 0.10.0.
 Done: step sentences in TryIt, Variables, Actions, Vite; Vite troubleshooting: rewrote
 `centered`, added `short-row` and `big-title`. site-plan.md note + Done entry.
 
-Review rounds: 0 so far.
+Review rounds: round 1 started (built site checked at 1280 light and 360 dark, deep link loads).
