@@ -1,6 +1,6 @@
 import { Dashboard, defineDataSource, type DashboardJson } from '@tileloom/react';
 import preview from '../../../.storybook/preview';
-import { bar } from './bar';
+import { bar, createBarWidget } from './bar';
 
 // Sample data only. A real app's data sources call its own API.
 const salesByRegion = defineDataSource({
@@ -111,3 +111,103 @@ const meta = preview.meta({
 export default meta;
 
 export const Bars = meta.story({});
+
+// Arabic categories and series names, one mixed with Latin text. The profit has values below
+// zero.
+const regionalSeries = (name: string, values: [number, number, number, number]) => ({
+  key: name,
+  label: name,
+  points: [
+    ['الشمال', values[0]],
+    ['الجنوب', values[1]],
+    ['الشرق', values[2]],
+    ['West', values[3]],
+  ] as [string, number][],
+});
+const arabicSales = defineDataSource({
+  id: 'arabic-sales',
+  name: 'Sales by region, Arabic names',
+  returns: 'series',
+  query: async () => ({
+    x: { type: 'string' as const, label: 'المنطقة' },
+    series: [
+      regionalSeries('مبيعات Q1', [48200, 39100, 27600, 52300]),
+      regionalSeries('المتاجر', [21000, 30500, 18900, 24400]),
+    ],
+  }),
+});
+const arabicProfit = defineDataSource({
+  id: 'arabic-profit',
+  name: 'Profit by region, Arabic names',
+  returns: 'series',
+  query: async () => ({
+    x: { type: 'string' as const, label: 'المنطقة' },
+    series: [
+      regionalSeries('مبيعات Q1', [1200, -500, 700, 1500]),
+      regionalSeries('المتاجر', [800, 300, -400, 900]),
+    ],
+  }),
+});
+
+const rtlDashboard = (title: string): DashboardJson => ({
+  version: 2,
+  title,
+  layout: {
+    lg: [
+      { i: 'regions', x: 0, y: 0, w: 4, h: 6 },
+      { i: 'horizontal', x: 4, y: 0, w: 4, h: 6 },
+      { i: 'small', x: 8, y: 0, w: 3, h: 3 },
+    ],
+  },
+  widgets: [
+    {
+      id: 'regions',
+      type: 'bar',
+      title: 'الأرباح حسب المنطقة',
+      queries: [{ slot: 'primary', dataSourceId: 'arabic-profit' }],
+    },
+    {
+      id: 'horizontal',
+      type: 'bar',
+      title: 'أفقي',
+      queries: [{ slot: 'primary', dataSourceId: 'arabic-sales' }],
+      options: { horizontal: true },
+    },
+    {
+      id: 'small',
+      type: 'bar',
+      title: 'صغير',
+      queries: [{ slot: 'primary', dataSourceId: 'arabic-sales' }],
+      options: { stacked: true },
+    },
+  ],
+});
+
+const pages = [
+  { dashboard: rtlDashboard('Latin digits'), widget: createBarWidget({ locale: 'en-US' }) },
+  { dashboard: rtlDashboard('ar-EG'), widget: createBarWidget({ locale: 'ar-EG' }) },
+];
+
+/**
+ * In a right-to-left page, numbers keep their own direction and charts keep time running left
+ * to right. Pass translated `labels` and a `locale` such as `ar-EG` or `he-IL` to match your
+ * app.
+ */
+export const RightToLeft = meta.story({
+  name: 'Right to left',
+  args: { dataSources: [arabicSales, arabicProfit] },
+  render: function RightToLeftStory(args) {
+    return (
+      <div dir="rtl" lang="ar" style={{ display: 'grid', gap: '1.5rem' }}>
+        {pages.map((page) => (
+          <Dashboard
+            key={page.dashboard.title}
+            {...args}
+            dashboard={page.dashboard}
+            widgetTypes={[page.widget]}
+          />
+        ))}
+      </div>
+    );
+  },
+});

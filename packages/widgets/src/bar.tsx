@@ -19,6 +19,7 @@ import {
   ChartBody,
   defaultChartLabels,
   formatX,
+  isolate,
   numberFormatShape,
   plottedOf,
   valueAxisStyle,
@@ -92,7 +93,8 @@ export function barChartOption(
   const categoryAxis = {
     ...categoryAxisStyle(first, theme),
     type: 'category' as const,
-    data: categories.map(([, { label }]) => label),
+    // Strings come from the data; formatted dates and numbers are left as they are.
+    data: categories.map(([, { label }]) => (first?.x.type === 'string' ? isolate(label) : label)),
     // Horizontal bars read top to bottom in the data's order.
     ...(options.horizontal && { inverse: true }),
   };
@@ -111,7 +113,7 @@ export function barChartOption(
       }
       return {
         type: 'bar',
-        name: series.name,
+        name: isolate(series.name),
         data: values,
         barMaxWidth: 48,
         itemStyle: { borderRadius: radius },

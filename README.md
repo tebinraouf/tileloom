@@ -319,6 +319,12 @@ components keep your styles, and text links keep your link color. To change tile
 elements on purpose, use `!important` or a selector that starts with `:root .tl-root`, for
 example `:root .tl-root h2 { font-size: 1.25rem }`.
 
+In a right-to-left page (`dir="rtl"` on `<html>` or a wrapper) text starts at the right. The
+built-in widgets keep each number in its own direction, so the KPI card shows `-1,200` and
+`+7.4%`, not `1,200-` and `7.4%+`. Charts keep time running left to right and put the legend at
+the top right. Pass translated `labels` and a `locale` such as `ar-EG` or `he-IL` to the widget
+builders to match your app.
+
 ### Server components
 
 The `@tileloom/react` and `@tileloom/widgets` builds start with `'use client'`. A React Server

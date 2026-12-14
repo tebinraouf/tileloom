@@ -18,6 +18,7 @@ import {
   categoryAxisStyle,
   ChartBody,
   defaultChartLabels,
+  isolate,
   numberFormatShape,
   plottedOf,
   valueAxisStyle,
@@ -93,7 +94,7 @@ export function lineChartOption(
   const axisType = xType === 'date' ? 'time' : xType === 'number' ? 'value' : 'category';
   const categories =
     axisType === 'category'
-      ? [...new Set(lines.flatMap((line) => line.points.map(([x]) => String(x))))]
+      ? [...new Set(lines.flatMap((line) => line.points.map(([x]) => isolate(String(x)))))]
       : undefined;
   const totalPoints = Math.max(0, ...lines.map((line) => line.points.length));
   const xAxisStyle = categoryAxisStyle(first, theme);
@@ -107,8 +108,12 @@ export function lineChartOption(
     yAxis: { ...valueAxisStyle(options, locale, theme), scale: !options.startAtZero },
     series: lines.map((line) => ({
       type: 'line',
-      name: line.name,
-      data: line.points.map(([x, y]) => [xFor(line.result, x), y]),
+      name: isolate(line.name),
+      // Category x values are matched against the axis data, so they are isolated the same way.
+      data: line.points.map(([x, y]) => [
+        categories ? isolate(String(x)) : xFor(line.result, x),
+        y,
+      ]),
       smooth: options.smooth,
       showSymbol: totalPoints <= MAX_POINTS_WITH_SYMBOLS,
       symbolSize: 5,

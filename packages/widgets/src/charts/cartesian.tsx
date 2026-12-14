@@ -62,6 +62,12 @@ export function plottedOf(results: readonly SeriesResult[], dashed = false): Plo
   );
 }
 
+/**
+ * Wraps text from the data in a first-strong isolate (FSI … PDI), so a name such as `مبيعات Q1`
+ * keeps its own reading order inside the left-to-right chart.
+ */
+export const isolate = (text: string) => `\u2068${text}\u2069`;
+
 /** Formats chart values; compact for axis labels (`1.5M`), in full for tooltips and tables. */
 export function formatterFor(options: NumberFormat, locale: string | undefined, compact: boolean) {
   const formatting: FormatOptions = {
@@ -96,7 +102,10 @@ export function baseOption(
     legend: {
       show: showLegend,
       top: 0,
-      left: 0,
+      // At the start of the line: top right in a right-to-left page, swatch right of its name.
+      // 11 is the grid's right (16) less the legend's own padding (5), so the last name ends
+      // where the plot does. Items keep the series order, left to right, as the plot does.
+      ...(theme.rtl ? { right: 11, align: 'right' as const } : { left: 0 }),
       icon: 'roundRect',
       itemWidth: 12,
       itemHeight: 4,
@@ -119,7 +128,7 @@ export function baseOption(
 export function categoryAxisStyle(first: SeriesResult | undefined, theme: ChartTheme) {
   return {
     ...(first?.x.label !== undefined && {
-      name: first.x.label,
+      name: isolate(first.x.label),
       nameLocation: 'middle' as const,
       nameGap: 28,
     }),

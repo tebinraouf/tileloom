@@ -2037,3 +2037,99 @@ Decided on 2026-12-14, from the roadmap item about the Vite starter's `h2 {}` (d
        it only with its own CSS), so the dashboard now asks it for no handles there.
        `@tileloom/app/react` went from 8,449 B to 8,460 B of 8.5 kB, styles.css from 4,120 B
        to 4,127 B of 12 kB and the initial load from 13,127 B to 13,137 B of 13.25 kB.
+
+## Right-to-left KPI cards and charts
+
+Decided on 2026-12-14, from the roadmap item about the KPI change line reading "7.4%+ ↑" in a
+right-to-left page.
+
+195. The built-in widgets follow the page's `dir` with no option or prop. This works for `dir`
+     on `<html>`, on a wrapper, or on a left-to-right island inside a right-to-left page.
+     - Numbers keep their own direction. A leading `+` or `-` and a unit after a number have
+       no strong direction, so in a right-to-left paragraph the bidi algorithm drew `7.4%+`,
+       `1,200-` and `errors 42`. The KPI card now puts each formatted number in a `<bdi>`, a
+       first-strong isolate: the value (a text value from the data too), the change amount, the
+       previous value in `comparedTo` and the share and target in `ofTarget`. The paragraphs
+       keep the page's direction, so the line still starts at the right, and the arrow, a flex
+       item, stays at its start. The sr-only Up or Down stays outside the `<bdi>`.
+     - The label functions are called with each number between U+E000 and U+E001, and the
+       result is split on them. The pieces must be exactly the numbers passed in, each once,
+       and the text without the marks must match a plain call. If not (a label that leaves out
+       or repeats a number, or a number that contains a mark), the card shows the plain string.
+       Either way the whole label is in a `<bdi>` of its own too. A `<bdi>` counts as a neutral
+       in the text around it, so without the outer one `vs $55,210` took the paragraph's
+       direction in a right-to-left page and drew as `$55,210 vs`, and `77% of $80,000` as
+       `$80,000 of 77%`. The outer `<bdi>` takes its direction from the label's first letter,
+       so English labels read left to right and Arabic ones (`$55,210 مقابل`) right to left.
+       The text and accessible name are the same as before, character for character,
+       and the label's output is only ever rendered as text. The rejected alternative, FSI and
+       PDI characters around each number, would have put invisible characters into accessible
+       names and copied text. `formatValue`, `formatRatio` and `changeFrom` are unchanged.
+       Locale formats that need direction marks, such as `ar-EG` and `he-IL`, already have them
+       from CLDR, and they draw the same inside the `<bdi>`.
+     - Each `<bdi>` has the `tl:inline` class, its default display, so it counts as one of
+       tileloom's elements for decision 194.
+     - The chart's ECharts element has `dir="ltr"`. The SVG renderer writes
+       `text-anchor="end"` and `"start"`, which follow the CSS direction they inherit, so in a
+       right-to-left page the y-axis labels were drawn over the first points, legend names over
+       their swatches and horizontal-bar categories behind the bars. ECharts 6.1 has no
+       right-to-left mode. The screen-reader table next to it keeps the page's direction.
+     - Text from the data that ECharts draws (series names in the legend and tooltip, category
+       labels and the axis name) is wrapped in FSI and PDI (U+2068, U+2069), in every
+       direction. Without it, `مبيعات Q1` read `Q1 مبيعات` in the left-to-right chart. A line
+       chart's category x values are wrapped the same way as its axis data so the points still
+       match. Formatted numbers and dates are not wrapped. The screen-reader table shows the
+       data as it is.
+     - The plot is not mirrored: time runs left to right and the y axis stays on the left.
+       84% of 37 charts from Arabic news outlets start the x axis on the left (Alebri, VIS
+       2024), Hebrew writes mathematics left to right, AG Charts leaves axis direction alone in
+       right-to-left pages, and the dashboard grid already keeps its columns left to right
+       (decisions 21 and 29). Material, Mozilla and Datawrapper do mirror time axes, so a
+       `mirror` option could be added later, but not as a silent default.
+     - The legend goes where reading starts: top right in a right-to-left page (`right: 11`,
+       `align: 'right'`, swatch to the right of its name), top left otherwise. 11 is the grid's
+       right margin (16) less the legend's own 5px padding, so the last name ends at the grid's
+       right edge, where the plot ends. (A line chart with categories pulls its plot in by half
+       the last x-axis label, about 16px in the story, and the legend stays at the grid's
+       edge.) The items keep the series order from left to right, so the first series is the
+       furthest from where reading starts. That is on purpose: the legend belongs to the
+       left-to-right chart, its order matches the plot's colors and the tooltip, and only its
+       place moves. `ChartTheme` gets
+       an optional `rtl`, which `readChartTheme` reads from the chart element's parent. A theme
+       without it gives the same legend as before, because `lineChartOption` and
+       `barChartOption` are public and take a `ChartTheme`. A `dir` change on `<html>` or
+       `<body>` redraws the chart, as a dark-mode switch does. A change on a wrapper closer to
+       the chart shows the next time the option is rebuilt.
+     - Tested in jsdom: the `<bdi>`s, the text for en-US, ar-EG and he-IL, labels that leave
+       out or repeat a number, the legend with and without `rtl`, unchanged axes, the `dir`
+       switch, and a server render with hydration in a right-to-left page. fast-check
+       properties cover label output and numbers containing the marks (the text always equals
+       the plain call, and only the given numbers are isolated), and any series names and
+       categories (always isolated, points matching their categories, the table unchanged).
+       Measured in Chromium on the new Right to left stories, by `scripts/examples/stories.mjs`,
+       which `pnpm test:examples` runs after the examples on a Storybook build, so CI's
+       examples job runs it on every push: sign and unit order (`+12.2%`, `-1,200`,
+       `42 errors`), English labels in order (`vs $55,210`, `77% of $80,000`), each number
+       after (left of) the Arabic word before it (`-1,290 مقابل`, `$80,000 من 77%`), the
+       arrow right of the amount (left of it on the left-to-right Cards story), ar-EG and he-IL
+       numbers drawn as their Intl string draws alone in a right-to-left paragraph, a wrapped
+       change line with no number split and no card cut off at the bottom, y labels and
+       horizontal-bar categories left of the plot, the chart element `dir="ltr"` and its table
+       right to left, the legend ending within 1px of the grid's right edge with each swatch
+       right of its name and no items overlapping, the legend moving there when `<html>` turns
+       right to left, and `-500` on a Latin axis. Before the outer `<bdi>` and `right: 11` it
+       failed on `$55,210 vs`; with only the outer `<bdi>`, on a legend 11px past the plot.
+       The KPI story's narrow tiles are three rows high: at the minimum 2×2 a card with a label
+       and a wrapped change line is cut off, in left-to-right pages too (a roadmap item now).
+       Left-to-right KPI and bar screenshots are pixel-identical to before. The line chart's
+       SVG is identical except for the invisible FSI and PDI. Its screenshots differ by about
+       200 pixels between any two runs, before and after alike.
+     - Measured with brotli, before and after: KPI 1,775 B to 1,943 B of 3 kB, line 3,603 B to
+       3,689 B of 4 kB, bar 3,234 B to 3,317 B of 4 kB, styles.css 4,127 B to 4,134 B of 12 kB.
+       No budget changed.
+     - Left out: a mirrored plot, mirroring the dashboard grid, mirroring the tooltip, taking
+       `locale` from `lang`, ECharts' English month names on time axes, the canvas renderer,
+       and the table, list, wizard and filter bar in right-to-left pages. Also left out: the
+       direction of user text inside custom widgets, and two chart problems that look the same
+       in left-to-right pages. A horizontal bar chart's rotated axis name overlaps long
+       category names, and at 3×3 the value-axis labels crowd together.

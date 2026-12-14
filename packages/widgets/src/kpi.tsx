@@ -2,8 +2,13 @@ import * as z from 'zod';
 import { ArrowDown, ArrowUp, Minus, TrendingUp } from 'lucide-react';
 import { defineWidgetType, type ShapedResult, type WidgetProps } from '@tileloom/react';
 import { changeFrom, formatRatio, formatValue, type FormatOptions } from './format';
+import { BDI, isolateNumbers } from './isolate';
 
-/** The KPI card's own text. Pass a partial object to `createKpiWidget` to translate it. */
+/**
+ * The KPI card's own text. Pass a partial object to `createKpiWidget` to translate it. The
+ * numbers passed to `comparedTo` and `ofTarget` are shown direction-isolated, so they read
+ * correctly in a right-to-left page.
+ */
 export interface KpiLabels {
   /** Read by screen readers before the change. */
   up: string;
@@ -84,7 +89,7 @@ function KpiCard({
   return (
     <div className="tl:@container tl:flex tl:h-full tl:flex-col tl:justify-center tl:gap-2">
       <p className="tl:text-3xl tl:leading-none tl:font-semibold tl:tabular-nums tl:@xs:text-4xl">
-        {formatValue(result.value, formatting)}
+        <bdi className={BDI}>{formatValue(result.value, formatting)}</bdi>
       </p>
       {result.label && <p className="tl:text-sm tl:text-muted-foreground">{result.label}</p>}
       {change && (
@@ -106,13 +111,16 @@ function KpiCard({
                   ? labels.down
                   : labels.unchanged}
             </span>
-            {change.direction !== 'flat' &&
-              (change.ratio !== null
-                ? formatRatio(change.ratio, locale)
-                : formatValue(change.difference, formatting))}
+            {change.direction !== 'flat' && (
+              <bdi className={BDI}>
+                {change.ratio !== null
+                  ? formatRatio(change.ratio, locale)
+                  : formatValue(change.difference, formatting)}
+              </bdi>
+            )}
           </span>
           <span className="tl:text-muted-foreground">
-            {labels.comparedTo(formatValue(result.previous, formatting))}
+            {isolateNumbers(labels.comparedTo, formatValue(result.previous, formatting))}
           </span>
         </p>
       )}
@@ -125,7 +133,8 @@ function KpiCard({
             />
           </div>
           <p className="tl:text-xs tl:text-muted-foreground">
-            {labels.ofTarget(
+            {isolateNumbers(
+              labels.ofTarget,
               formatValue(share, { format: 'percent', ...(locale !== undefined && { locale }) }),
               formatValue(target!.value, formatting),
             )}

@@ -13,6 +13,8 @@ export interface ChartTheme {
   fontFamily: string;
   /** Series colors, in order. */
   palette: string[];
+  /** The page reads right to left around the chart: the legend goes to the top right. */
+  rtl?: boolean;
 }
 
 /**
@@ -74,5 +76,7 @@ export function readChartTheme(element: HTMLElement): ChartTheme {
         resolve(element, token(`chart-${index + 2}`, fallback)),
       ),
     ],
+    // The chart's own element is always left to right, so ask the one around it.
+    rtl: getComputedStyle(element.parentElement ?? element).direction === 'rtl',
   };
 }

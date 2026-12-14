@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import * as z4 from 'zod/v4/core';
 import type { SeriesResult, ShapedResult, WidgetProps } from '@tileloom/react';
 import type * as EChartsCore from 'echarts/core';
+import { isolate } from './charts/cartesian';
 import type { ChartTheme } from './charts/theme';
 import {
   createLineWidget,
@@ -58,11 +59,11 @@ const lastYear: SeriesResult = {
 describe('lineChartOption', () => {
   it('puts dates on a time axis and keeps gaps', () => {
     const option = lineChartOption([sales], [], options(), theme, 'en-US');
-    expect(option.xAxis).toMatchObject({ type: 'time', name: 'Day' });
+    expect(option.xAxis).toMatchObject({ type: 'time', name: isolate('Day') });
     expect(option.series).toEqual([
       expect.objectContaining({
         type: 'line',
-        name: 'Sales',
+        name: isolate('Sales'),
         data: [
           [Date.parse('2026-01-01'), 10],
           [Date.parse('2026-01-02'), null],
@@ -77,7 +78,7 @@ describe('lineChartOption', () => {
     const [main, compare] = option.series as Record<string, unknown>[];
     expect(main).toMatchObject({ areaStyle: { opacity: 0.12 } });
     expect(main!.lineStyle).not.toHaveProperty('type');
-    expect(compare).toMatchObject({ name: 'Last year', lineStyle: { type: 'dashed' } });
+    expect(compare).toMatchObject({ name: isolate('Last year'), lineStyle: { type: 'dashed' } });
     expect(compare).not.toHaveProperty('areaStyle');
   });
 
@@ -112,8 +113,37 @@ describe('lineChartOption', () => {
       ],
     };
     const option = lineChartOption([result], [], options(), theme);
-    expect(option.xAxis).toMatchObject({ type: 'category', data: ['Mon', 'Tue', 'Wed'] });
-    expect((option.series as { name: string }[]).map((s) => s.name)).toEqual(['a', 'b']);
+    expect(option.xAxis).toMatchObject({
+      type: 'category',
+      data: ['Mon', 'Tue', 'Wed'].map(isolate),
+    });
+    const series = option.series as { name: string; data: [string, number][] }[];
+    expect(series.map((s) => s.name)).toEqual(['a', 'b'].map(isolate));
+    // The points' x values match the isolated categories.
+    expect(series[1]!.data).toEqual([
+      [isolate('Tue'), 3],
+      [isolate('Wed'), 4],
+    ]);
+  });
+
+  it('puts the legend at the top right in a right-to-left page and leaves the axes alone', () => {
+    // Axes compared as JSON: the label formatters are new functions each time.
+    const plain = lineChartOption([sales], [lastYear], options(), theme);
+    const rtl = lineChartOption([sales], [lastYear], options(), { ...theme, rtl: true });
+    expect(plain.legend).toEqual({
+      show: true,
+      top: 0,
+      left: 0,
+      icon: 'roundRect',
+      itemWidth: 12,
+      itemHeight: 4,
+      textStyle: { color: theme.text },
+    });
+    expect(rtl.legend).toMatchObject({ right: 11, align: 'right' });
+    expect(rtl.legend).not.toHaveProperty('left');
+    expect(JSON.stringify(rtl.xAxis)).toBe(JSON.stringify(plain.xAxis));
+    expect(JSON.stringify(rtl.yAxis)).toBe(JSON.stringify(plain.yAxis));
+    expect(JSON.stringify(rtl.grid)).toBe(JSON.stringify(plain.grid));
   });
 
   it('uses a value axis for numbers', () => {
@@ -203,13 +233,30 @@ describe('line chart widget', () => {
   it('hands the chart its option and gives screen readers a table', () => {
     const { unmount } = renderLine({ primary: [{ shape: 'series', data: sales }] });
     expect(chart.setOption).toHaveBeenCalledWith(
-      expect.objectContaining({ series: [expect.objectContaining({ name: 'Sales' })] }),
+      expect.objectContaining({ series: [expect.objectContaining({ name: isolate('Sales') })] }),
       { notMerge: true },
     );
     const table = screen.getByRole('table', { name: 'Chart data' });
     expect(within(table).getAllByRole('row')).toHaveLength(4);
+    // The screen-reader table keeps the page's direction and the data's own text.
+    expect(table.closest('[dir]')).toBeNull();
+    expect(within(table).getByRole('columnheader', { name: 'Sales' })).toBeInTheDocument();
+    expect(document.querySelector('[aria-hidden="true"]')).toHaveAttribute('dir', 'ltr');
     unmount();
     expect(chart.dispose).toHaveBeenCalled();
+  });
+
+  it('moves the legend when the page switches direction, without a reload', async () => {
+    renderLine({
+      primary: [{ shape: 'series', data: sales }],
+      compare: [{ shape: 'series', data: lastYear }],
+    });
+    const legend = () => (chart.setOption.mock.lastCall![0] as { legend: object }).legend;
+    expect(legend()).toMatchObject({ left: 0 });
+    document.documentElement.dir = 'rtl';
+    await waitFor(() => expect(legend()).toMatchObject({ right: 11, align: 'right' }));
+    document.documentElement.removeAttribute('dir');
+    await waitFor(() => expect(legend()).toMatchObject({ left: 0 }));
   });
 
   it('says when the table leaves rows out', () => {

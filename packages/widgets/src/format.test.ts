@@ -49,6 +49,22 @@ describe('formatRatio', () => {
     expect(formatRatio(-0.03, 'en-US')).toBe('-3%');
     expect(formatRatio(0, 'en-US')).toBe('0%');
   });
+
+  // The KPI card isolates numbers with <bdi>, not with characters in these strings.
+  it("adds no direction marks of its own; CLDR's are kept", () => {
+    expect(formatRatio(0.074, 'en-US')).toBe('+7.4%');
+    expect(formatValue(-1200, en)).toBe('-1,200');
+    expect(formatRatio(0.074, 'he-IL')).toBe(
+      new Intl.NumberFormat('he-IL', {
+        style: 'percent',
+        signDisplay: 'exceptZero',
+        maximumFractionDigits: 1,
+      }).format(0.074),
+    );
+    expect(formatValue(-1200, { locale: 'ar-EG' })).toBe(
+      new Intl.NumberFormat('ar-EG').format(-1200),
+    );
+  });
 });
 
 describe('formatDate', () => {

@@ -255,11 +255,12 @@ skips this list:
       checks their color, underline and weight. Decision 194 now says host react-grid-layout CSS
       reaches the grid and the drop placeholder; outside edit mode the dashboard draws no resize
       handles, so `unmarked()` in `scripts/examples/host-css.mjs` no longer allows them
-- [ ] In a right-to-left page (`dir="rtl"`) the KPI tile's change line reads "7.4%+ ↑" because
+- [x] In a right-to-left page (`dir="rtl"`) the KPI tile's change line reads "7.4%+ ↑" because
       the sign and arrow are reordered by the bidi algorithm, and the line chart's first y-axis
       label overlaps the first data point. The text starts at the right edge, but a reader of an
       Arabic or Hebrew app sees a garbled change line (found by the docs review of the host
-      `text-align` fix, 2026-12-14)
+      `text-align` fix, 2026-12-14). KPI numbers are now each in a `<bdi>`; charts draw left to
+      right with their data's text isolated, and the legend moves to the top right (decision 195)
 - [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs
@@ -370,6 +371,13 @@ skips this list:
 - [ ] A line chart's date axis that crosses into a new month shows only day numbers ("Oct 8 15
       22 29 5 15"), so the reader can't tell where November starts. Found by a docs reviewer on
       the Filters and variables demo
+- [ ] Fit a KPI card into its minimum 2×2 tile. A card with a label and a change line that
+      wraps (revenue with `previous`, two columns wide) is 82px tall in a tile body 66px high,
+      so the tile scrolls and the comparison is cut off at the bottom. It happens in a
+      left-to-right page as well, on main too. Two columns are also too narrow for a long value:
+      `٦١٬٩٣٠٫٠٠ US$` in `ar-EG` is 217px wide in a 193px tile body. The card could drop its
+      label, or shrink its value, when the tile is that small. Found in review of the
+      right-to-left KPI fix (decision 195), whose Storybook story uses 2×3 tiles for now
 
 ## Later
 
