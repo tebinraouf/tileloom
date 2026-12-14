@@ -10,6 +10,7 @@ import {
   type ShapedResult,
 } from '@tileloom/core';
 import { dashboardQueries } from '@tileloom/core/queries';
+import viteStarterCss from '../../../scripts/examples/vite-starter.css?raw';
 import preview from '../../../.storybook/preview';
 import { Dashboard } from './Dashboard';
 import { defineWidgetType, type WidgetProps } from './widget-type';
@@ -571,19 +572,10 @@ export const MediumWidth = meta.story({
 });
 
 // The Vite starter's element rules (src/index.css of `npm create vite`), outside any layer as
-// they are there, and a class of the host's own for its button in the Host widget tile.
-const VITE_STARTER_RULES = `
-  h1 { font-size: 3.2em; line-height: 1.1; }
-  h2 { font-size: 24px; margin: 0 0 8px; }
-  a { font-weight: 500; color: #646cff; text-decoration: inherit; }
-  button {
-    border-radius: 8px; border: 1px solid transparent; padding: 0.6em 1.2em; font-size: 1em;
-    font-weight: 500; font-family: inherit; background-color: #1a1a1a; cursor: pointer;
-    transition: border-color 0.25s;
-  }
-  button:hover { border-color: #646cff; }
-  button:focus, button:focus-visible { outline: 4px auto -webkit-focus-ring-color; }
-  .host-btn { padding: 2px 30px; background-color: #c62828; color: white; border-radius: 0; }
+// they are there: the same file the smoke tests add to a page. The host's button in the Host
+// widget tile also gets a color here, so it's easy to tell apart.
+const VITE_STARTER_RULES = `${viteStarterCss}
+.host-btn { background-color: #c62828; color: white; border-radius: 0; }
 `;
 
 const hostWidgetType = defineWidgetType({
@@ -593,7 +585,7 @@ const hostWidgetType = defineWidgetType({
   component: () => (
     <div>
       <h2>The host's heading</h2>
-      <button type="button" className="host-btn">
+      <button type="button" className="host-btn rtl:text-right">
         The host's button
       </button>
     </div>

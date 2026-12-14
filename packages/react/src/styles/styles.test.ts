@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postcss, { type AtRule, type Node, type Rule } from 'postcss';
+import { JSDOM } from 'jsdom';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GRID_COLUMNS } from '@tileloom/core';
 import { BREAKPOINT_WIDTHS } from '../grid-cells';
@@ -214,15 +215,18 @@ describe('styles.css', () => {
   // rule outside the layers rolls them back on tileloom's elements (decision 194).
   describe("the page's element CSS", () => {
     // Keyframe steps are skipped by rules(), and @property holds no rule.
-    it('has one rule outside a layer: all: revert-layer on elements with a tl: class', () => {
-      const outside = rules().filter((rule) => {
+    const unlayered = () =>
+      rules().filter((rule) => {
         for (let parent: Node | undefined = rule.parent; parent; parent = parent.parent) {
           if (parent.type === 'atrule' && (parent as AtRule).name === 'layer') return false;
         }
         return true;
       });
+
+    it('has one rule outside a layer: all: revert-layer on elements with a tl: class', () => {
+      const outside = unlayered();
       expect(outside.map((rule) => rule.selector)).toEqual([
-        ".tl-root [class*='tl:']:where(:not(.tl-root, .tl-link))",
+        ".tl-root :is([class^='tl:'], [class*=' tl:']):where(:not(.tl-root, .tl-link))",
       ]);
       const declarations = outside[0]!.nodes.map((node) => node.toString());
       expect(declarations).toEqual(['all: revert-layer']);
@@ -238,11 +242,31 @@ describe('styles.css', () => {
           node.nodes &&
           ['theme', 'base', 'components', 'utilities'].includes(node.params),
       );
-      const rule = root.nodes.find(
-        (node) => node.type === 'rule' && node.selector.startsWith('.tl-root [class'),
-      )!;
+      // The only rule outside a layer, as the test above checks.
+      const rule = root.nodes.find((node) => node.type === 'rule')!;
       expect(rule).toBeDefined();
       expect(root.index(rule)).toBeGreaterThan(root.index(layers.at(-1)!));
+    });
+
+    // A class that merely contains "tl:" is the host's: Tailwind's `rtl:text-right` once took
+    // all of a host element's padding and background away (decision 194).
+    it('reaches only elements with a class that starts with tl:', () => {
+      const [{ selector }] = unlayered() as [Rule];
+      const { document } = new JSDOM(`
+        <div class="tl-root">
+          <div id="first" class="tl:flex"></div>
+          <div id="later" class="react-grid-item tl:min-w-0 cssTransforms"></div>
+          <div id="variant" class="tl:hover:bg-accent"></div>
+          <div id="rtl" class="p-5 bg-red rtl:text-right"></div>
+          <div id="rtl-first" class="rtl:text-right p-5"></div>
+          <div id="ltr" class="ltr:ml-2"></div>
+          <div id="host" class="host-btn"></div>
+          <a id="link" class="tl-link tl:underline"></a>
+          <div id="nested" class="tl-root tl:flex"></div>
+        </div>
+        <div id="outside" class="tl:flex"></div>`).window;
+      const reached = [...document.querySelectorAll(selector)].map((node) => node.id);
+      expect(reached).toEqual(['first', 'later', 'variant']);
     });
   });
 

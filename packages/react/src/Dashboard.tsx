@@ -570,11 +570,13 @@ export function Dashboard({
   } else {
     // The same tiles before and after the width is known. Before, and so in the HTML a server
     // sends, they sit in a CSS grid without tileloom's own buttons; then react-grid-layout takes
-    // over in the same places (decision 100).
+    // over in the same places (decision 100). Their marker classes repeat what .tl-grid already
+    // sets, so the page's element CSS doesn't reach them before or after (decision 194).
     const tiles = current!.widgets.map((widget) => (
       <div
         key={widget.id}
         data-tl-widget={widget.id}
+        className="tl:min-w-0"
         style={mounted ? undefined : gridCells(layouts, widget.id)}
       >
         <WidgetTile
@@ -604,7 +606,7 @@ export function Dashboard({
         {tiles}
       </Responsive>
     ) : (
-      <div className="tl-grid" style={{ gridAutoRows: rowHeight }} ref={keepFocus}>
+      <div className="tl-grid tl:grid" style={{ gridAutoRows: rowHeight }} ref={keepFocus}>
         {tiles}
       </div>
     );

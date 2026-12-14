@@ -1,7 +1,8 @@
 /* The element rules of the Vite React starter's src/index.css (npm create vite), unlayered as
    they are there. Its :root, body and #root rules are left out: they set the page's colors,
    font and layout, which the dashboard is meant to take. The smoke tests add this to a page to
-   check that the rules stop at tileloom's own elements (decision 194). */
+   check that the rules stop at tileloom's own elements, and the HostElementStyles stories in
+   Dashboard.stories.tsx import it (decision 194). */
 a {
   font-weight: 500;
   color: #646cff;

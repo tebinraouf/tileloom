@@ -21,9 +21,11 @@ export const middle = (locator) =>
 
 /**
  * The elements inside a `.tl-root` that have no `tl:` class, which the page's element CSS would
- * still reach, as `tag "text"`. Left out, each for a reason:
+ * still reach, as `tag "text"`. A `tl:` class starts the class attribute or follows a space, as
+ * in the rule in tileloom.css: a host class like `rtl:text-right` isn't one. Left out, each for
+ * a reason:
  * - `option`: a browser draws it with little CSS, and its select has the class.
- * - react-grid-layout's own nodes: the tile inside has the class.
+ * - react-grid-layout's grid and resize handles: the tiles inside have the class.
  * - SVG and ECharts' own nodes: the drawing, inside a container that has the class.
  * - anything hidden (`[hidden]`, or inside `tl:sr-only`): nothing on screen to restyle.
  * - the span in a status line: it only makes a repeated message new to screen readers.
@@ -36,7 +38,7 @@ export const unmarked = (page) =>
       nodes
         .filter(
           (node) =>
-            !node.matches('[class*="tl:"], option, .react-grid-layout, .react-grid-item') &&
+            !node.matches('[class^="tl:"], [class*=" tl:"], option, .react-grid-layout') &&
             !node.matches('.react-resizable-handle, [role="status"] > span') &&
             !node.closest('svg, [_echarts_instance_], [hidden], .tl\\:sr-only, [data-host]'),
         )

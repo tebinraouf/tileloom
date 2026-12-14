@@ -4,7 +4,7 @@ Roadmap item (ROADMAP.md, "## Next"): "A host's own element rules outside a casc
 tileloom's layered utilities ... Decide how tileloom keeps its own layout without raising
 specificity everywhere."
 
-Status: review round 1 CHANGES REQUIRED (2026-12-14). Next: engineer round 2. Review rounds used: 1 of 3.
+Status: engineer round 2 done (2026-12-14): all 7 round-1 findings addressed (selector now `:is([class^="tl:"], [class*=" tl:"])`; grid and tile frames get tl:grid / tl:min-w-0; tests/ssr-smoke.mjs regexes updated for the new grid class). Next: review round 2. Review rounds used: 1 of 3.
 
 Engineer round 1 deviations: selector is `.tl-root [class*='tl:']:where(:not(.tl-root, .tl-link))`
 (plain text links get an internal `tl-link` class in app ui.tsx; button-styled links get tileloom's

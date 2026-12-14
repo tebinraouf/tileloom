@@ -509,7 +509,7 @@ function RecordForm({
           {errorText(change.error)}
         </p>
       )}
-      <div className="tl:flex">
+      <div className="tl:block">
         <button type="submit" className={primaryButtonClass} disabled={change.isPending}>
           {change.isPending ? 'Saving…' : 'Save'}
         </button>

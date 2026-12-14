@@ -550,7 +550,8 @@ async function hostElementCss(page) {
     .locator('[aria-busy]')
     .evaluateHandle((body) => {
       const button = body.ownerDocument.createElement('button');
-      button.className = 'host-btn';
+      // `rtl:text-right` contains "tl:" but is the host's own class, not tileloom's.
+      button.className = 'host-btn rtl:text-right';
       button.dataset.host = '';
       button.textContent = 'Host';
       return body.appendChild(button);
@@ -863,6 +864,8 @@ export async function smoke({ start, log, dashboardFile, screenshot, prefetches 
   let browser;
   try {
     // CHROMIUM names a browser to use instead of Playwright's own, as in apps/crm/smoke.mjs.
+    // Point it at a headless shell (chromium_headless_shell): full Chrome asks for /favicon.ico,
+    // which the react-router example answers with an error that fails the run.
     browser = await chromium.launch(
       process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {},
     );
