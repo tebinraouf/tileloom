@@ -20,11 +20,11 @@
     "@tileloom/widgets": ">=0.10.0 <1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "srvx": "1.0.9",
+    "srvx": "1.0.10",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
