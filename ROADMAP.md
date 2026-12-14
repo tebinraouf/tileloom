@@ -201,9 +201,10 @@ skips this list:
 - [x] Host input components in the filter bar, the Edit filters dialog and the dashboard
       settings dialog, which keep tileloom's own inputs (decision 160). The Edit filters chunk
       has about 40 B of its budget left
-- [ ] Host input components for the rest of Edit filters: the Type and Default dropdowns, the
-      default dates and the Choices box, once its chunk has room. It has about 19 B of its
-      4.5 kB budget left (decision 191)
+- [x] Host input components for the rest of Edit filters: the Type and Default dropdowns use
+      the `select` component and the default dates the `date` component, with the Edit filters
+      chunk's budget raised to 4.75 kB (decision 200). Choices stays built-in: a host `text`
+      component is one line and would lose the newlines between choices
 - [x] The `@tileloom/react initial load` budget counts what a view-only dashboard without a
       form tile downloads: `index.js` and the files it imports statically, worked out from the
       built files, with a 13.25 kB limit. The chunk the wizard, the form tile and Edit filters

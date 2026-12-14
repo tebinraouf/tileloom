@@ -49,6 +49,8 @@ async function typeAcross(user: ReturnType<typeof userEvent.setup>, arrive: () =
   const dialog = await screen.findByRole('dialog', { name: 'Edit filters' });
   const label = within(dialog).getByRole('textbox', { name: 'Label' });
   expect(label).not.toHaveAttribute('data-host');
+  const type = within(dialog).getByRole('combobox', { name: 'Type' });
+  expect(type.tagName).toBe('SELECT');
   await user.type(label, 'Find');
 
   await act(async () => {
@@ -61,11 +63,22 @@ async function typeAcross(user: ReturnType<typeof userEvent.setup>, arrive: () =
   expect(label).not.toHaveAttribute('data-host');
   expect(label).toHaveFocus();
   expect(label).toHaveValue('SearchFinder');
+  // The Type dropdown on screen stays tileloom's too, and keeps working.
+  await user.selectOptions(type, 'Dropdown');
+  expect(within(dialog).getByRole('combobox', { name: 'Type' })).toBe(type);
+  // A card added now gets the host's controls.
+  await user.click(within(dialog).getByRole('button', { name: 'Add filter' }));
+  const added = within(within(dialog).getAllByRole('group').at(-1)!);
+  expect(added.getByRole('radiogroup', { name: 'Type' })).toHaveAttribute('data-host', 'select');
   await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
   await user.click(screen.getByRole('button', { name: 'Edit filters' }));
   const next = await screen.findByRole('dialog', { name: 'Edit filters' });
   expect(within(next).getByRole('textbox', { name: 'Label' })).toHaveAttribute('data-host', 'text');
+  expect(within(next).getByRole('radiogroup', { name: 'Type' })).toHaveAttribute(
+    'data-host',
+    'select',
+  );
 }
 
 beforeEach(() => {

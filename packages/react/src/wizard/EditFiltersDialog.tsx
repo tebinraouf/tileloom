@@ -334,7 +334,7 @@ function FilterCard({
           choices ? (
             <select
               {...props}
-              value={choices.some((choice) => choice[0] === value) ? value : ''}
+              value={value}
               onChange={(event) => pick(event.target.value)}
               className={inputClass}
             >
@@ -361,18 +361,15 @@ function FilterCard({
     return Host ? (
       <Host
         key={key}
-        field={
-          choices
-            ? {
-                key,
-                label,
-                description: help,
-                kind: 'select',
-                choices: choices.map((choice) => choice[1]),
-                required: key === 'type',
-              }
-            : { key, label, description: help, kind: 'text', format: 'date', required: false }
-        }
+        field={{
+          key,
+          label,
+          description: help,
+          required: key === 'type',
+          ...(choices
+            ? { kind: 'select', choices: choices.map((choice) => choice[1]) }
+            : { kind: 'text', format: 'date' }),
+        }}
         values={choices?.map((choice) => choice[0])}
         value={value}
         error={error}

@@ -749,6 +749,8 @@ What a component has to do:
   wizard is a modal dialog, and anything outside it can't be clicked while it is open.
 - Make the control fill its container (`width: 100%`), and let a select offer "no choice"
   (`onChange(null)`) when `field.required` is false.
+- Give a button inside your control `type="button"`. The wizard and Edit filters are forms, and
+  a plain button submits them.
 - Define the components and the `inputComponents` object outside your component. New ones on
   every render remount the inputs, and the one being typed in loses focus.
 
@@ -761,9 +763,14 @@ when the code that draws your components can't be downloaded.
 The same components draw the filter bar: `text`, `number` and `select` for those filter types,
 and `date`, twice, for a date range. Without a `date` component a date range keeps the built-in
 date inputs. A filter's control fills in after the page loads, and never while someone is typing
-in the bar. In the Edit filters and dashboard settings dialogs, text and number boxes use your
-`text` and `number` components. tileloom's own dropdowns, the Choices box and the default dates
-stay built-in.
+in the bar.
+
+In the Edit filters and dashboard settings dialogs, text and number boxes use your `text` and
+`number` components. In Edit filters, the Type and Default dropdowns use your `select`
+component, with the visible texts as `field.choices` as in the filter bar, and the default dates
+use your `date` component, as `YYYY-MM-DD` or `''`. The Choices box and the dashboard settings'
+Auto-refresh dropdown stay built-in. A Default dropdown keeps the built-in one while two choices
+show the same text, or one shows no text.
 
 A dropdown filter's component gets the options' visible texts as `field.choices` ("Europe", not
 `eu`), and tileloom maps the chosen text back to the option's value. A dropdown filter keeps the

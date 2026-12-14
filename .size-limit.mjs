@@ -113,10 +113,11 @@ export default [
     limit: '2.25 kB',
     rolldown: false,
   },
+  // Raised from 4.5 kB for the host's Type and Default dropdowns and default dates (decision 200).
   {
     name: '@tileloom/react edit filters chunk (loaded when Edit filters is opened, unminified)',
     path: 'packages/react/dist/EditFiltersDialog-*.js',
-    limit: '4.5 kB',
+    limit: '4.75 kB',
     rolldown: false,
   },
   {

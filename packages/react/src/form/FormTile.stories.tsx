@@ -671,8 +671,10 @@ export const HostInputsInFilterBar = meta.story({
 /**
  * In edit mode, Edit filters and the settings dialog (the gear) use the `text` and `number`
  * components for their text and number boxes: Label, Name, a text or number default, and the
- * dashboard's Title. Region is in use by the form, so its Type and Name are read-only. tileloom's own
- * dropdowns, the Choices box and the default dates stay built-in.
+ * dashboard's Title. In Edit filters the Type and Default dropdowns use the `select` component,
+ * which gets the texts people see ("Date range", "Europe"), and the default dates use the
+ * `date` component. Region is in use by the form, so its Type and Name are read-only. The
+ * Choices box and Auto-refresh stay built-in.
  */
 export const HostInputsInEditFilters = meta.story({
   name: 'Host inputs in Edit filters',

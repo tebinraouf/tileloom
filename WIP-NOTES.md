@@ -5,8 +5,9 @@ the default dates and the Choices box, once its chunk has room (decision 191)". 
 the pipeline raise a budget when justified.
 
 ## Status
+
 - [x] Design spec (below)
-- [ ] Engineer
+- [x] Engineer
 - [ ] Review round 1
 
 ## Design spec (summary of the designer's spec; full spec in the designer's report)
@@ -17,17 +18,18 @@ inputs. Goal: the components already written for form tiles / the filter bar dra
 dropdown Default and the default dates, unchanged. No new prop, type, labels key or format name.
 
 Field mapping:
+
 - Type (filter not in use): `select`, field `{ key:'type', label:'Type', kind:'select', choices: visible
-  texts of the four types from labels.filterEditor (typeText/typeNumber/typeSelect/typeDateRange),
-  required:true }`. Text mapped back to text|number|select|dateRange. `null` ignored.
+texts of the four types from labels.filterEditor (typeText/typeNumber/typeSelect/typeDateRange),
+required:true }`. Text mapped back to text|number|select|dateRange. `null` ignored.
 - Type (filter in use): read-only `text` (unchanged, decision 191).
 - Default (dropdown filter): `select`, `{ key:'value', label:'Default', description: defaultHelp,
-  kind:'select', choices: each choice's label ?? value from current Choices, required:false }`.
+kind:'select', choices: each choice's label ?? value from current Choices, required:false }`.
   value = text of current default or null. onChange(text) -> choice value; null -> '' (no default).
   No "No default" entry passed; the host's own empty option stands in.
 - Default from/to (date range): `date` ONLY (never falls back to `text`), `{ key:'from'|'to', label:
-  filterDateFrom/filterDateTo('Default'), description: defaultHelp on "to" only, kind:'text',
-  format:'date', required:false }`, value 'YYYY-MM-DD' or ''. Without a `date` key, native date inputs.
+filterDateFrom/filterDateTo('Default'), description: defaultHelp on "to" only, kind:'text',
+format:'date', required:false }`, value 'YYYY-MM-DD' or ''. Without a `date` key, native date inputs.
 - Choices: stays built-in (a single-line host text input would strip newlines and destroy choices).
 - Label, Name, text/number Default: unchanged.
 
@@ -60,6 +62,7 @@ keeps the built-in one while two choices show the same text, or one shows no tex
 Edit filters are forms, and a plain button submits them."
 
 Implementation shape (internal only):
+
 - wizard/Field.tsx (wizard chunk): optional internal props `fallback?: ReactNode` (replaces
   <FieldInput> when no host component and as HostField's fallback) and `values?: readonly string[]`
   (stored value behind each choices text). With `fallback`, lookup only `[field.format ?? field.kind]`.
@@ -85,4 +88,5 @@ restore after a later throw, dev warnings in this dialog, configurable "No defau
 date error, range picker component, opt-out prop, choiceLabels.
 
 ## Review findings
+
 (none yet)
