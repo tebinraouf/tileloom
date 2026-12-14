@@ -14,3 +14,9 @@ Done:
 - site-plan updated (How the docs are built, new sitemap/canonical item, Done).
 
 Todo: reviewer round 1, pnpm verify, squash to main.
+
+Round 1 (completed every check; titles, hash links, nav, 360px, XSS, secrets all fine). Fixed:
+`/playground` also answered 404 -> build writes dist/playground/index.html. Left / logged: bare
+"Not Found" for unknown paths outside /docs (site-plan item); canonical + sitemap (site-plan
+item); docs not-found page's raw head is the landing page's (status is 404, fine); React useId
+ids on demo headings (tileloom's own widgets, not docs headings); slash vs no-slash links.

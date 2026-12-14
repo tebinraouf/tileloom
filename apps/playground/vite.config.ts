@@ -7,8 +7,9 @@ import { DOC_META } from './src/docs/meta';
 import { docHtml } from './src/docs/static-html';
 
 /**
- * Writes dist/docs/<slug>/index.html for every docs page, and dist/docs/index.html for the
- * first one, so GitHub Pages answers a deep link with 200 and the page's own title.
+ * Writes dist/docs/<slug>/index.html for every docs page, dist/docs/index.html for the first
+ * one and dist/playground/index.html, so GitHub Pages answers a deep link with 200 (and a docs
+ * page with its own title) instead of the 404 fallback.
  */
 function docsPages(): Plugin {
   return {
@@ -25,6 +26,9 @@ function docsPages(): Plugin {
         await mkdir(join(dir, path), { recursive: true });
         await writeFile(join(dir, path, 'index.html'), docHtml(index, page));
       }
+      // The playground is a route of the same app, with the site's own head.
+      await mkdir(join(dir, 'playground'), { recursive: true });
+      await writeFile(join(dir, 'playground', 'index.html'), index);
     },
   };
 }

@@ -22,7 +22,8 @@ exists, what comes next and the rules every page keeps.
   component is in `PAGES` in `docs/registry.ts`. Adding a page is an entry in both.
 - The build writes `dist/docs/<slug>/index.html` for every page in `meta.ts` (the
   `docsPages` plugin in `vite.config.ts`, using `docs/static-html.ts`): the built
-  `index.html` with the page's own title and description. GitHub Pages answers a deep link with
+  `index.html` with the page's own title and description. It also writes
+  `dist/playground/index.html` (the site's own head), so `/playground` answers 200 too. GitHub Pages answers a deep link with
   200 from that file, after redirecting `/docs/<slug>` to `/docs/<slug>/`. The router accepts
   both. `dist/404.html`, a copy of `index.html`, still catches every other path.
   `tests/docs-html.test.ts` checks the head each file gets.
@@ -230,6 +231,9 @@ Do one of these in a run when it matters more than the next page.
 - [ ] A `sitemap.xml` and `<link rel="canonical">` for the docs pages (decision 97). The page
       files exist since 2026-12-14; GitHub Pages answers `/docs/vite` with a redirect to
       `/docs/vite/`, so a canonical URL would tell search engines which one to keep.
+- [ ] An unknown path outside `/docs/` (`/tileloom/nope`, `/tileloom/docs/vite/nope`) shows the
+      router's bare "Not Found" with no header or way back (found by the 2026-12-14 review).
+      Give the root route a `notFoundComponent` that links to the landing page and the docs.
 - [ ] A social preview image and Open Graph tags for the site (decision 97).
 - [ ] Link GitHub Discussions from the docs sidebar as the place to ask questions (decision 98).
 - [ ] Syntax colors in code blocks, without `dangerouslySetInnerHTML` (the lint rule forbids it)
