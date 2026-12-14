@@ -261,11 +261,28 @@ skips this list:
       Arabic or Hebrew app sees a garbled change line (found by the docs review of the host
       `text-align` fix, 2026-12-14). KPI numbers are now each in a `<bdi>`; charts draw left to
       right with their data's text isolated, and the legend moves to the top right (decision 195)
-- [ ] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
+- [x] A new Vite app with one KPI tile and nothing else builds to a 537 kB JavaScript file (163
       kB gzipped), so Vite prints its "chunk larger than 500 kB" warning on the first build even
       with no chart widget. With a line chart it is 1,063 kB (343 kB gzipped). Say in the docs
       what is in that file, or make a KPI-only dashboard smaller (found writing the Vite guide,
-      2026-12-12)
+      2026-12-12). The README's What your app downloads lists the file; line and bar charts
+      download ECharts when the first one draws, so a KPI and line chart app's first file went
+      from 1,063 kB to about 545 kB (decision 196). A KPI-only app still warns; see the next
+      items
+- [ ] A view-only dashboard still downloads react-grid-layout's drag and resize code (about 68
+      of its 90 kB). Moving view mode off it brings a KPI-only Vite app to about 468 kB, under
+      the warning. Tried in December 2026: the first Edit must keep each tile's state (unsent
+      form input, scroll position, focus), and the grid's right-to-left rule must survive
+      Lightning CSS (decision 196)
+- [ ] The built-in widgets' option schemas use zod's classic API (92 kB). zod/mini would bring a
+      KPI-only app to about 444 kB, but it changes the exported types of `kpiOptionsSchema` and
+      the others: owner decision. Apps that import `zod` themselves already share it
+- [ ] Replace tailwind-merge (31 kB) in tileloom's `cn`
+- [ ] In a right-to-left page built with Vite 8, tiles read left to right until the dashboard
+      has measured its width (in a server-rendered page, until hydration). Lightning CSS
+      rewrites `.tl-grid:dir(rtl)` into `:lang(ar, he, …)` selectors, which
+      `<html dir="rtl" lang="en">`, a page without `lang`, and `dir` on a wrapper don't match
+      (found designing decision 196, 2026-12-14)
 - [ ] `examples/vite` under `vite preview` says "This dashboard couldn't be loaded. version: A
       dashboard must be a JSON object." where it should say its server isn't running.
       `src/api.ts` takes the HTML that `vite preview` answers `/api/dashboard` with as a

@@ -31,8 +31,9 @@ These are the design goals for 0.1.0. The [roadmap](ROADMAP.md) tracks which are
 - No theme of its own: the dashboard takes on your page's colors, font and light or dark mode.
   Set `--tl-*` CSS variables to adjust it, or import the shadcn preset to reuse your shadcn
   tokens. The stylesheet only applies inside the dashboard, and your app doesn't need Tailwind.
-- Bundle size is checked on every pull request, and edit-mode code and charts load only when
-  they're used.
+- Bundle size is checked on every pull request. Edit-mode code loads when someone presses Edit,
+  and the line and bar charts download their drawing library when the first chart draws.
+  [What your app downloads](#what-your-app-downloads) lists the rest.
 
 ## Packages
 
@@ -482,6 +483,38 @@ do it in an effect. Charts draw once the page hydrates. If you fetch on the serv
 format when the page hydrates. A widget's own buttons, such as a table's column headers, are in
 the HTML and can be reached with Tab before the scripts arrive; whichever has focus keeps it
 when the dashboard takes over.
+
+### What your app downloads
+
+A Vite app with one KPI tile and nothing else builds to one JavaScript file of about 536 kB (162
+kB gzipped). Vite warns about any file over 500 kB, so your first build prints "Some chunks are
+larger than 500 kB after minification". The build still succeeds. This is what is in that file:
+
+| What                                                      | Minified     | Shared with the rest of your app                      |
+| --------------------------------------------------------- | ------------ | ----------------------------------------------------- |
+| React and React DOM                                       | about 218 kB | Yes                                                   |
+| Zod, which the built-in widgets use for their options     | 92 kB        | Yes, if your code imports `zod` (the quickstart does) |
+| react-grid-layout and its drag and resize helpers         | 90 kB        | No                                                    |
+| TanStack Query                                            | 36 kB        | Yes, if your app uses it                              |
+| tailwind-merge                                            | 31 kB        | No                                                    |
+| `@tileloom/react` and `@tileloom/core`                    | about 46 kB  | No                                                    |
+| The KPI widget, Lucide icons, TanStack Store and the rest | about 23 kB  | Partly                                                |
+
+Other code arrives in files of its own, only when it's needed:
+
+- ECharts, the drawing library of the line and bar charts: about 518 kB (176 kB gzipped),
+  downloaded when the first chart draws. The rest of the dashboard doesn't wait for it, and the
+  chart's area stays empty until it arrives. Vite names this file in its warning too.
+- The add-widget wizard and TanStack Form, when someone presses Edit.
+- The filter editor, when someone opens Edit filters.
+- The form tile, when a dashboard has one.
+
+With a KPI tile and a line chart, the first file is about 545 kB (165 kB gzipped). Earlier
+versions put the charts' code in it too, for 1,063 kB in one file.
+
+The warning is advice, not an error. To keep all of this away from pages that show no
+dashboard, load the component that renders `<Dashboard>` with React's `lazy`. The
+[Vite guide](https://tebinraouf.github.io/tileloom/docs/vite#chunk-size) shows how.
 
 ## Actions
 

@@ -230,11 +230,14 @@ describe('line chart widget', () => {
     return render(<Component {...props} />);
   }
 
-  it('hands the chart its option and gives screen readers a table', () => {
+  it('hands the chart its option and gives screen readers a table', async () => {
     const { unmount } = renderLine({ primary: [{ shape: 'series', data: sales }] });
-    expect(chart.setOption).toHaveBeenCalledWith(
-      expect.objectContaining({ series: [expect.objectContaining({ name: isolate('Sales') })] }),
-      { notMerge: true },
+    // ECharts arrives through import() (decision 196).
+    await waitFor(() =>
+      expect(chart.setOption).toHaveBeenCalledWith(
+        expect.objectContaining({ series: [expect.objectContaining({ name: isolate('Sales') })] }),
+        { notMerge: true },
+      ),
     );
     const table = screen.getByRole('table', { name: 'Chart data' });
     expect(within(table).getAllByRole('row')).toHaveLength(4);
@@ -252,6 +255,7 @@ describe('line chart widget', () => {
       compare: [{ shape: 'series', data: lastYear }],
     });
     const legend = () => (chart.setOption.mock.lastCall![0] as { legend: object }).legend;
+    await waitFor(() => expect(chart.setOption).toHaveBeenCalled());
     expect(legend()).toMatchObject({ left: 0 });
     document.documentElement.dir = 'rtl';
     await waitFor(() => expect(legend()).toMatchObject({ right: 11, align: 'right' }));
@@ -271,7 +275,7 @@ describe('line chart widget', () => {
     expect(screen.getByRole('table', { name: 'Visits (first 50 of 60 rows)' })).toBeInTheDocument();
   });
 
-  it('does not rebuild the option when the same data comes back', () => {
+  it('does not rebuild the option when the same data comes back', async () => {
     const Component = createLineWidget().component;
     const props: WidgetProps<LineOptions> = {
       widget: { id: 'l', type: 'line', queries: [] },
@@ -280,6 +284,7 @@ describe('line chart widget', () => {
       isRefreshing: false,
     };
     const { rerender } = render(<Component {...props} />);
+    await waitFor(() => expect(chart.setOption).toHaveBeenCalledTimes(1));
     rerender(<Component {...props} data={{ primary: [...props.data.primary!] }} />);
     expect(chart.setOption).toHaveBeenCalledTimes(1);
   });

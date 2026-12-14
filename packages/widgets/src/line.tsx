@@ -1,16 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import * as z from 'zod';
-import { use as registerECharts, type ComposeOption } from 'echarts/core';
-import { LineChart, type LineSeriesOption } from 'echarts/charts';
-import {
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  type GridComponentOption,
-  type LegendComponentOption,
-  type TooltipComponentOption,
+import type { ComposeOption } from 'echarts/core';
+import type { LineSeriesOption } from 'echarts/charts';
+import type {
+  GridComponentOption,
+  LegendComponentOption,
+  TooltipComponentOption,
 } from 'echarts/components';
-import { SVGRenderer } from 'echarts/renderers';
 import { ChartLine } from 'lucide-react';
 import { defineWidgetType, type SeriesResult, type WidgetProps } from '@tileloom/react';
 import {
@@ -28,9 +24,13 @@ import {
 import { useStable } from './charts/DataTable';
 import { seriesOf, toTime, xFor } from './charts/series';
 import { thin } from './charts/thin';
+import type { LoadECharts } from './charts/EChart';
 import type { ChartTheme } from './charts/theme';
 
-registerECharts([LineChart, GridComponent, LegendComponent, TooltipComponent, SVGRenderer]);
+// ECharts is downloaded when the first line chart draws, once per page. A failed download stays
+// failed until the page reloads (decision 196).
+let engine: ReturnType<LoadECharts> | undefined;
+const load = () => (engine ??= import('./charts/echarts-line'));
 
 type LineOption = ComposeOption<
   LineSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption
@@ -139,6 +139,7 @@ function LineChartWidget({
   return (
     <ChartBody
       option={option}
+      load={load}
       plotted={plotted}
       options={options}
       labels={labels}

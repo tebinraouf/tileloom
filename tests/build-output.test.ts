@@ -701,3 +701,38 @@ describe('the size budgets of the @tileloom/react ES module build', () => {
     ).toEqual([]);
   });
 });
+
+// Line and bar charts download ECharts with import() when the first chart of their type draws,
+// so a host's bundler puts it in a file of its own (decision 196). Only the ES module build is
+// split into files.
+describe('@tileloom/widgets keeps ECharts behind import()', () => {
+  const dist = 'packages/widgets/dist';
+  const files = builtFiles('widgets')
+    .map((file) => basename(file))
+    .filter((file) => file.endsWith('.js'));
+  const importsECharts = (source: string) =>
+    /(?:from\s*|import\s*)['"](?:echarts|zrender)(?:\/|['"])/.test(source);
+
+  it('imports ECharts in two files only: one for the line chart and one for the bar chart', () => {
+    const withECharts = files.filter((file) => importsECharts(read(`${dist}/${file}`)));
+    expect(withECharts).toHaveLength(2);
+    expect(withECharts.filter((file) => /^echarts-line-.*\.js$/.test(file))).toHaveLength(1);
+    expect(withECharts.filter((file) => /^echarts-bar-.*\.js$/.test(file))).toHaveLength(1);
+  });
+
+  it.each([
+    ['line.js', 'echarts-line-'],
+    ['bar.js', 'echarts-bar-'],
+  ])('names its chunk in %s only, and only in import()', (entry, prefix) => {
+    const [chunk] = files.filter((file) => file.startsWith(prefix));
+    const source = read(`${dist}/${entry}`);
+    expect(source).toContain(`import('./${chunk}')`);
+    // Nothing else in the file may name it: a static import would load it with the chart.
+    expect(source.split(chunk!)).toHaveLength(2);
+    // The CommonJS build included: it has the chart's drawing code in line.cjs and bar.cjs.
+    const callers = builtFiles('widgets')
+      .filter((file) => read(file).includes(chunk!))
+      .map((file) => basename(file));
+    expect(callers.sort()).toEqual([chunk, entry].sort());
+  });
+});

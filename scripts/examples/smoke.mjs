@@ -94,17 +94,20 @@ async function dashboardShown(page, title) {
   }, 'four tiles, none of them loading');
 }
 
-/** The three data tiles show what the server sent. */
+/**
+ * The three data tiles show what the server sent. The chart's drawing code arrives through
+ * import() after its data (decision 196), so the drawing is waited for. A bundler that dropped
+ * the chart's registration of its ECharts parts would leave it without one.
+ */
 async function dataShown(page) {
   await until(async () => MONEY.test(await text(tile(page, 'Revenue'))), 'revenue as money');
   await tile(page, 'Top products').getByRole('listitem').first().waitFor();
-  const widths = await tile(page, 'Items sold per day')
-    .locator('canvas, svg')
-    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
-  assert.ok(
-    widths.some((width) => width > 100),
-    'the chart tile has no drawing wider than 100px',
-  );
+  await until(async () => {
+    const widths = await tile(page, 'Items sold per day')
+      .locator('canvas, svg')
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().width));
+    return widths.some((width) => width > 100);
+  }, 'a chart drawing wider than 100px');
 }
 
 /** Whether a request is for data: `/api/` is the one address every example serves it from. */

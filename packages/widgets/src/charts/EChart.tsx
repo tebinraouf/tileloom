@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { init, type EChartsCoreOption, type EChartsType } from 'echarts/core';
+import type { EChartsCoreOption, EChartsType } from 'echarts/core';
+import { AlertTriangle } from 'lucide-react';
 import { readChartTheme, type ChartTheme } from './theme';
+
+type Init = (node: HTMLElement) => EChartsType;
+
+/** Downloads a chart type's drawing code. Called once per chart type and page (decision 196). */
+export type LoadECharts = () => Promise<{ init: Init }>;
 
 interface EChartProps {
   /** Builds the ECharts option from colors read off the page. */
   option: (theme: ChartTheme) => EChartsCoreOption;
+  load: LoadECharts;
+  /** Shown in place of the chart when its drawing code couldn't be downloaded. */
+  failed: string;
 }
 
 /**
@@ -28,20 +37,30 @@ function useThemeVersion(): number {
 }
 
 /**
- * Hosts one ECharts instance: SVG renderer (crisp at any zoom, and text is real text), resized
+ * Hosts one ECharts instance, once the chart type's drawing code has arrived through import():
+ * SVG renderer (crisp at any zoom, and text is real text), resized
  * with its tile and disposed on unmount. The chart is hidden from screen readers; widgets
  * render the same numbers as a table for them. It is always drawn left to right: the SVG
  * renderer's text anchors follow the page's direction, which in a right-to-left page puts axis
  * labels over the plot.
  */
-export function EChart({ option }: EChartProps) {
+export function EChart({ option, load, failed }: EChartProps) {
   const element = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
   const themeVersion = useThemeVersion();
+  // Requested in an effect, so a server and the first render in the browser draw the same thing
+  // (decision 100). Undefined until the code arrives, false if it couldn't.
+  const [engine, setEngine] = useState<{ init: Init } | false>();
+
+  // React ignores state set after unmount, and the effect below then never runs.
+  useEffect(() => {
+    load().then(setEngine, () => setEngine(false));
+  }, [load]);
 
   useEffect(() => {
+    if (!engine) return;
     const node = element.current!;
-    const instance = init(node, null, { renderer: 'svg' });
+    const instance = engine.init(node);
     chart.current = instance;
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(node);
@@ -50,12 +69,25 @@ export function EChart({ option }: EChartProps) {
       instance.dispose();
       chart.current = null;
     };
-  }, []);
+  }, [engine]);
 
+  // Runs right after the effect above when the code arrives, so the chart draws at once. While
+  // there is no chart, `?.` skips the whole call, the theme read included.
   useEffect(() => {
-    const node = element.current!;
-    chart.current?.setOption(option(readChartTheme(node)), { notMerge: true });
-  }, [option, themeVersion]);
+    chart.current?.setOption(option(readChartTheme(element.current!)), { notMerge: true });
+  }, [option, themeVersion, engine]);
 
-  return <div ref={element} aria-hidden dir="ltr" className="tl:h-full tl:min-h-24 tl:w-full" />;
+  // The plot area stays blank while the code downloads, as in a server's HTML (no spinner,
+  // decision 196). The message sits outside dir="ltr", so it keeps the page's direction.
+  return engine === false ? (
+    <div
+      role="status"
+      className="tl:flex tl:h-full tl:min-h-24 tl:flex-col tl:items-center tl:justify-center tl:gap-2 tl:p-2 tl:text-center tl:text-sm tl:text-muted-foreground"
+    >
+      <AlertTriangle aria-hidden size={18} className="tl:text-destructive" />
+      <p className="tl:m-0">{failed}</p>
+    </div>
+  ) : (
+    <div ref={element} aria-hidden dir="ltr" className="tl:h-full tl:min-h-24 tl:w-full" />
+  );
 }

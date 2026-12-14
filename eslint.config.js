@@ -24,6 +24,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // The apps that tests/host-bundle.test.ts builds with Vite.
+    files: ['tests/host-bundle/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // A smoke test runs in Node and passes functions to the browser.
     files: ['**/*.{ts,tsx}', 'examples/*/server.js', 'apps/*/smoke.mjs'],
     plugins: { 'react-hooks': reactHooks },

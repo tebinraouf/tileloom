@@ -18,8 +18,10 @@ npm run dev
 Open http://127.0.0.1:3000. You need Node 22.12 or newer.
 
 `npm run build` and `npm start` run the production build on the same address. The build prints
-Vite's warning about a chunk larger than 500 kB. That is the charting library behind the line
-widget, and it is expected.
+Vite's warning about a chunk larger than 500 kB, for one file: the ECharts file that the line
+chart downloads when it first draws. It is expected.
+[What your app downloads](../../README.md#what-your-app-downloads) says what the other files
+hold.
 
 The app reads these environment variables:
 

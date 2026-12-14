@@ -1,5 +1,6 @@
 import { Dashboard, defineDataSource, type DashboardJson } from '@tileloom/react';
 import preview from '../../../.storybook/preview';
+import { ChartBody, defaultChartLabels, plottedOf, type ChartLabels } from './charts/cartesian';
 import { createLineWidget, line } from './line';
 
 // Sample data only. A real app's data sources call its own API.
@@ -203,4 +204,55 @@ export const RightToLeft = meta.story({
       </div>
     );
   },
+});
+
+// A chart whose ECharts download failed (decision 196), drawn with a stand-in for the chart's
+// import(). The box is the body of the smallest line chart tile: 200 by 110 pixels.
+const sample = plottedOf([
+  {
+    x: { type: 'string', label: 'Month' },
+    series: [{ key: 'revenue', label: 'Revenue', points: [['Jul', 42000]] }],
+  },
+]);
+const offline = () => Promise.reject(new Error('offline'));
+
+function FailedChart({ labels = defaultChartLabels }: { labels?: ChartLabels }) {
+  return (
+    <div
+      className="tl-root tl:overflow-auto tl:rounded-[var(--tl-radius,0.75rem)] tl:border tl:border-border tl:bg-card tl:text-card-foreground"
+      style={{ width: 200, height: 110 }}
+    >
+      <ChartBody
+        option={() => ({})}
+        load={offline}
+        plotted={sample}
+        options={{ format: 'number' }}
+        labels={labels}
+        locale="en-US"
+      />
+    </div>
+  );
+}
+
+/**
+ * When ECharts can't be downloaded, the plot area says so and the screen-reader table stays.
+ * Translate the text with `createLineWidget({ labels: { chartFailed } })`.
+ */
+export const DrawingCodeFailed = meta.story({
+  name: 'Drawing code failed',
+  render: () => <FailedChart />,
+});
+
+export const DrawingCodeFailedRightToLeft = meta.story({
+  name: 'Drawing code failed, right to left',
+  render: () => (
+    <div dir="rtl" lang="ar">
+      <FailedChart
+        labels={{
+          ...defaultChartLabels,
+          chartFailed: 'تعذر عرض هذا المخطط. أعد تحميل الصفحة للمحاولة مرة أخرى.',
+        }}
+      />
+    </div>
+  ),
 });
