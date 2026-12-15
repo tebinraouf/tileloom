@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dashboard, formWidget, type DashboardJson } from '@tileloom/react';
 import { kpi, list } from '@tileloom/widgets';
 import { line } from '@tileloom/widgets/line';
@@ -21,7 +21,9 @@ type State =
 
 export function App() {
   const [state, setState] = useState<State>({ status: 'loading' });
+  // Only Try again raises `attempt`, so `attempt > 0` means a retry.
   const [attempt, setAttempt] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,6 +44,14 @@ export function App() {
     return () => controller.abort();
   }, [attempt]);
 
+  // After a retry works the button is gone. Focus left on the page goes to the heading; never on
+  // the first load, and never when the user has moved it.
+  useEffect(() => {
+    if (state.status === 'ready' && attempt > 0 && document.activeElement === document.body) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [state.status, attempt]);
+
   const session = state.status === 'ready' ? state.session : undefined;
   const actions = useMemo(
     () => allActions.filter((action) => session?.actions.includes(action.id)),
@@ -60,7 +70,9 @@ export function App() {
   return (
     <main>
       <header>
-        <h1>Coffee shop example</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Coffee shop example
+        </h1>
         {session && (
           <p>
             Signed in as {session.user.name} ({session.user.role}) · {session.user.storeName}
@@ -72,17 +84,22 @@ export function App() {
         <p role="alert" className="notice">
           Couldn&apos;t load the dashboard. Is the example&apos;s server running? Start it with{' '}
           <code>npm run dev</code>, or <code>npm start</code> after a build.{' '}
-          <code>vite preview</code> serves only the page, not the server.{' '}
-          <button
-            type="button"
-            onClick={() => {
-              setState({ status: 'loading' });
-              setAttempt((current) => current + 1);
-            }}
-          >
-            Try again
-          </button>
+          <code>vite preview</code> serves only the page, not the server.
         </p>
+      )}
+      {/* Stays mounted while it retries, so focus stays on it. */}
+      {(state.status === 'failed' || attempt > 0) && state.status !== 'ready' && (
+        <button
+          type="button"
+          aria-disabled={state.status === 'loading' || undefined}
+          onClick={() => {
+            if (state.status !== 'failed') return;
+            setState({ status: 'loading' });
+            setAttempt((current) => current + 1);
+          }}
+        >
+          Try again
+        </button>
       )}
       {state.status === 'ready' && (
         <>
