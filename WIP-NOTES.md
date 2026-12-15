@@ -24,5 +24,9 @@ like Try it 528 kB / Forms 516 kB) with `lazy` for the second; #element-rules no
 starter has a `button:hover` rule; F5 says the examples accept later 0.x versions. ROADMAP: email
 and URL formats not checked on blur. Left: create-vite question wording (site-plan item already),
 form summary "Fix 1 field" stays until next submit (ROADMAP already), Storybook 404 locally only.
-Round 2 started.
+Round 2 (completed every page; lazy advice verified; sizes match; XSS escaped; no secrets).
+Fixed: format row says the format isn't checked as you leave the field; #element-rules says the
+h2 rule is in the starter's own index.css. ROADMAP item extended: after submit the format
+message goes at the next keystroke while the value is still wrong, and the summary stays. No
+round 3: round 2 found no errors that stopped it. Todo: squash to main.
 Todo: scratch check of the Actions formats, reviewer round 1, pnpm verify, site build, squash.

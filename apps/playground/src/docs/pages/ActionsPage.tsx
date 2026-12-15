@@ -203,8 +203,8 @@ export default function ActionsPage() {
             </>,
             <>
               a date input (the browser’s date picker), an email input or a URL input. The format is
-              checked on submit, with Zod’s message, such as “Invalid email address”.{' '}
-              <A href="#own-inputs">Your own input</A> can replace the field
+              checked on submit, with Zod’s message, such as “Invalid email address”, not as you
+              leave the field. <A href="#own-inputs">Your own input</A> can replace the field
             </>,
           ],
           [

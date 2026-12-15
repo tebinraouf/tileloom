@@ -363,10 +363,10 @@ export default function VitePage() {
       </P>
       <H3 id="element-rules">Your page’s h2 or button rules don’t change the dashboard</H3>
       <P>
-        Rules for element types, like the Vite starter’s <C>h2 {'{}'}</C> or a <C>button {'{}'}</C>{' '}
-        rule of your own, reach only your own elements, your widgets and your input components. The
-        dashboard’s own title, toolbar and dialogs keep tileloom’s look. To change them on purpose,
-        start the selector with <C>:root .tl-root</C>:
+        Rules for element types, like the <C>h2 {'{}'}</C> rule in the Vite starter’s own{' '}
+        <C>src/index.css</C> or a <C>button {'{}'}</C> rule of yours, reach only your own elements,
+        your widgets and your input components. The dashboard’s own title, toolbar and dialogs keep
+        tileloom’s look. To change them on purpose, start the selector with <C>:root .tl-root</C>:
       </P>
       <Code code={TITLE_SIZE} label="src/index.css" />
       <P>
