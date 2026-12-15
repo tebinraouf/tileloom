@@ -16,5 +16,5 @@ Done:
 - F5: KPI-only 136 kB gz (measured), ^0.11.0.
 - site-plan notes + Done entry.
 
-Review rounds: 0 so far.
+Review rounds: round 1 started 00:55 UTC.
 Todo: scratch check of the Actions formats, reviewer round 1, pnpm verify, site build, squash.
