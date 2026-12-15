@@ -94,3 +94,5 @@ settings; color-scheme styling; HostField/InputProps changes.
 ## Review rounds
 
 (none yet)
+
+Done: merged to main as fc488ed, released in v0.11.0 (58eac0d). Delete this branch.
