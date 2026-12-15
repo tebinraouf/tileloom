@@ -259,6 +259,9 @@ Do one of these in a run when it matters more than the next page.
 - [ ] `/docs#heading` drops the hash when it sends you to the first page, and the sidebar and
       previous/next links have no trailing slash, so a new tab costs a 301 on GitHub Pages.
       Decide one URL shape with the canonical item above. (2026-12-14 review.)
+- [ ] The live demo's "Signed in as" select (`ExampleDashboard`) is cut off at 360px: "Demo
+      Manager (may edit and log sales" loses its end (2026-12-15 review). Shorten the option
+      labels or let the control wrap.
 - [ ] A social preview image and Open Graph tags for the site (decision 97).
 - [ ] Link GitHub Discussions from the docs sidebar as the place to ask questions (decision 98).
 - [ ] Syntax colors in code blocks, without `dangerouslySetInnerHTML` (the lint rule forbids it)
@@ -344,3 +347,7 @@ Do one of these in a run when it matters more than the next page.
   and the chunk warning with sizes measured on 0.11.0 (ECharts in its own file); Is tileloom for
   you? gives the 0.11.0 sizes and range; Forms and actions says the built-in input follows email,
   URL and date formats and that Edit filters' dropdowns and default dates use the input map.
+- 2026-12-15: The Vite guide matches the example's new failure notice (decisions 202 and 203):
+  the troubleshooting entry for `vite preview` now quotes "Is the example's server running?",
+  covers Try again under `npm run dev` and a static host, and the `App.tsx` and `api.ts`
+  descriptions say what the page does when `/api/` fails or answers HTML.

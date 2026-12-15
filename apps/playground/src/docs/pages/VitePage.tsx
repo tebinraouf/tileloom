@@ -274,7 +274,8 @@ export default function VitePage() {
         <C>{'<Dashboard>'}</C>. The session decides three props: <C>context</C> (the user’s store),{' '}
         <C>canEdit</C>, and which <C>actions</C> are registered. <C>onSave</C> sends the JSON to{' '}
         <C>PUT /api/dashboard</C>. If that request fails, the promise rejects and tileloom keeps the
-        user’s changes on screen.
+        user’s changes on screen. If either of the first two requests fails, the page says the
+        server may not be running and shows a Try again button in place of the dashboard.
       </P>
       <Code code={exampleApp} label="examples/vite/src/App.tsx" />
 
@@ -299,7 +300,9 @@ export default function VitePage() {
       <H3 id="file-api">src/api.ts</H3>
       <P>
         A small <C>fetch</C> wrapper that <C>App.tsx</C>, <C>data-sources.ts</C> and{' '}
-        <C>actions.ts</C> use. It has nothing to do with tileloom.
+        <C>actions.ts</C> use. It has nothing to do with tileloom. It throws when the answer is not
+        JSON, even with a 200 status: a server that doesn’t know <C>/api/</C> often answers with the
+        page’s own <C>index.html</C>.
       </P>
       <Code code={exampleApi} label="examples/vite/src/api.ts" />
 
@@ -415,14 +418,33 @@ export default function VitePage() {
         the address the API listens on in place of <C>localhost</C>, for example{' '}
         <C>http://127.0.0.1:3000</C>.
       </P>
-      <H3 id="preview">
-        The example says “This dashboard couldn’t be loaded” under <C>vite preview</C>
-      </H3>
+      <H3 id="preview">The example asks “Is the example’s server running?”</H3>
       <P>
-        <C>vite preview</C> serves the built page without the example’s API, so the page gets HTML
-        where it expects a dashboard. Use <C>npm start</C> for the production build, or{' '}
-        <C>npm run dev</C>.
+        The page couldn’t get the signed-in user or the saved dashboard from <C>/api/</C>. The fix
+        depends on how you started it.
       </P>
+      <ul className={LIST}>
+        <li>
+          <C>npm run dev</C> runs the server inside Vite. You see the notice when the server answers
+          with an error; the terminal says why. If you fix a file in <C>server/</C> or{' '}
+          <C>shared/</C>, Vite restarts and reloads the page by itself. If the cause was something
+          else, such as <C>data/dashboard.json</C>, fix it and press <strong>Try again</strong>: the
+          page asks again without a reload. If you stopped <C>npm run dev</C>, run it again and Vite
+          reloads the page once it’s back.
+        </li>
+        <li>
+          <C>npx vite preview</C> serves only the built page, with no server. Each <C>/api/</C>{' '}
+          request gets the page’s HTML back, which is not a dashboard. Stop it, run <C>npm start</C>{' '}
+          after <C>npm run build</C> as in <A href="#run-the-example">Run the example</A>, and open{' '}
+          <C>http://127.0.0.1:3000</C>. <strong>Try again</strong> on the preview’s tab keeps
+          failing, because nothing answers on that port any more.
+        </li>
+        <li>
+          If you put the built <C>dist</C> folder on a static host, you see the same notice: the
+          host answers <C>/api/</C> with a 404 or with the page’s HTML. The example needs its
+          server; it isn’t a static site.
+        </li>
+      </ul>
       <H3 id="node-version">The example doesn’t start on an older Node.js</H3>
       <P>
         The example’s server files are TypeScript, and Node.js runs them directly. That needs
