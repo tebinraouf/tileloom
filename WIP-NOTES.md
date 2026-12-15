@@ -5,6 +5,8 @@ version: A dashboard must be a JSON object." where it should say its server isn'
 
 ## Status
 
+Status: done, merged to main as 570c7fc; delete this branch.
+
 - 2026-12-15 03:xx UTC: design spec written (below).
 - Engineer round 1 done. Deviations: console error matched on first line plus stack lines; 204 test checks body === null instead of bodyUsed; decision 202 in a new section at the end of docs/decisions.md; test imports api.ts directly. Only the vite smoke was run.
 - Review rounds used: 0 of 3.
