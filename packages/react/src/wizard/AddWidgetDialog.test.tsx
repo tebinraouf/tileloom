@@ -82,6 +82,8 @@ describe('the add-widget wizard', () => {
     await screen.findByRole('dialog');
     const dialog = await screen.findByRole('dialog', { name: 'Add a widget' });
     expect(dialog).toHaveTextContent('Step 1 of 3: Choose a widget');
+    // Native email, url and date inputs must never show the browser's own bubbles.
+    expect(dialog.querySelector('form')).toHaveAttribute('novalidate');
 
     // Nothing chosen yet.
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));

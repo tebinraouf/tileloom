@@ -282,6 +282,60 @@ export const EditMode = meta.story({
   args: { defaultMode: 'edit', onSave: fn(), onChange: fn() },
 });
 
+const bookVisit = defineAction({
+  id: 'book-visit',
+  name: 'Book a visit',
+  inputSchema: z.object({
+    email: z.email().meta({ title: 'Email' }),
+    site: z.url().optional().meta({ title: 'Website' }),
+    due: z.iso.date().meta({ title: 'Visit date' }),
+    at: z.iso.datetime().optional().meta({ title: 'Call back at' }),
+  }),
+  async run(_input, { signal }) {
+    await wait(700, signal);
+  },
+});
+
+const withFormats = {
+  actions: [bookVisit],
+  dashboard: dashboardWith(
+    { action: 'book-visit' },
+    {
+      layout: {
+        lg: [
+          { i: 'form', x: 0, y: 0, w: 4, h: 11 },
+          { i: 'count', x: 4, y: 0, w: 4, h: 3 },
+        ],
+      },
+    },
+  ),
+};
+
+/**
+ * Without `inputComponents`, tileloom's own input follows a string field's format: `z.email()`
+ * gets `type="email"`, `z.url()` `type="url"` and `z.iso.date()` `type="date"`, the browser's
+ * date picker. Email and URL boxes are always left to right. "Call back at" is
+ * `z.iso.datetime()`, which stays a text box: a `datetime-local` input gives a value without
+ * seconds or an offset, and the schema refuses it. The browser's own validation bubbles never
+ * show; tileloom checks the values on blur and submit as for any other field.
+ */
+export const Formats = meta.story({ args: withFormats });
+
+/**
+ * The same form in a `dir="rtl"` page. Labels and the date box follow the page, and the email
+ * and URL boxes stay left to right.
+ */
+export const FormatsRtl = meta.story({
+  args: withFormats,
+  decorators: [
+    (Story) => (
+      <div dir="rtl">
+        <Story />
+      </div>
+    ),
+  ],
+});
+
 // The rest of this file is `inputComponents`: a host app's own inputs inside tileloom's forms.
 // The components below stand in for a host's design system. They are sample code, styled with
 // the rules in HOST_CSS so they look nothing like tileloom's inputs.

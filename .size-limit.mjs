@@ -63,9 +63,10 @@ export default [
   // The initial load is what a view-only dashboard without a form tile downloads: index.js and the
   // files it imports statically. The shared lazy chunks are the other chunk-*.js files, which only
   // files behind import() ask for. Both lists come from scripts/react-load-files.mjs. The two
-  // limits add up to the 14.5 kB of decision 99. The files are measured as built, and a chunk's
-  // name is part of the files that import it, so the figures move by up to about 40 B when a name
-  // changes (decision 168).
+  // limits added up to the 14.5 kB of decision 99 until the shared lazy chunks went from 1.25 kB
+  // to 1.3 kB for the built-in input's native types (decision 201), so they now add up to
+  // 14.55 kB. The files are measured as built, and a chunk's name is part of the files that
+  // import it, so the figures move by up to about 40 B when a name changes (decision 168).
   {
     name: '@tileloom/react initial load (a view-only dashboard without a form tile, unminified)',
     path: initial.map(inDist),
@@ -79,7 +80,7 @@ export default [
         {
           name: '@tileloom/react shared lazy chunks (loaded with the wizard, a form tile or Edit filters, unminified)',
           path: sharedLazy.map(inDist),
-          limit: '1.25 kB',
+          limit: '1.3 kB',
           rolldown: false,
         },
       ]),

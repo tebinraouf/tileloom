@@ -342,6 +342,32 @@ describe('a field drawn by a host component', () => {
     expect(screen.getByRole('combobox', { name: 'Combo' })).toHaveFocus();
   });
 
+  it('gives the built-in input that stands in for a thrown component its native type', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Broken = (): ReactElement => {
+      throw new Error('no provider');
+    };
+    render(
+      <>
+        <Held
+          field={{ ...text, key: 'due', label: 'Due', format: 'date' }}
+          as={Broken}
+          map={{}}
+          start="2027-01-31"
+        />
+        <Held
+          field={{ ...text, key: 'email', label: 'Email', format: 'email' }}
+          as={Broken}
+          map={{}}
+        />
+      </>,
+    );
+    expect(screen.getByLabelText('Due')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Due')).toHaveValue('2027-01-31');
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveAttribute('type', 'email');
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveAttribute('dir', 'ltr');
+  });
+
   it('shows the built-in input, with the same value, when the component throws', async () => {
     const user = userEvent.setup();
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -502,6 +528,8 @@ describe("the frame around a host component, next to FieldInput's", () => {
   const variants: [string, FormField, string | undefined][] = [
     ['text', text, undefined],
     ['text with help and an error', { ...text, description: 'Help' }, 'Required'],
+    ['email with an error', { ...text, format: 'email' }, 'Not an email'],
+    ['date with help', { ...text, format: 'date', description: 'Help' }, undefined],
     ['number with help', { ...number, description: 'Help' }, undefined],
     ['checkbox with an error', boolean, 'Nope'],
     ['checkbox with help', { ...boolean, description: 'Help' }, undefined],

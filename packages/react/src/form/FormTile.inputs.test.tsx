@@ -129,9 +129,11 @@ describe('the form tile with host input components', () => {
       },
     });
     const group = await form();
-    for (const name of ['A', 'B', 'C', 'D']) {
+    for (const name of ['A', 'B', 'C']) {
       expect(host(within(group).getByRole('textbox', { name }))).toBeNull();
     }
+    // The built-in date input, which has no textbox role.
+    expect(within(group).getByLabelText('D')).toHaveAttribute('type', 'date');
     expect(within(group).getByRole('checkbox', { name: 'E' })).toBeInTheDocument();
   });
 
@@ -398,8 +400,9 @@ describe('the form tile with host input components', () => {
     const run = vi.fn<Run>(async () => null);
     const { user } = setup(order(run), { ...hostInputs, date: Broken });
     const group = await form();
-    const due = within(group).getByRole('textbox', { name: 'Due' });
+    const due = within(group).getByLabelText('Due');
     expect(host(due)).toBeNull();
+    expect(due).toHaveAttribute('type', 'date');
     await user.click(within(group).getByRole('button', { name: 'Create order' }));
     // Host and built-in fields are checked and focused in one order.
     expect(within(group).getByRole('textbox', { name: 'Product' })).toHaveFocus();

@@ -140,6 +140,40 @@ describe('the form tile', () => {
     );
   });
 
+  it('draws email, url and date fields as native inputs, and a bound date as read-only text', async () => {
+    const dated = defineAction({
+      id: 'create-order',
+      name: 'Create order',
+      inputSchema: z.object({
+        email: z.email().meta({ title: 'Email' }),
+        site: z.url().optional().meta({ title: 'Site' }),
+        due: z.iso.date().meta({ title: 'Due' }),
+        shipped: z.iso.date().meta({ title: 'Shipped' }),
+      }),
+      run: async () => null,
+    });
+    const { container } = setup(
+      dated,
+      { action: 'create-order', inputs: { shipped: bind('shipped') } },
+      { context: { shipped: '2027-01-31' } },
+    );
+    const group = await form();
+    const email = within(group).getByRole('textbox', { name: 'Email' });
+    expect(email).toHaveAttribute('type', 'email');
+    expect(email).toHaveAttribute('dir', 'ltr');
+    expect(within(group).getByRole('textbox', { name: 'Site (optional)' })).toHaveAttribute(
+      'type',
+      'url',
+    );
+    expect(within(group).getByLabelText('Due')).toHaveAttribute('type', 'date');
+    const shipped = within(group).getByRole('textbox', { name: 'Shipped' });
+    expect(shipped).toHaveAttribute('type', 'text');
+    expect(shipped).toHaveAttribute('readonly');
+    expect(shipped).toHaveValue('2027-01-31');
+    // No native checks: nothing is marked required, and no <form> could show a bubble.
+    expect(container.querySelector('[required], form')).toBeNull();
+  });
+
   it('runs the action on click, resets, says so and refetches what it invalidates', async () => {
     const run = vi.fn<Run>(async () => ({ secret: 'never shown' }));
     const { user, live, query } = setup(orderAction(run));
