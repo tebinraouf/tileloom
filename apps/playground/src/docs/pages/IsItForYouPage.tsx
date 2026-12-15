@@ -142,7 +142,7 @@ export default function IsItForYouPage() {
         <li>
           <strong>It isn’t at 1.0.</strong> A minor version can change the API, and the changelog
           says how to move your code. To choose when that happens, ask for a range like{' '}
-          <C>^0.10.0</C>; the examples’ <C>package.json</C> files accept any 0.x version. Saved
+          <C>^0.11.0</C>; the examples’ <C>package.json</C> files accept any 0.x version. Saved
           dashboards always load in newer versions. The{' '}
           <A href={`${REPO}#stability`}>stability policy</A> says what 1.0 waits for.
         </li>
@@ -158,9 +158,9 @@ export default function IsItForYouPage() {
         </li>
         <li>
           Download size, measured in a new Vite app. A dashboard with one KPI tile builds to about
-          163 kB of JavaScript gzipped, React included. A line or bar chart adds about 176 kB for
-          its drawing library, ECharts. In 0.10.0 that is part of the same file. From the next
-          release it is a file of its own, downloaded when the first chart draws. The README’s{' '}
+          136 kB of JavaScript gzipped, React included. A line or bar chart adds about 176 kB for
+          its drawing library, ECharts, in a file of its own that is downloaded when the first chart
+          draws. The README’s{' '}
           <A href={`${REPO}#what-your-app-downloads`}>What your app downloads</A> lists what each
           file holds. The wizard and the other editing dialogs are separate files, downloaded the
           first time someone opens one. The{' '}

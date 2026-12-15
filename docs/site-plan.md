@@ -110,10 +110,9 @@ Every framework guide (F1 to F4) has, in this order:
 
 F5 sits second in the sidebar, under Get started, because a reader deciding whether to use
 tileloom comes before one choosing a framework. Its first screen reuses `ExampleDashboard`. Its
-download sizes were measured in a new `npm create vite` app with packed 0.10.0 tarballs on
-2026-12-14 (one KPI tile: 163 kB gzipped; with a line chart: 344 kB in one file). ECharts is
-176 kB gzipped in its own file after decision 196. Once that release is on npm, drop the
-"In 0.10.0" sentence. Measure again when the ROADMAP item about the KPI-only size ships, and drop "pie,
+download sizes were measured in a new `npm create vite` app with packed 0.11.0 tarballs on
+2026-12-15 (one KPI tile: 136 kB gzipped first file; a line chart adds ECharts, 176 kB gzipped,
+in its own file). Measure again when a release changes the bundle, and drop "pie,
 area, scatter" from its table and the "Later" items from "What tileloom does not do" as they
 ship.
 
@@ -165,25 +164,22 @@ same day once its example was green. Notes for the guides that follow:
 - Things the Vite guide found that the other guides should check for their starter: whether the
   starter's CSS centers text, how many requests StrictMode shows in development, and the size
   of the first build.
-- Once the release with decision 196 is on npm, update the Vite guide's "The build warns that a
-  chunk is larger than 500 kB" (#chunk-size): the main file no longer holds the charting
-  library, which comes in a file of its own when the first chart draws.
+- The Vite guide's "The build warns that a chunk is larger than 500 kB" (#chunk-size) was
+  measured with 0.11.0 on 2026-12-15: after step 2 (KPI and line) the main file is 448 kB
+  (140 kB gzipped) and ECharts 518 kB (176 kB gzipped) in its own file, which Vite warns about;
+  after step 3 (bar added) ECharts splits into a shared 493 kB file plus two small ones and the
+  warning goes away. F5 uses the same measurements.
 - Fetching tile data on the server (`dashboardQueries` from `@tileloom/core/queries`, 0.10.0)
   is in `examples/next` and `examples/tanstack-start` since 2026-12-12 (decisions 183 to 187),
   and F0 says so in "What differs between them". F1 and F2 show it: the example's
   `server/data-sources.ts`, the page or loader that runs `dashboardQueries`, and the View Source
   check. Vite and React Router still fetch in the browser; if React Router starts prefetching,
   update F0's two sentences about it.
-- Host CSS (c4d484d and 615728b, both 0.11.0): Try it, Filters and variables, Forms and actions
-  and the Vite guide say the starter's styles narrow the page and center the reader's own text,
-  and that 0.10.0 also centers most of the dashboard's text and enlarges its title. The Vite
-  guide's troubleshooting has "Tile titles, numbers and labels are centered" (with the
-  `.tl-root` rule for 0.10.0), "A row of tiles stops short of the right edge" (0.10.0 only) and
-  "The dashboard title is larger than in the demo" (0.10.0, plus the `:root .tl-root h2` rule
-  for 0.11.0). Try it, Variables and Actions have one sentence about the short row. Once 0.11.0
-  is on npm, drop the 0.10.0 sentences, those short-row sentences, the short-row entry and the
-  0.10.0 half of the other two entries; the index.css step can then say only that the starter
-  narrows the page and centers your text.
+- Host CSS (0.11.0): Try it, Filters and variables, Forms and actions and the Vite guide say the
+  starter's styles narrow the page and center the reader's own text. The Vite guide's
+  troubleshooting has "Your page's h2 or button rules don't change the dashboard"
+  (#element-rules, with the `:root .tl-root h2` rule). The 0.10.0 notes about centered tiles,
+  the short row and the enlarged title were dropped on 2026-12-15, when 0.11.0 reached npm.
 - No StackBlitz links yet. Tried again for `examples/vite` on 2026-12-12 with the same result. On 2026-12-11 `examples/vite` opened from the StackBlitz GitHub URL
   in headless Chromium stayed on "Mounting environment" and never booted, so it couldn't be
   confirmed. Each guide should try again in its own run, and add the link to F0 as well if the
@@ -227,15 +223,15 @@ shipped with no page on the site. Its three demos share one in-memory order list
 placed in one demo shows in another only after that demo reloads its tiles. Update the page's
 "What actions don't do" list when the roadmap's row actions or optimistic updates ship. Host
 input components (0.10.0) have their own section, "Use your own inputs", with a fourth demo
-whose components are in `docs/examples/actions/inputs.tsx`. Update the section when the
-built-in input learns to use a field's format.
+whose components are in `docs/examples/actions/inputs.tsx`. Since 0.11.0 the built-in input
+follows `z.email()`, `z.url()` and `z.iso.date()` (the "What the form shows" table says so);
+`z.iso.datetime()` stays a text box.
 "Draw the filter bar with your inputs" (a fifth demo, `Step5.tsx` and `select.tsx`) covers the
-filter bar and the editing dialogs. It says this needs 0.11.0, which wasn't on npm when it was
-written: once 0.11.0 is released, drop the paragraph about 0.10.0. Update its last list when
-Edit filters' dropdowns, Choices box or default dates start using the map (ROADMAP).
+filter bar and the editing dialogs. Its last list says Edit filters' Type and Default
+dropdowns and default dates use the map (0.11.0) and the Choices box and Auto-refresh dropdown
+don't; update it when those change.
 "One component for several field types" (a sixth demo, `Step6.tsx` and `box-input.tsx`) covers
-`InputProps.kind`, also 0.11.0: once it is released, drop its paragraph about 0.10.0 too, and
-the paragraph in "Run it in your own project" that names the two 0.11.0 sections.
+`InputProps.kind` (0.11.0).
 
 ### Reference
 
@@ -343,3 +339,8 @@ Do one of these in a run when it matters more than the next page.
   `<Suspense>`, a static page). The landing page, the Frameworks page and the Vite guide link to
   it. Is tileloom for you? no longer says the grid is drawn with react-grid-layout (decision
   197: only moving and resizing use it). Long file labels on code blocks wrap at 360px.
+- 2026-12-15: Docs match 0.11.0 on npm: no more 0.10.0 notes on Try it, Filters and variables,
+  Forms and actions and the Vite guide; the Vite guide's troubleshooting explains element rules
+  and the chunk warning with sizes measured on 0.11.0 (ECharts in its own file); Is tileloom for
+  you? gives the 0.11.0 sizes and range; Forms and actions says the built-in input follows email,
+  URL and date formats and that Edit filters' dropdowns and default dates use the input map.

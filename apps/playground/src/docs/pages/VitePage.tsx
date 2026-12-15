@@ -38,8 +38,6 @@ npm install @tileloom/react @tileloom/widgets zod`;
 
 const STARTER_CSS = `body { margin: 2rem; font-family: system-ui, sans-serif; }`;
 
-const ALIGN_FIX = `.tl-root { text-align: start; }`;
-
 const TITLE_SIZE = `:root .tl-root h2 { font-size: 1.25rem; }`;
 
 const FETCH_BEFORE =
@@ -145,9 +143,7 @@ export default function VitePage() {
       <Code code={CREATE} label="terminal" />
       <P>
         Replace everything in <C>src/index.css</C> with the line below. The starter’s styles narrow
-        the page and center your own text. With tileloom 0.10.0, the version on npm today, they also
-        center most of the text in the dashboard and enlarge its title. Skip this in an app that has
-        its own styles.
+        the page and center your own text. Skip this in an app that has its own styles.
       </P>
       <Code code={STARTER_CSS} label="src/index.css" />
 
@@ -365,46 +361,32 @@ export default function VitePage() {
         The stylesheet is missing. Add <C>import '@tileloom/react/styles.css'</C> to{' '}
         <C>src/main.tsx</C> or any file that is always loaded.
       </P>
-      <H3 id="centered">Tile titles, numbers and labels are centered</H3>
+      <H3 id="element-rules">Your page’s h2 or button rules don’t change the dashboard</H3>
       <P>
-        tileloom 0.10.0, the version on npm today, takes its text alignment from the page, and the
-        Vite starter’s <C>#root</C> centers its text. Replace <C>src/index.css</C> as in{' '}
-        <A href="#install">step 1</A>, or add this rule to your own CSS:
-      </P>
-      <Code code={ALIGN_FIX} label="src/index.css" />
-      <P>From 0.11.0 the dashboard keeps its own alignment whatever the page sets.</P>
-      <H3 id="short-row">A row of tiles stops short of the right edge</H3>
-      <P>
-        That can happen in tileloom 0.10.0 when the dashboard itself is between 997 and 1200 pixels
-        wide. With the Vite starter’s <C>src/index.css</C>, which caps the page at 1126 pixels, that
-        is every window wider than about 1000 pixels, and in the example every window wider than
-        about 1030. With the CSS from <A href="#install">step 1</A> it is a window about 1060 to
-        1260 pixels wide. At that width the dashboard uses a 10-column grid, and 0.10.0 rounds each
-        tile’s width down, so a row can end a column before the toolbar does. Make the window wider
-        or narrower and the row fills again, unless the page caps its width. 0.11.0 fills the row at
-        every width. Your saved dashboard doesn’t change either way.
-      </P>
-      <H3 id="big-title">The dashboard title is larger than in the demo</H3>
-      <P>
-        In tileloom 0.10.0, your page’s rules for element types reach the dashboard’s own elements.
-        The Vite starter’s <C>src/index.css</C> gives every <C>h2</C> a larger font size and a
-        bottom margin, and the dashboard’s title is an <C>h2</C>, so the title grows and sits a
-        little higher than the Edit button. Replace the file as in <A href="#install">step 1</A>, or
-        write your heading rules for a class or a container of yours, such as <C>.article h2</C>.
-      </P>
-      <P>
-        From 0.11.0, rules like <C>h2 {'{}'}</C> and <C>button {'{}'}</C> reach only your own
-        elements, and your widgets and input components. To change tileloom’s own headings on
-        purpose, start the selector with <C>:root .tl-root</C>:
+        Rules for element types, like the Vite starter’s <C>h2 {'{}'}</C> and{' '}
+        <C>button:hover {'{}'}</C>, reach only your own elements, your widgets and your input
+        components. The dashboard’s own title, toolbar and dialogs keep tileloom’s look. To change
+        them on purpose, start the selector with <C>:root .tl-root</C>:
       </P>
       <Code code={TITLE_SIZE} label="src/index.css" />
+      <P>
+        A rule that starts with <C>.tl-root</C> alone, like <C>.tl-root h2</C>, isn’t specific
+        enough. Rules on <C>.tl-root</C> itself, like a font or a text alignment, work as they are.
+      </P>
       <H3 id="chunk-size">The build warns that a chunk is larger than 500 kB</H3>
       <P>
-        The build still succeeds. The app from this page builds to a main JavaScript file of about
-        1.1 MB, 350 kB gzipped. About half of that is the charting library behind the line and bar
-        widgets. To keep it away from pages that show no dashboard, load the component that renders{' '}
-        <C>{'<Dashboard>'}</C> with React’s <C>lazy</C>. Vite then puts the dashboard in a file of
-        its own, and the warning is about that file. The code for edit mode is already separate:
+        The build still succeeds, and you can leave it. The file the warning names holds ECharts,
+        the charting library behind the line and bar widgets: about 518 kB, 176 kB gzipped. It is
+        not in your main file. tileloom downloads it when the first chart draws, so the rest of the
+        dashboard shows without waiting for it, and a page with no chart never downloads it. With
+        the line chart alone, as after <A href="#show-data">step 2</A>, the warning shows. With the
+        bar chart added in <A href="#save">step 3</A>, Vite splits ECharts into smaller files and
+        the warning goes away.
+      </P>
+      <P>
+        The main file is about 450 kB, 140 kB gzipped, React included. To keep the dashboard’s part
+        of it off pages that show no dashboard, load the component that renders{' '}
+        <C>{'<Dashboard>'}</C> with React’s <C>lazy</C>. The code for edit mode is already separate:
         tileloom loads it when someone first presses Edit.
       </P>
       <H3 id="twice">Requests are sent twice in development</H3>

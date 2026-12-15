@@ -137,13 +137,6 @@ export default function ActionsPage() {
         whether to install and start now, answer No. If you already have a React 18.2 or 19 app, run
         only the last line, inside it. The examples use Zod 4.
       </P>
-      <P>
-        Everything on this page runs with 0.10.0, the version on npm today, except two sections that
-        need 0.11.0, which isn’t released yet:{' '}
-        <A href="#own-inputs-in-filters">Draw the filter bar with your inputs</A> and{' '}
-        <A href="#one-component">One component for several field types</A>. Each says what happens
-        with 0.10.0.
-      </P>
       <Code code={INSTALL} label="terminal" />
       <Steps>
         <li>
@@ -155,9 +148,8 @@ export default function ActionsPage() {
         </li>
         <li>
           Replace everything in <C>src/index.css</C> with the line below. The Vite starter’s styles
-          narrow the page and center your own text. With tileloom 0.10.0, the version on npm today,
-          they also center most of the text in the dashboard and enlarge its title. Skip this step
-          in an app that has its own styles.
+          narrow the page and center your own text. Skip this step in an app that has its own
+          styles.
           <div className="mt-3">
             <Code code={STARTER_CSS} label="src/index.css" />
           </div>
@@ -168,8 +160,7 @@ export default function ActionsPage() {
       </Steps>
       <P>
         You should see a New order form beside an Orders tile showing 3 and a table of three orders.
-        Create an order and the count becomes 4. With tileloom 0.10.0 and a window about 1060 to
-        1260 pixels wide, a row of tiles can end a column before the Edit button; 0.11.0 fixes that.
+        Create an order and the count becomes 4.
       </P>
 
       <H2 id="what-the-form-shows">What the form shows for each input</H2>
@@ -211,8 +202,9 @@ export default function ActionsPage() {
               <C>z.iso.date()</C>, <C>z.email()</C>, <C>z.url()</C>
             </>,
             <>
-              a text field; the format is checked on submit, with Zod’s message, such as “Invalid
-              ISO date”. <A href="#own-inputs">Your own input</A> can replace the field
+              an email, URL or date input (the browser’s date picker). The value is checked when the
+              field loses focus and on submit, with Zod’s message, such as “Invalid email address”.{' '}
+              <A href="#own-inputs">Your own input</A> can replace the field
             </>,
           ],
           [
@@ -572,12 +564,6 @@ export default function ActionsPage() {
         Product field. If you haven’t used filters yet,{' '}
         <A href={`${BASE}docs/variables`}>Filters and variables</A> explains them.
       </P>
-      <P>
-        This needs <C>@tileloom/react</C> 0.11.0 or later, which isn’t on npm yet. With 0.10.0, the
-        version on npm today, the code below runs as it is, but the filter bar and the Edit filters
-        and dashboard settings dialogs keep tileloom’s inputs. The demo on this page already runs
-        the new code.
-      </P>
       <Demo label="Live demo: a filter bar drawn with your own select">
         <Step5 />
       </Demo>
@@ -655,9 +641,12 @@ export default function ActionsPage() {
           it then wait for a value.
         </li>
         <li>
-          In edit mode, the text and number boxes of the Edit filters and dashboard settings dialogs
-          use your <C>text</C> and <C>number</C> components too. The dialogs’ own dropdowns, the
-          Choices box and the default dates stay tileloom’s.
+          In edit mode, the Edit filters and dashboard settings dialogs use the map too: your{' '}
+          <C>text</C> and <C>number</C> components for their boxes, your <C>select</C> for Edit
+          filters’ Type and Default dropdowns, and your <C>date</C> for a date filter’s default
+          dates. The Choices box and the dashboard settings’ Auto-refresh dropdown stay tileloom’s.
+          Edit filters is a form, so a select that renders buttons needs <C>type="button"</C> on
+          them.
         </li>
         <li>
           If your component throws, that filter shows tileloom’s input and keeps focus. The rest of
@@ -671,11 +660,6 @@ export default function ActionsPage() {
         draw both: put it under both keys, and switch on <C>kind</C>, the field’s type, to get the
         right <C>value</C> and <C>onChange</C>. Here the Note and Quantity fields, and the text and
         number boxes of the editing dialogs, are all drawn by one <C>BoxInput</C>.
-      </P>
-      <P>
-        <C>kind</C> is new in <C>@tileloom/react</C> 0.11.0, which isn’t on npm yet. With 0.10.0,
-        TypeScript stops at <C>props.kind</C> with “Property ‘kind’ does not exist”. The demo on
-        this page already runs the new code.
       </P>
       <Demo label="Live demo: one input component for text and number fields">
         <Step6 />
@@ -802,8 +786,8 @@ export default function ActionsPage() {
           <A href="https://github.com/tebinraouf/tileloom/blob/main/ROADMAP.md">roadmap</A>.
         </li>
         <li>
-          There is no built-in date picker and no file input. A form asks for text, numbers,
-          checkboxes and selects. A date is a text field unless you give it{' '}
+          There is no file input and no date-and-time input. A form asks for text, numbers, dates,
+          checkboxes and selects. <C>z.iso.datetime()</C> stays a text field unless you give it{' '}
           <A href="#own-inputs">your own input</A>, and a file needs your own form and{' '}
           <A href="#outside-a-dashboard">
             <C>runAction</C>
