@@ -33,8 +33,10 @@ export function App() {
       api<{ dashboard: DashboardJson; problem: boolean }>('/api/dashboard', { signal }),
     ]).then(
       ([session, saved]) => setState({ status: 'ready', session, ...saved }),
-      () => {
-        if (!signal.aborted) setState({ status: 'failed' });
+      (error: unknown) => {
+        if (signal.aborted) return;
+        console.error(error);
+        setState({ status: 'failed' });
       },
     );
     return () => controller.abort();
@@ -70,6 +72,7 @@ export function App() {
         <p role="alert" className="notice">
           Couldn&apos;t load the dashboard. Is the example&apos;s server running? Start it with{' '}
           <code>npm run dev</code>, or <code>npm start</code> after a build.{' '}
+          <code>vite preview</code> serves only the page, not the server.{' '}
           <button
             type="button"
             onClick={() => {
