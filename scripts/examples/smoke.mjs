@@ -787,6 +787,47 @@ async function rightToLeft({ page, url, prefetches }) {
   }
 }
 
+/**
+ * A page served without its server, as `vite preview` and static hosts serve it: every /api/
+ * address is answered with the page's own HTML, a 200. The page has to say its server isn't
+ * running, and reports the error it got as exactly one console error, which is taken out of
+ * `problems` so that anything else still fails the pass.
+ */
+async function htmlAnswer({ page, url, open, problems, step }) {
+  const name = step("an HTML answer from /api/ says the server isn't running");
+  const html = await getAsWritten(url, '/');
+  const addresses = '**/api/{session,dashboard}';
+  await page.route(addresses, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: html }),
+  );
+  await quiet(open, 'the reload without a server');
+  await page.reload();
+  const alert = page.getByRole('alert');
+  await alert.filter({ hasText: "Is the example's server running?" }).waitFor();
+  assert.equal(
+    await alert.filter({ hasText: "This dashboard couldn't be loaded." }).count(),
+    0,
+    "an HTML answer was taken for a dashboard: tileloom says it couldn't be loaded",
+  );
+  // Chromium adds the error's stack, one "    at" line per call, after its first line.
+  const expected = 'console error: ApiError: The server answered 200 with text/html, not JSON.';
+  const isExpected = (reported) => {
+    const [first, ...rest] = reported.slice(0, -` during "${name}"`.length).split('\n');
+    return (
+      reported.endsWith(` during "${name}"`) &&
+      first === expected &&
+      rest.every((line) => line.startsWith('    at '))
+    );
+  };
+  const index = await until(
+    () => problems.findIndex(isExpected) + 1,
+    () => `the console error "${expected}". Reported:\n${problems.join('\n') || '(none)'}`,
+  );
+  problems.splice(index - 1, 1);
+  await page.unroute(addresses);
+  await quiet(open, 'the next navigation');
+}
+
 async function manager({
   page,
   url,
@@ -794,6 +835,7 @@ async function manager({
   responses,
   requests,
   open,
+  problems,
   dashboardFile,
   recorded,
   prefetches,
@@ -1013,6 +1055,12 @@ async function manager({
     { numRuns: 50 },
   );
   assert.equal(await savedTitle(dashboardFile), 'Smoke test');
+
+  // Only for a page that asks for its dashboard itself; one that gets it in the HTML can't.
+  const asksForDashboard = requests.some(
+    (r) => r.method() === 'GET' && new URL(r.url()).pathname === '/api/dashboard',
+  );
+  if (asksForDashboard) await htmlAnswer({ page, url, open, problems, step });
 }
 
 async function viewer({ page, url, step, requests, open, dashboardFile, recorded, prefetches }) {
@@ -1141,6 +1189,7 @@ export async function smoke({ start, log, dashboardFile, screenshot, prefetches 
           responses,
           requests,
           open,
+          problems,
           prefetches,
           step: (name) => (current = name),
         });
