@@ -9,7 +9,8 @@ Done: #preview rewritten (dev / vite preview / static host), App.tsx and api.ts 
 site-plan Done entry. Scratch: degit examples/vite from main, npm install, build; vite preview
 shows the notice, Try again keeps focus; npm start serves /api/session.
 
-Review rounds: 2 done (both completed the page). Round 2: dev bullet said Try again after a
+Review rounds: 3 done (all completed the page; round 3 confirmed every claim). Round 3 wording:
+server-file fixes reload by themselves, npx vite preview, static host 404. Round 2: dev bullet said Try again after a
 restart, but Vite reloads the page itself; now says so. "either of the first two requests". Fixed: #preview says to open 127.0.0.1:3000 (Try
 on the preview tab keeps failing); dev bullet says restart on the same port. Logged: ROADMAP item
 for the in-app notice, site-plan item for the clipped select at 360px.

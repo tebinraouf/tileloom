@@ -425,21 +425,24 @@ export default function VitePage() {
       </P>
       <ul className={LIST}>
         <li>
-          <C>npm run dev</C> runs the server inside Vite. You see the notice when the page loads
-          while the server answers with an error; the terminal says why. Fix it and press{' '}
-          <strong>Try again</strong>. The page asks again without a reload. If you stopped{' '}
-          <C>npm run dev</C>, run it again: Vite reloads the page by itself once it’s back.
+          <C>npm run dev</C> runs the server inside Vite. You see the notice when the server answers
+          with an error; the terminal says why. If you fix a file in <C>server/</C> or{' '}
+          <C>shared/</C>, Vite restarts and reloads the page by itself. If the cause was something
+          else, such as <C>data/dashboard.json</C>, fix it and press <strong>Try again</strong>: the
+          page asks again without a reload. If you stopped <C>npm run dev</C>, run it again and Vite
+          reloads the page once it’s back.
         </li>
         <li>
-          <C>vite preview</C> serves only the built page, with no server. Each <C>/api/</C> request
-          gets the page’s HTML back, which is not a dashboard. Stop it, run <C>npm start</C> after{' '}
-          <C>npm run build</C> as in <A href="#run-the-example">Run the example</A>, and open{' '}
+          <C>npx vite preview</C> serves only the built page, with no server. Each <C>/api/</C>{' '}
+          request gets the page’s HTML back, which is not a dashboard. Stop it, run <C>npm start</C>{' '}
+          after <C>npm run build</C> as in <A href="#run-the-example">Run the example</A>, and open{' '}
           <C>http://127.0.0.1:3000</C>. <strong>Try again</strong> on the preview’s tab keeps
           failing, because nothing answers on that port any more.
         </li>
         <li>
-          If you put the built <C>dist</C> folder on a static host, the same happens. The example
-          needs its server; it isn’t a static site.
+          If you put the built <C>dist</C> folder on a static host, you see the same notice: the
+          host answers <C>/api/</C> with a 404 or with the page’s HTML. The example needs its
+          server; it isn’t a static site.
         </li>
       </ul>
       <H3 id="node-version">The example doesn’t start on an older Node.js</H3>
