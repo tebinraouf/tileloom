@@ -1,7 +1,0 @@
----
-'@tileloom/react': minor
----
-
-A dashboard in view mode no longer downloads the code for moving and resizing tiles. It arrives the first time someone presses Edit, and the tiles get their move, edit and remove buttons then. A Vite app with one KPI tile now builds to a first file of about 469 kB instead of 536 kB, under Vite's 500 kB warning. In a right-to-left page the tiles now read right to left from the first paint, whatever sets the direction: `dir` on `<html>` with or without `lang`, or on an element around the dashboard, also after a Vite 8 build.
-
-Tiles aren't mounted again at the first Edit, so a form keeps what was typed, lists keep their scroll position and nothing is fetched again. A tile's element does leave the page for a moment then, so an `<iframe>` in a custom widget loads again, playing media pauses and CSS animations start over. This still happens when the dashboard measures its width too, as before, so on a page where someone edits it now happens twice. If the download fails, the toolbar says "Couldn't load moving and resizing. Check your connection and try again." with a Try again button. Translate it with the new `editLayoutFailed` label. Pressing Edit or Cancel, or a Save that works, no longer leaves focus on the page's `<body>`: it moves to the button that takes the pressed one's place. In your own tests, the tile buttons of edit mode appear after an `await`.

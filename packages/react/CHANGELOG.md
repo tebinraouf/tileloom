@@ -1,5 +1,69 @@
 # @tileloom/react
 
+## 0.11.0
+
+### Minor Changes
+
+- f11c38a: In Edit filters, the Type and Default dropdowns now use your `select` input component and the default dates your `date` component. No code change is needed. Like a dropdown filter, the component gets the texts people see as `field.choices`, and tileloom maps the one picked back to its value. A Default dropdown keeps the built-in one while two choices show the same text or one shows none. The Choices box and the dashboard settings' Auto-refresh dropdown stay built-in. If your select renders buttons, give them `type="button"`, since Edit filters is a form.
+- 73526c2: `inputComponents` now also draws the filter bar and the text and number boxes of the Edit
+  filters and dashboard settings dialogs. No code change is needed. In the filter bar, `text`,
+  `number` and `select` draw those filter types and `date` draws each end of a date range. A
+  dropdown filter's component gets the options' visible texts as its choices, and tileloom maps
+  the chosen text back to the option's value. The bar renders with tileloom's inputs first and
+  switches after the page loads, never while someone is typing in it.
+- 2ffce8c: Input components get `kind`, the field's type, so a component written for several types can
+  `switch (props.kind)` to narrow `value` and `onChange` without a cast.
+- 0474466: A dashboard in view mode no longer downloads the code for moving and resizing tiles. It arrives the first time someone presses Edit, and the tiles get their move, edit and remove buttons then. A Vite app with one KPI tile now builds to a first file of about 469 kB instead of 536 kB, under Vite's 500 kB warning. In a right-to-left page the tiles now read right to left from the first paint, whatever sets the direction: `dir` on `<html>` with or without `lang`, or on an element around the dashboard, also after a Vite 8 build.
+
+  Tiles aren't mounted again at the first Edit, so a form keeps what was typed, lists keep their scroll position and nothing is fetched again. A tile's element does leave the page for a moment then, so an `<iframe>` in a custom widget loads again, playing media pauses and CSS animations start over. This still happens when the dashboard measures its width too, as before, so on a page where someone edits it now happens twice. If the download fails, the toolbar says "Couldn't load moving and resizing. Check your connection and try again." with a Try again button. Translate it with the new `editLayoutFailed` label. Pressing Edit or Cancel, or a Save that works, no longer leaves focus on the page's `<body>`: it moves to the button that takes the pressed one's place. In your own tests, the tile buttons of edit mode appear after an `await`.
+
+### Patch Changes
+
+- 6c196ca: `@tileloom/react` no longer depends on tailwind-merge. A Vite app with one KPI tile now builds to a first file of about 438 kB instead of 469 kB, and nothing on screen changes. If you pass `tl:` classes in `<Dashboard className>`, which was never supported, one that clashes with the dashboard's own classes is now kept next to it instead of replacing it. Use your own class names there.
+- 29ccc0e: Form tile fixes. A field message now goes as soon as the value is fixed, so the first click on
+  the submit button lands. An `ActionError` with no message shows the generic `actionFailed`
+  message, without Try again. A repeated message is shown and announced once. A run that ends
+  while the dashboard is being edited clears "Working…" from the live region and, after a
+  success, resets the form. The wizard shows a saved `$ctx` binding to a key it doesn't offer as
+  "The page's shop.id" and keeps it, so `labels.contextValue` may now get a raw key.
+- 5373231: Outside edit mode the dashboard no longer draws an unstyled resize handle in each tile, which
+  your page's CSS could reach.
+- 615728b: Your page's element CSS no longer resizes or restyles the dashboard's own headings, buttons,
+  inputs and tables. A page rule like the Vite starter's `h2 { font-size: 24px }` or
+  `button:hover { border-color: … }` used to change the dashboard title, the toolbar and the
+  wizard, because tileloom's styles are in cascade layers and an unlayered rule beats them. Your
+  widgets and input components keep your styles.
+
+  Existing `.tl-root …` rules that restyle tileloom's own elements, like `.tl-root h2 { … }` or
+  `.tl-root button { … }`, stop working. A rule with up to two classes of specificity (0,2,0) no
+  longer reaches those elements; at exactly 0,2,0 it depends on which stylesheet loads last. Start such a
+  rule with `:root .tl-root` instead, as in `:root .tl-root h2 { font-size: 1.25rem }`, or use
+  `!important`. Rules on `.tl-root` itself and `--tl-*` variables work as before.
+
+  The table widget's header row, body and spacer rows now carry a class of their own, so a page's
+  `tr` or `tbody` rules no longer reach them either.
+
+- c4d484d: The dashboard no longer takes its text alignment from the page. A page that centers its text,
+  like the Vite starter's `#root`, used to center tile titles, numbers and the wizard. `.tl-root`
+  now sets `text-align: start`, at zero specificity, so it follows `dir="rtl"` and a host can still
+  set its own on `.tl-root`. A custom widget that relied on inheriting the page's alignment now
+  starts its text at the reading edge; give it a `text-align` of its own to keep the old look. The
+  table widget's text column headers use `text-start`, so they match their cells in a
+  right-to-left page.
+
+  `deriveLayout` scales both edges of a tile on grids of 6 or more columns, so a row that fills the
+  `lg` grid fills the `md` and `sm` grids too. Before, a dashboard 997 to 1200px wide could stop
+  one column short of the toolbar's right edge. Grids under 6 columns and stored layouts are
+  unchanged.
+
+- fc488ed: The built-in input follows a text field's format: `z.email()` gets `type="email"`, `z.url()`
+  `type="url"` and `z.iso.date()` `type="date"`, with the browser's date picker. Email and URL
+  boxes run left to right in a right-to-left page. Other formats stay plain text boxes, and
+  browser validation bubbles still never show. A bad email or URL now matches `:invalid`, so a
+  global `input:invalid` rule in your stylesheet can style it.
+- Updated dependencies [c4d484d]
+  - @tileloom/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

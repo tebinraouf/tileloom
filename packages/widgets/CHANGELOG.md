@@ -1,5 +1,69 @@
 # @tileloom/widgets
 
+## 0.11.0
+
+### Minor Changes
+
+- 808c60b: Line and bar charts now download ECharts when the first chart of their kind draws, instead of with the rest of your app. A Vite app with a KPI tile and a line chart now shows the dashboard after a first file of about 545 kB instead of 1,063 kB, and the chart follows when ECharts arrives. If that download fails, the chart says "Couldn't show this chart. Reload the page to try again." Translate it with the new `chartFailed` label. Importing `@tileloom/widgets/line` or `/bar` no longer registers ECharts parts globally. If your own code draws `lineChartOption` or `barChartOption` with `echarts/core`, register `LineChart` or `BarChart`, `GridComponent`, `LegendComponent`, `TooltipComponent` and `SVGRenderer` with `use()` yourself. In your own tests, the chart's drawing appears after an `await`.
+
+### Patch Changes
+
+- 615728b: Your page's element CSS no longer resizes or restyles the dashboard's own headings, buttons,
+  inputs and tables. A page rule like the Vite starter's `h2 { font-size: 24px }` or
+  `button:hover { border-color: … }` used to change the dashboard title, the toolbar and the
+  wizard, because tileloom's styles are in cascade layers and an unlayered rule beats them. Your
+  widgets and input components keep your styles.
+
+  Existing `.tl-root …` rules that restyle tileloom's own elements, like `.tl-root h2 { … }` or
+  `.tl-root button { … }`, stop working. A rule with up to two classes of specificity (0,2,0) no
+  longer reaches those elements; at exactly 0,2,0 it depends on which stylesheet loads last. Start such a
+  rule with `:root .tl-root` instead, as in `:root .tl-root h2 { font-size: 1.25rem }`, or use
+  `!important`. Rules on `.tl-root` itself and `--tl-*` variables work as before.
+
+  The table widget's header row, body and spacer rows now carry a class of their own, so a page's
+  `tr` or `tbody` rules no longer reach them either.
+
+- c4d484d: The dashboard no longer takes its text alignment from the page. A page that centers its text,
+  like the Vite starter's `#root`, used to center tile titles, numbers and the wizard. `.tl-root`
+  now sets `text-align: start`, at zero specificity, so it follows `dir="rtl"` and a host can still
+  set its own on `.tl-root`. A custom widget that relied on inheriting the page's alignment now
+  starts its text at the reading edge; give it a `text-align` of its own to keep the old look. The
+  table widget's text column headers use `text-start`, so they match their cells in a
+  right-to-left page.
+
+  `deriveLayout` scales both edges of a tile on grids of 6 or more columns, so a row that fills the
+  `lg` grid fills the `md` and `sm` grids too. Before, a dashboard 997 to 1200px wide could stop
+  one column short of the toolbar's right edge. Grids under 6 columns and stored layouts are
+  unchanged.
+
+- e463a7f: The KPI card and the line and bar charts now read correctly in a right-to-left page
+  (`dir="rtl"`). The KPI card showed `7.4%+`, `1,200-` and `errors 42`; it now shows `+7.4%`,
+  `-1,200` and `42 errors`, with the arrow still at the start of the line. Chart labels no longer
+  sit on top of the plot. Time still runs left to right, and the legend moves to the top right.
+  Series names and categories from your data keep their own reading order in any page.
+
+  Each number in the KPI card is now in a `<bdi>` element, and so is the text of your
+  `comparedTo` and `ofTarget` labels, with the numbers they place in a `<bdi>` inside it. The text
+  is the same, but a test that does `getByText('vs 1,000 orders')` may need to check the element
+  with `toHaveTextContent` instead.
+
+  `lineChartOption` and `barChartOption` now return series names, string categories and the axis
+  name wrapped in the invisible characters U+2068 and U+2069 (FSI and PDI). If your code finds a
+  series by name in the option or in ECharts, for example with `dispatchAction({ name })` or
+  `legend.selected`, wrap the name the same way: `` `\u2068${name}\u2069` ``.
+
+- Updated dependencies [6c196ca]
+- Updated dependencies [f11c38a]
+- Updated dependencies [29ccc0e]
+- Updated dependencies [5373231]
+- Updated dependencies [615728b]
+- Updated dependencies [73526c2]
+- Updated dependencies [c4d484d]
+- Updated dependencies [fc488ed]
+- Updated dependencies [2ffce8c]
+- Updated dependencies [0474466]
+  - @tileloom/react@0.11.0
+
 ## 0.10.0
 
 ### Patch Changes
