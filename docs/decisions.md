@@ -970,8 +970,9 @@ Decided on 2026-12-11, while building `examples/next` on Next.js 16.5.1.
      level deep and both examples serve the same `/api/stores/...` paths. They are the browser
      half of one transport, and the TanStack Start example is expected to replace them with
      server functions, so they can't be "the same in every example". The page itself differs
-     by design. Nothing checks that the three copies stay equal; a reader who diffs the two
-     examples sees it.
+     by design. At first nothing checked that the copies stay equal. Since decision 202,
+     `tests/examples-api.test.ts` fails when the four copies of `api.ts` differ; the copies of
+     `data-sources.ts` and `actions.ts` are still compared only by a reader who diffs them.
 124. In the Next.js example `<Dashboard>` sits in one client component, `client/dashboard.tsx`.
      Rendering it straight from the server component works, but then `onSave` is the server
      action itself and the page needs `refresh()` to show what was saved. After a save tileloom
@@ -2598,3 +2599,40 @@ Decided on 2026-12-15, from the roadmap item that decision 160 left open.
        half-typed date from an empty one, `min` and `max` dates, native types in the filter bar,
        Edit filters and the settings dialog, `color-scheme`, and changes to `HostField` or
        `InputProps`.
+
+## The Vite example under `vite preview`
+
+Decided on 2026-12-15, from the roadmap item found writing the Vite guide.
+
+202. The examples' `api.ts` treats a 2xx answer that isn't JSON as an error. `vite preview` and
+     static hosts answer every `/api/` address with `index.html`, a 200, and the old helper read
+     that as an empty answer: the Vite example then showed tileloom's "This dashboard couldn't
+     be loaded" instead of its own notice that the server isn't running.
+     - `api` reads the body once as text, so every answer is still read to its end (decision
+       110). A status outside 2xx throws `ApiError` as before, with the JSON body or
+       `undefined`. A 204 resolves to `undefined`. Any other answer is parsed with
+       `JSON.parse`, and text that isn't JSON throws `ApiError` with that status, no body and
+       a message such as "The server answered 200 with text/html, not JSON." Parsing decides;
+       the `Content-Type` only goes into the message.
+     - `ApiError` takes an optional third argument, the message, and its doc comment now says
+       a 2xx answer that isn't JSON is one too. Nothing else in the file is exported or renamed.
+       `actions.ts` and `data-sources.ts` are unchanged: an action answered with HTML now fails
+       with tileloom's `actionFailed` instead of reporting a sale that wasn't logged, and a data
+       source answered with HTML says so in its tile, where it showed a crash text.
+     - The Vite page logs the error with `console.error` when its first load fails, and its
+       notice adds one sentence: "`vite preview` serves only the page, not the server." The
+       README says the same under "Run it". The notice keeps its markup and `role="alert"`.
+     - The four copies of `api.ts` stay identical, and now a test checks it
+       (`tests/examples-api.test.ts`, which reverses decision 123's "nothing checks"). The same
+       file tests the helper against real `Response`s, with a fast-check property that a 2xx
+       body that isn't JSON always rejects and is always read.
+     - The smoke test's manager pass, for a page that fetched `GET /api/dashboard` itself (only
+       the Vite example today), answers `/api/session` and `/api/dashboard` with the page's own
+       HTML, reloads, and expects the example's notice and not tileloom's. The one console
+       error this makes is expected and taken out of the pass's problems; any other still
+       fails it.
+     - Left out: shape checks of a 2xx JSON answer, a separate error class, making
+       `vite preview` serve the API (decision 107 keeps the API in the dev server and
+       `npm start`), any change to tileloom's `invalidDashboard` text or to the servers, a
+       `GET` answered with 204, a real `vite preview` run in the examples' test, and the other
+       examples' READMEs.

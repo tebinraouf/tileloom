@@ -22,6 +22,9 @@ tileloom, the libraries it uses and the example's own code) and the ECharts file
 chart downloads when it first draws. Both are expected.
 [What your app downloads](../../README.md#what-your-app-downloads) says what is in them.
 
+`vite preview` serves the built page without the server, so the page says the server isn't
+running. Use `npm start`.
+
 `npm start` reads these environment variables:
 
 - `PORT`: the port to listen on. The default is 3000.

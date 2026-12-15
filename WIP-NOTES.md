@@ -4,12 +4,15 @@ Roadmap item (Next): "`examples/vite` under `vite preview` says "This dashboard 
 version: A dashboard must be a JSON object." where it should say its server isn't running."
 
 ## Status
-- 2026-12-15 03:xx UTC: design spec written (below). Engineer round 1 not started.
+
+- 2026-12-15 03:xx UTC: design spec written (below).
+- Engineer round 1 done. Deviations: console error matched on first line plus stack lines; 204 test checks body === null instead of bodyUsed; decision 202 in a new section at the end of docs/decisions.md; test imports api.ts directly. Only the vite smoke was run.
 - Review rounds used: 0 of 3.
 
 ## Design spec
 
 ### The problem
+
 `vite preview` (and static hosts) answer every `GET /api/*` with `index.html`: 200, `text/html`.
 A `PUT` gets 404 with an empty body. `src/api.ts` reads with `response.json().catch(() => undefined)`
 and returns `undefined` for a 2xx, so `<Dashboard dashboard={undefined}>` renders tileloom's
@@ -23,6 +26,7 @@ Cases today: server running OK; connection refused -> example notice (OK); dev p
 dashboard alert (acceptable, no server sends it).
 
 ### The change (page files only, no server change)
+
 1. `src/api.ts`. Same bytes into `examples/next/client/api.ts`, `examples/react-router/client/api.ts`
    and `examples/tanstack-start/client/api.ts` (all four identical today; decision 123 wants them
    identical).
@@ -37,10 +41,9 @@ dashboard alert (acceptable, no server sends it).
    - Keep the comment "JSON.parse only: what the server sends is data." Add one line: `vite preview`
      and static hosts answer unknown paths with `index.html`, so a 2xx that isn't JSON is an error.
    - `ApiError` constructor becomes `(status: number, body: unknown, message = \`The server answered ${status}.\`)`.
-     Doc comment: "A response the page can't use: a status outside 200 to 299, or a 2xx answer that
-     isn't JSON. `body` is the server's JSON answer when it sent one." Nothing else exported or renamed.
-     `actions.ts` and `data-sources.ts` unchanged (a non-JSON 200 on an action is rethrown and the form
-     shows tileloom's `actionFailed`).
+Doc comment: "A response the page can't use: a status outside 200 to 299, or a 2xx answer that
+isn't JSON. `body`is the server's JSON answer when it sent one." Nothing else exported or renamed.`actions.ts`and`data-sources.ts`unchanged (a non-JSON 200 on an action is rethrown and the form
+shows tileloom's`actionFailed`).
 2. `examples/vite/src/App.tsx`, `failed` state only.
    - In the rejection handler, if the signal isn't aborted, `console.error(error)`.
    - Notice keeps its markup (`<p role="alert" className="notice">`, `<code>`, Try again button). Copy:
@@ -52,14 +55,17 @@ dashboard alert (acceptable, no server sends it).
    equality check below (reverses decision 123's "nothing checks this").
 
 ### Accessibility, widths, RTL
+
 Existing `role="alert"` stays, inserted with its content; focus not moved. One extra sentence of
 inline text; already wraps at 360px and in RTL; no style change.
 
 ### Public API
+
 No tileloom package changes. Only the example's `ApiError` gets an optional third constructor arg.
 No changeset (examples only).
 
 ### Tests
+
 - New `tests/examples-api.test.ts` (root vitest `build` project, Node env):
   - the four `api.ts` copies are byte-identical;
   - import `examples/vite/src/api.ts` (variable-import pattern from `tests/smoke-encoding.test.ts`
@@ -78,6 +84,7 @@ No changeset (examples only).
 - Not added: a real `vite preview` run in test.mjs.
 
 ### Left out on purpose
+
 Shape checks of 2xx JSON; a separate NotJsonError class; making `vite preview` serve the API
 (blurs decision 107); any change to tileloom's `invalidDashboard` text, any server change, the
 GET-204 case; copy changes in the other examples' READMEs.

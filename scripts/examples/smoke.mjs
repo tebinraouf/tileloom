@@ -809,11 +809,18 @@ async function htmlAnswer({ page, url, open, problems, step }) {
     0,
     "an HTML answer was taken for a dashboard: tileloom says it couldn't be loaded",
   );
-  const expected =
-    'console error: ApiError: The server answered 200 with text/html, not JSON. ' +
-    `during "${name}"`;
+  // Chromium adds the error's stack, one "    at" line per call, after its first line.
+  const expected = 'console error: ApiError: The server answered 200 with text/html, not JSON.';
+  const isExpected = (reported) => {
+    const [first, ...rest] = reported.slice(0, -` during "${name}"`.length).split('\n');
+    return (
+      reported.endsWith(` during "${name}"`) &&
+      first === expected &&
+      rest.every((line) => line.startsWith('    at '))
+    );
+  };
   const index = await until(
-    () => problems.indexOf(expected) + 1,
+    () => problems.findIndex(isExpected) + 1,
     () => `the console error "${expected}". Reported:\n${problems.join('\n') || '(none)'}`,
   );
   problems.splice(index - 1, 1);
