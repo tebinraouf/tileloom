@@ -299,9 +299,14 @@ skips this list:
       `src/api.ts` takes the HTML that `vite preview` answers `/api/dashboard` with as a
       successful empty answer (found writing the Vite guide, 2026-12-12). A 2xx answer that
       isn't JSON is an error now, and the page says its server isn't running (decision 202)
-- [ ] In `examples/vite`, pressing "Try again" on the "Is the example's server running?" notice
+- [x] In `examples/vite`, pressing "Try again" on the "Is the example's server running?" notice
       unmounts the button while it retries, so focus falls to the page. If the retry fails
-      again, a keyboard user has to Tab back to the button (found in review, 2026-12-15)
+      again, a keyboard user has to Tab back to the button (found in review, 2026-12-15). The
+      button stays mounted while it retries, and focus goes to the heading when it works
+      (decision 203)
+- [ ] Next, TanStack Start: Try again on the load error loses focus to body (the error component
+      remounts or the pending component replaces it); React Router: a repeat failure is silent;
+      all three drop focus to body on success.
 - [ ] The KPI's small label under the value ("Last 7 days") is hard to read on a white page:
       about 3.8:1 contrast at 14px, under the 4.5:1 WCAG AA asks for
 - [ ] A form field's message ("Required") is hard to read on a dark page. With no theme tokens
