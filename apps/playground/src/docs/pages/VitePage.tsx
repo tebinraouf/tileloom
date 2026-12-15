@@ -274,8 +274,8 @@ export default function VitePage() {
         <C>{'<Dashboard>'}</C>. The session decides three props: <C>context</C> (the user’s store),{' '}
         <C>canEdit</C>, and which <C>actions</C> are registered. <C>onSave</C> sends the JSON to{' '}
         <C>PUT /api/dashboard</C>. If that request fails, the promise rejects and tileloom keeps the
-        user’s changes on screen. If the first two requests fail, the page says the server may not
-        be running and shows a Try again button in place of the dashboard.
+        user’s changes on screen. If either of the first two requests fails, the page says the
+        server may not be running and shows a Try again button in place of the dashboard.
       </P>
       <Code code={exampleApp} label="examples/vite/src/App.tsx" />
 
@@ -425,17 +425,17 @@ export default function VitePage() {
       </P>
       <ul className={LIST}>
         <li>
-          <C>npm run dev</C> runs the server inside Vite, so the page loads only while that server
-          runs. If you stopped it or it stopped with an error, fix what the terminal says, run{' '}
-          <C>npm run dev</C> again on the same port, and press <strong>Try again</strong>. The page
-          asks again without a reload.
+          <C>npm run dev</C> runs the server inside Vite. You see the notice when the page loads
+          while the server answers with an error; the terminal says why. Fix it and press{' '}
+          <strong>Try again</strong>. The page asks again without a reload. If you stopped{' '}
+          <C>npm run dev</C>, run it again: Vite reloads the page by itself once it’s back.
         </li>
         <li>
           <C>vite preview</C> serves only the built page, with no server. Each <C>/api/</C> request
           gets the page’s HTML back, which is not a dashboard. Stop it, run <C>npm start</C> after{' '}
           <C>npm run build</C> as in <A href="#run-the-example">Run the example</A>, and open{' '}
-          <C>http://127.0.0.1:3000</C>. Try again on the preview’s tab keeps failing, because
-          nothing answers on that port any more.
+          <C>http://127.0.0.1:3000</C>. <strong>Try again</strong> on the preview’s tab keeps
+          failing, because nothing answers on that port any more.
         </li>
         <li>
           If you put the built <C>dist</C> folder on a static host, the same happens. The example
