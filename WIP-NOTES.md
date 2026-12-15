@@ -3,7 +3,7 @@
 Roadmap item (Next): "The built-in input ignores a field's format: `z.email()` could be
 `type="email"` and `z.iso.date()` `type="date"` once the shared chunk has room (decision 160)."
 
-Status: engineer round 1 done (sizes: shared lazy 1,212 B -> 1,258 B, limit 1.3 kB, decision 201). Next: review round 1.
+Status: review round 1 PASS (minor notes: playground ActionsPage docs table, half-typed optional date follow-up, story title). Merging.
 
 ## Design spec
 
