@@ -5,6 +5,7 @@ released (core and react on npm at 00:34; widgets 0.11.0 was NOT on npm yet at 0
 Release workflow made the GitHub release only).
 
 Done:
+
 - Try it, Variables, Actions: dropped the 0.10.0 sentences (index.css step, short row).
 - Actions: dropped the "needs 0.11.0" paragraphs (intro, filter bar, kind); format row in
   "What the form shows" says email/URL/date inputs; Edit filters list says Type/Default use
