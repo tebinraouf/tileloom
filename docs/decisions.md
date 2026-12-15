@@ -1557,8 +1557,9 @@ Decided on 2026-12-12, while building decision 42.
      dialog and the wizard's own pickers (data source, action, "Where X comes from", the
      widget type radios) keep the built-in inputs: decision 42 names generated forms, the
      filter bar's draft and date-range logic is tied to native inputs, and the Edit filters
-     chunk has about 40 B of budget left. The built-in input ignores formats, because `type="email"`
-     there would add bytes to the counted shared chunk. `InputProps` without a type argument
+     chunk has about 40 B of budget left. The built-in input ignored formats at first, because
+     `type="email"` there would add bytes to the counted shared chunk; it follows `email`, `url`
+     and `date` since decision 201. `InputProps` without a type argument
      is the union of the four field types, and TypeScript does not narrow `value` from
      `props.field.kind`, a nested property. A component written for several types has to cast
      its props; a top-level `kind` prop would fix that and can be added later without breaking
@@ -2538,3 +2539,62 @@ Decided on 2026-12-14, from the roadmap item that decision 191 left open.
        `[data-tl-invalid]` as the form tile does. A short version measured 67 B, about half
        of the 138 B left in the 4.75 kB budget, and the form tile's full lookup, which also
        copes with a control id on an element that can't take focus, costs more.
+
+## The built-in input follows a field's format
+
+Decided on 2026-12-15, from the roadmap item that decision 160 left open.
+
+201. tileloom's own input gives a text field a native type for three formats: `email` gets
+     `type="email"`, `url` gets `type="url"` and `date` gets `type="date"`. The formats come
+     from the schema as before: `z.email()`, `z.string().email()`, `z.url()`, `z.httpUrl()`,
+     `z.iso.date()`, or `.meta({ format })`. Only `FieldInput.tsx` changed. There is no new
+     prop, type, `labels` key or dashboard JSON, and `form-values.ts` is unchanged.
+     - Each of the three gives a value the schema accepts. Others stay `text`: a
+       `datetime-local` input gives `2026-12-24T14:30`, which `z.iso.datetime()` refuses, and a
+       `time` input gives `14:30`, which `z.iso.time({ precision: 0 })` refuses. `tel`, `color`,
+       `password` and the rest are left out, and so are `inputMode`, `autocomplete`,
+       `pattern`, `min` and `max`. A number field keeps `type="number"`, even with the format
+       `date`.
+     - Email and URL inputs get `dir="ltr"`, so an address reads the same in a right-to-left
+       page. A date needs nothing: Chromium lays it out left to right already.
+     - A date's value is `yyyy-mm-dd`, or `''` while it is empty or half typed, as a number
+       input reads `''` for half-typed text. A stored value that isn't an ISO date shows as an
+       empty box, and the schema's message covers it on submit. The browser trims an email and
+       turns a Unicode domain into punycode. A URL is never shown as a link.
+     - The flow is unchanged: fields are checked on blur and submit, and again on each change
+       once they show a message (decision 193). Browser bubbles never show. The wizard, the
+       settings dialog and Edit filters keep `<form noValidate>`, the form tile has no `<form>`,
+       and nothing adds `required`, `pattern` or `reportValidity()`. One side effect: a bad
+       email or URL now matches `:invalid`, so a host's global `input:invalid` rule can color
+       it.
+     - A bound value stays a read-only `text` input, since the form tile builds it without a
+       format. A host component still wins, by format and then by type, and the built-in input
+       that stands in for a component that throws gets the native type too. A date input is
+       36px tall against 34px for the others, which is accepted. tileloom doesn't set
+       `color-scheme`; the README tells a dark theme to set it so the date picker matches.
+     - Size, under decision 198. The code is two attributes and a three-item array. Spreading
+       the number-only attributes to save bytes measured 6 B more, so nothing else was trimmed.
+       Brotli, files as built, before and after: shared lazy chunks 1,212 B to 1,258 B, over
+       the 1.25 kB limit, so the limit goes to 1.3 kB. Over 100 random sets of chunk names
+       (decision 168) the shared lazy chunks measured 1,201 B to 1,229 B before and 1,257 B to
+       1,277 B after. The reason for the raise: forms get the right keyboard on phones, a date
+       picker and left-to-right addresses without `inputComponents`, and the code only loads
+       with the wizard, a form tile or Edit filters. The initial load (13,125 B to 13,116 B;
+       13,090 B to 13,136 B and 13,085 B to 13,146 B over the same sets) and Edit filters
+       (4,612 B to 4,611 B) moved only with chunk names, and the form tile chunk went from
+       3,701 B to 3,719 B of 4 kB for the same reason. The wizard (7,470 B), host input and
+       host filter chunks are unchanged, and own code went from 26,944 B to 26,978 B of 30 kB.
+       A KPI-only Vite app's first file is 438,096 B before and after, and the README's "What
+       your app downloads" numbers don't change. The initial load and shared lazy limits now
+       add up to 14.55 kB, 50 B over decision 99's 14.5 kB, all of it in the lazy part.
+     - Checked in Chromium 158 on the Formats and FormatsRtl stories at 1200px and 320px, with
+       the keyboard alone and with the mouse: types and `dir`, Enter in Email submitting and
+       focus landing on the first invalid field, the date typed in by keyboard and stored as
+       `2026-12-24`, Tab moving from field to field and on to the button, a bad email and URL
+       showing the schema's messages with no browser bubble, a reset after a successful run, no
+       horizontal scroll and no errors from the page.
+     - Left out, as in the design: `datetime`, `time`, `tel` and `e164`, `color`, `password`,
+       `autocomplete` and `inputMode`, showing a stored date that isn't ISO as text, telling a
+       half-typed date from an empty one, `min` and `max` dates, native types in the filter bar,
+       Edit filters and the settings dialog, `color-scheme`, and changes to `HostField` or
+       `InputProps`.

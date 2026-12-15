@@ -195,6 +195,7 @@ describe('the Edit filters dialog', () => {
 
     const first = card(dialog, 'Region');
     expect(first.getByLabelText('Label')).toHaveValue('Region');
+    expect(first.getByLabelText('Label').closest('form')).toHaveAttribute('novalidate');
     expect(first.getByLabelText('Label')).toHaveAccessibleDescription(
       'What viewers see. Leave it empty to show the name.',
     );

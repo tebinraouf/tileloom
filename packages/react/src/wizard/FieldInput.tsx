@@ -2,6 +2,9 @@ import { useId } from 'react';
 import type { FormField } from '@tileloom/core/forms';
 import { inputBase, inputClass } from '../lib/utils';
 
+// Formats whose native input type has the same name and gives a value the schema accepts.
+const NATIVE: (string | undefined)[] = ['email', 'url', 'date'];
+
 interface FieldInputProps {
   field: FormField;
   value: string;
@@ -59,7 +62,10 @@ export function FieldInput({ field, value, error, onChange, onBlur, readOnly }: 
     control = (
       <input
         {...common}
-        type={field.kind === 'number' ? 'number' : 'text'}
+        type={
+          field.kind === 'number' ? 'number' : NATIVE.includes(field.format) ? field.format : 'text'
+        }
+        dir={field.format === 'email' || field.format === 'url' ? 'ltr' : undefined}
         inputMode={field.kind === 'number' ? 'decimal' : undefined}
         min={field.kind === 'number' ? field.min : undefined}
         max={field.kind === 'number' ? field.max : undefined}

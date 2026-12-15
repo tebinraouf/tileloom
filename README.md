@@ -694,6 +694,11 @@ come from your schemas only. Saved dashboard JSON can't choose a component. A ke
 field uses is ignored. The four field type names are taken, so don't name a format `text`,
 `number`, `boolean` or `select`.
 
+A text field with no component of yours gets a native input for three formats: `email` is
+`type="email"`, `url` is `type="url"` and `date` is `type="date"`, with the browser's date
+picker. Email and URL boxes always run left to right. Other formats get a plain text box. If
+your dark theme doesn't set `color-scheme: dark`, the date picker stays light.
+
 One component can serve more than one field type. Each component gets `kind`, the field's type,
 the same as `field.kind`. For a format it's the type of the field the format sits on, so a
 `date` component gets `'text'`. Name the types the component takes (`InputProps<'text' |

@@ -226,8 +226,10 @@ skips this list:
       in each test, so they pass with `--sequence.shuffle`
 - [x] Give `InputProps` a top-level `kind`, so a component written for several field types can
       narrow `value` and `onChange` without a cast (decision 160)
-- [ ] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
-      `z.iso.date()` `type="date"` once the shared chunk has room (decision 160)
+- [x] The built-in input ignores a field's format: `z.email()` could be `type="email"` and
+      `z.iso.date()` `type="date"` once the shared chunk has room (decision 160). Text fields
+      with the format `email`, `url` or `date` get that input type, email and URL boxes get
+      `dir="ltr"`, and the shared lazy chunks' budget went to 1.3 kB (decision 201)
 - [x] Form tile loose ends found in review: a run that finishes after edit mode starts leaves
       the form filled in and "Working…" in the live region; an `ActionError` with no message
       and no field messages shows nothing at all; two identical form-level messages share a

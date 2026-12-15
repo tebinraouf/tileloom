@@ -71,6 +71,7 @@ describe('the dashboard settings dialog', () => {
     const { user } = renderEditor({ ...sales, refreshInterval: 300 });
     const dialog = await openSettings(user);
     expect(dialog.getByLabelText('Title')).toHaveValue('Sales');
+    expect(dialog.getByLabelText('Title').closest('form')).toHaveAttribute('novalidate');
     const select = dialog.getByLabelText('Auto-refresh');
     expect(select).toHaveValue('300');
     expect(select).toHaveAccessibleDescription(defaultLabels.autoRefreshHelp);
