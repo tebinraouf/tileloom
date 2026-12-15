@@ -791,15 +791,20 @@ async function rightToLeft({ page, url, prefetches }) {
  * A page served without its server, as `vite preview` and static hosts serve it: every /api/
  * address is answered with the page's own HTML, a 200. The page has to say its server isn't
  * running, and reports the error it got as exactly one console error, which is taken out of
- * `problems` so that anything else still fails the pass.
+ * `problems` so that anything else still fails the pass. Then Try again, pressed with the
+ * keyboard, keeps focus while it retries and after it fails again, and once the server answers,
+ * focus goes to the page's heading.
  */
 async function htmlAnswer({ page, url, open, problems, step }) {
   const name = step("an HTML answer from /api/ says the server isn't running");
   const html = await getAsWritten(url, '/');
   const addresses = '**/api/{session,dashboard}';
-  await page.route(addresses, (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: html }),
-  );
+  // The answers wait for `held`, so the test can look at the page while Try again retries.
+  let held = Promise.resolve();
+  await page.route(addresses, async (route) => {
+    await held;
+    await route.fulfill({ status: 200, contentType: 'text/html', body: html });
+  });
   await quiet(open, 'the reload without a server');
   await page.reload();
   const alert = page.getByRole('alert');
@@ -819,12 +824,46 @@ async function htmlAnswer({ page, url, open, problems, step }) {
       rest.every((line) => line.startsWith('    at '))
     );
   };
-  const index = await until(
-    () => problems.findIndex(isExpected) + 1,
-    () => `the console error "${expected}". Reported:\n${problems.join('\n') || '(none)'}`,
+  const takeExpected = async () => {
+    const index = await until(
+      () => problems.findIndex(isExpected) + 1,
+      () => `the console error "${expected}". Reported:\n${problems.join('\n') || '(none)'}`,
+    );
+    problems.splice(index - 1, 1);
+  };
+  await takeExpected();
+
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  const focused = (locator) =>
+    locator.evaluate((node) => node === node.ownerDocument.activeElement);
+  let release;
+  held = new Promise((resolve) => (release = resolve));
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('status').filter({ hasText: 'Loading the dashboard…' }).waitFor();
+  assert.ok(await focused(retry), 'Try again lost focus while it retries');
+  assert.equal(
+    await retry.getAttribute('aria-disabled'),
+    'true',
+    'Try again is not aria-disabled while it retries',
   );
-  problems.splice(index - 1, 1);
+  release();
+  await alert.filter({ hasText: "Is the example's server running?" }).waitFor();
+  assert.ok(await focused(retry), 'Try again lost focus when the retry failed');
+  assert.equal(
+    await retry.getAttribute('aria-disabled'),
+    null,
+    'Try again is still aria-disabled after the retry failed',
+  );
+  await takeExpected();
+
   await page.unroute(addresses);
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Edit', exact: true }).waitFor();
+  assert.ok(
+    await focused(page.getByRole('heading', { level: 1 })),
+    "focus isn't on the page's heading after Try again worked",
+  );
   await quiet(open, 'the next navigation');
 }
 

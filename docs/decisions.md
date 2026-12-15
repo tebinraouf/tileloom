@@ -2636,3 +2636,28 @@ Decided on 2026-12-15, from the roadmap item found writing the Vite guide.
        `npm start`), any change to tileloom's `invalidDashboard` text or to the servers, a
        `GET` answered with 204, a real `vite preview` run in the examples' test, and the other
        examples' READMEs.
+
+203. The Vite example's Try again button keeps focus while it retries. Decided on 2026-12-15,
+     from the roadmap item found in review. The button was inside the notice, so it unmounted
+     when the retry started and focus fell to the page; if the retry failed, a keyboard user had
+     to Tab back to it.
+     - The button now sits after the notice, not inside the `role="alert"` paragraph, so the
+       alert holds only the message. This also stops the button landing mid-sentence in
+       right-to-left text.
+     - While it retries, the button stays mounted with `aria-disabled="true"`, and presses do
+       nothing. The `disabled` attribute isn't used because it drops focus. "Loading the
+       dashboard…" shows above it as before. If the retry fails, the alert is mounted again and
+       `aria-disabled` goes; focus never moved, so Enter retries at once.
+     - When a retry works, the button goes, and if focus is then on `<body>` it moves to the
+       page's `<h1>` (`tabIndex={-1}`, without scrolling). Never on the first load, and never
+       when the user has moved focus elsewhere: the same rule as tileloom's toolbar.
+     - In the example only `App.tsx` changed, with no new state or dependency. The copy is
+       unchanged, and so are `api.ts`, the server, the CSS and the README.
+     - The smoke test's `htmlAnswer` pass holds the routed answers until it has checked the
+       retrying state, presses Try again with the keyboard, and checks focus while it retries,
+       after a second failure, and on the heading after success. It takes out two expected
+       console errors instead of one.
+     - Left out: the same fix in the Next.js, TanStack Start and React Router examples (a new
+       roadmap item); a spinner, a "Trying again…" label, `aria-busy` (it could silence the
+       failure alert) and a minimum height; retrying on its own; styling for `aria-disabled`;
+       focus on the first load; and focus in tileloom's own toolbar and tile Refresh.
