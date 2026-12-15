@@ -311,6 +311,10 @@ skips this list:
       after a retry works (the focus comes from a passive effect), and check the button is
       still there before checking its focus, so a regression fails with a clear message
       rather than a 30 s timeout (found in review, 2026-12-15)
+- [ ] In `examples/vite`, the "Is the example's server running?" notice tells you to use
+      `npm start` after a build but not that it serves on http://127.0.0.1:3000, not on
+      `vite preview`'s port. A reader who follows it and presses Try again on the preview's tab
+      keeps seeing the notice (found reviewing the Vite guide, 2026-12-15)
 - [ ] The KPI's small label under the value ("Last 7 days") is hard to read on a white page:
       about 3.8:1 contrast at 14px, under the 4.5:1 WCAG AA asks for
 - [ ] A form field's message ("Required") is hard to read on a dark page. With no theme tokens

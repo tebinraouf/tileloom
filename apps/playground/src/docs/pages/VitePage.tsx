@@ -425,13 +425,17 @@ export default function VitePage() {
       </P>
       <ul className={LIST}>
         <li>
-          <C>npm run dev</C> runs the server inside Vite. Look in the terminal for an error, fix it,
-          and press <strong>Try again</strong>. The page asks again without a reload.
+          <C>npm run dev</C> runs the server inside Vite, so the page loads only while that server
+          runs. If you stopped it or it stopped with an error, fix what the terminal says, run{' '}
+          <C>npm run dev</C> again on the same port, and press <strong>Try again</strong>. The page
+          asks again without a reload.
         </li>
         <li>
           <C>vite preview</C> serves only the built page, with no server. Each <C>/api/</C> request
-          gets the page’s HTML back, which is not a dashboard. Stop it and run <C>npm start</C>{' '}
-          after <C>npm run build</C>, as in <A href="#run-the-example">Run the example</A>.
+          gets the page’s HTML back, which is not a dashboard. Stop it, run <C>npm start</C> after{' '}
+          <C>npm run build</C> as in <A href="#run-the-example">Run the example</A>, and open{' '}
+          <C>http://127.0.0.1:3000</C>. Try again on the preview’s tab keeps failing, because
+          nothing answers on that port any more.
         </li>
         <li>
           If you put the built <C>dist</C> folder on a static host, the same happens. The example

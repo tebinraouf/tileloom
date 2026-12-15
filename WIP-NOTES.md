@@ -9,6 +9,8 @@ Done: #preview rewritten (dev / vite preview / static host), App.tsx and api.ts 
 site-plan Done entry. Scratch: degit examples/vite from main, npm install, build; vite preview
 shows the notice, Try again keeps focus; npm start serves /api/session.
 
-Review rounds: 0 so far.
+Review rounds: 1 done (completed the page). Fixed: #preview says to open 127.0.0.1:3000 (Try
+on the preview tab keeps failing); dev bullet says restart on the same port. Logged: ROADMAP item
+for the in-app notice, site-plan item for the clipped select at 360px.
 
 Todo: reviewer round 1, pnpm verify, site build + deep link check, squash to main.
