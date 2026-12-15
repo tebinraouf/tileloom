@@ -363,10 +363,10 @@ export default function VitePage() {
       </P>
       <H3 id="element-rules">Your page’s h2 or button rules don’t change the dashboard</H3>
       <P>
-        Rules for element types, like the Vite starter’s <C>h2 {'{}'}</C> and{' '}
-        <C>button:hover {'{}'}</C>, reach only your own elements, your widgets and your input
-        components. The dashboard’s own title, toolbar and dialogs keep tileloom’s look. To change
-        them on purpose, start the selector with <C>:root .tl-root</C>:
+        Rules for element types, like the Vite starter’s <C>h2 {'{}'}</C> or a <C>button {'{}'}</C>{' '}
+        rule of your own, reach only your own elements, your widgets and your input components. The
+        dashboard’s own title, toolbar and dialogs keep tileloom’s look. To change them on purpose,
+        start the selector with <C>:root .tl-root</C>:
       </P>
       <Code code={TITLE_SIZE} label="src/index.css" />
       <P>
@@ -374,20 +374,27 @@ export default function VitePage() {
         enough. Rules on <C>.tl-root</C> itself, like a font or a text alignment, work as they are.
       </P>
       <H3 id="chunk-size">The build warns that a chunk is larger than 500 kB</H3>
+      <P>The build still succeeds, and you can leave it. Look at which file it names:</P>
+      <ul className={LIST}>
+        <li>
+          <strong>A file of about 518 kB (176 kB gzipped) next to your main file.</strong> That is
+          ECharts, the charting library behind the line and bar widgets. tileloom downloads it when
+          the first chart draws, so the rest of the dashboard shows without waiting for it, and a
+          page with no chart never downloads it. After <A href="#show-data">step 2</A>, with the
+          line chart alone, you get this warning. Once the bar chart is added in{' '}
+          <A href="#save">step 3</A>, Vite splits ECharts into smaller files and it goes away.
+        </li>
+        <li>
+          <strong>Your main file.</strong> In this page’s app it is about 450 kB (140 kB gzipped),
+          React included. A dashboard with more widget types, like the table, or Zod used in your
+          own code, can take it past 500 kB. Load the component that renders <C>{'<Dashboard>'}</C>{' '}
+          with React’s <C>lazy</C>: Vite then puts the dashboard in a file of its own, kept off
+          pages that show no dashboard.
+        </li>
+      </ul>
       <P>
-        The build still succeeds, and you can leave it. The file the warning names holds ECharts,
-        the charting library behind the line and bar widgets: about 518 kB, 176 kB gzipped. It is
-        not in your main file. tileloom downloads it when the first chart draws, so the rest of the
-        dashboard shows without waiting for it, and a page with no chart never downloads it. With
-        the line chart alone, as after <A href="#show-data">step 2</A>, the warning shows. With the
-        bar chart added in <A href="#save">step 3</A>, Vite splits ECharts into smaller files and
-        the warning goes away.
-      </P>
-      <P>
-        The main file is about 450 kB, 140 kB gzipped, React included. To keep the dashboard’s part
-        of it off pages that show no dashboard, load the component that renders{' '}
-        <C>{'<Dashboard>'}</C> with React’s <C>lazy</C>. The code for edit mode is already separate:
-        tileloom loads it when someone first presses Edit.
+        The code for edit mode is already separate: tileloom loads it when someone first presses
+        Edit.
       </P>
       <H3 id="twice">Requests are sent twice in development</H3>
       <P>

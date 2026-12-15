@@ -142,8 +142,8 @@ export default function IsItForYouPage() {
         <li>
           <strong>It isn’t at 1.0.</strong> A minor version can change the API, and the changelog
           says how to move your code. To choose when that happens, ask for a range like{' '}
-          <C>^0.11.0</C>; the examples’ <C>package.json</C> files accept any 0.x version. Saved
-          dashboards always load in newer versions. The{' '}
+          <C>^0.11.0</C>; the examples’ <C>package.json</C> files accept later 0.x versions too.
+          Saved dashboards always load in newer versions. The{' '}
           <A href={`${REPO}#stability`}>stability policy</A> says what 1.0 waits for.
         </li>
       </ul>

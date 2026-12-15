@@ -202,8 +202,8 @@ export default function ActionsPage() {
               <C>z.iso.date()</C>, <C>z.email()</C>, <C>z.url()</C>
             </>,
             <>
-              an email, URL or date input (the browser’s date picker). The value is checked when the
-              field loses focus and on submit, with Zod’s message, such as “Invalid email address”.{' '}
+              a date input (the browser’s date picker), an email input or a URL input. The format is
+              checked on submit, with Zod’s message, such as “Invalid email address”.{' '}
               <A href="#own-inputs">Your own input</A> can replace the field
             </>,
           ],

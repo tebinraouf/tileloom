@@ -422,6 +422,10 @@ skips this list:
       a null check; the README's "What your app downloads" section still says CSS places the
       tiles only until the dashboard has measured itself; and decision 197 says `Dashboard.tsx`
       imports `verticalCompactor`, which `grid-cells.ts` does
+- [ ] In a form tile, a `z.email()` or `z.url()` field with a bad value shows no message when
+      you leave it, only when you submit, while a missing required value or a number out of range
+      shows one as soon as you leave the field. Check the format on blur too. Found by a docs
+      reviewer on the Forms and actions page
 
 ## Later
 

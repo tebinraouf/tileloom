@@ -17,5 +17,12 @@ Done:
 - F5: KPI-only 136 kB gz (measured), ^0.11.0.
 - site-plan notes + Done entry.
 
-Review rounds: round 1 started 00:55 UTC.
+Round 1 (completed every page; all snippets ran from npm 0.11.0; XSS escaped; no secrets).
+Fixed: format row said formats are checked on blur (only on submit) and listed the inputs out of
+order; #chunk-size now names both cases (ECharts file, or the main file past 500 kB in bigger apps
+like Try it 528 kB / Forms 516 kB) with `lazy` for the second; #element-rules no longer claims the
+starter has a `button:hover` rule; F5 says the examples accept later 0.x versions. ROADMAP: email
+and URL formats not checked on blur. Left: create-vite question wording (site-plan item already),
+form summary "Fix 1 field" stays until next submit (ROADMAP already), Storybook 404 locally only.
+Round 2 started.
 Todo: scratch check of the Actions formats, reviewer round 1, pnpm verify, site build, squash.
