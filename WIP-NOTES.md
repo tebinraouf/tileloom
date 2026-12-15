@@ -7,7 +7,8 @@ notice unmounts the button while it retries, so focus falls to the page.
 
 - Design spec written (below).
 - Engineer round 1 done. Deviations: smoke holds both /api/session and /api/dashboard answers (they are fetched together); aria-disabled={loading || undefined} so the attribute is removed, not "false". Decision 203.
-- Review rounds used: 0 of 3.
+- Review round 1: PASS (nits: smoke h1-focus poll, clearer failure message, roadmap wording; wording fixed, smoke nits added to ROADMAP).
+- Review rounds used: 1 of 3.
 
 ## Design spec
 
