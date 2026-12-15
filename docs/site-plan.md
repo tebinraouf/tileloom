@@ -344,3 +344,7 @@ Do one of these in a run when it matters more than the next page.
   and the chunk warning with sizes measured on 0.11.0 (ECharts in its own file); Is tileloom for
   you? gives the 0.11.0 sizes and range; Forms and actions says the built-in input follows email,
   URL and date formats and that Edit filters' dropdowns and default dates use the input map.
+- 2026-12-15: The Vite guide matches the example's new failure notice (decisions 202 and 203):
+  the troubleshooting entry for `vite preview` now quotes "Is the example's server running?",
+  covers Try again under `npm run dev` and a static host, and the `App.tsx` and `api.ts`
+  descriptions say what the page does when `/api/` fails or answers HTML.
