@@ -11,7 +11,7 @@
     "smoke": "node smoke.mjs"
   },
   "dependencies": {
-    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-start": "1.170.1",
     "@tileloom/app": "workspace:*",
